@@ -31,7 +31,7 @@ private func localTime(hour: Int, minute: Int) -> Date {
 @Test func telemetryEstimatedLimits() {
     let line = TelemetryLine.text(state: state(claude: .estimated(42, resetsAt: reset), codex: .resetSinceObserved(resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H ~42% // CODEX 5H ~0% // "))
+    #expect(line.hasPrefix("CLAUDE 5H ~42% // CODEX 5H IN ATTESA // "))
 }
 
 @Test func telemetryWithoutAnthropicTime() {
@@ -69,13 +69,20 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
 }
 
 @Test func limitValueFormatterUsesTheCallersWords() {
-    let words = (prefix: "≈", unavailable: "none")
+    let words = (prefix: "≈", awaiting: "wait", unavailable: "none")
     func text(_ display: LimitDisplay?) -> String {
-        LimitValueFormatter.text(display, estimatedPrefix: words.prefix, unavailable: words.unavailable)
+        LimitValueFormatter.text(display, estimatedPrefix: words.prefix, awaitingUpdate: words.awaiting, unavailable: words.unavailable)
     }
     #expect(text(.official(62, resetsAt: reset)) == "62%")
     #expect(text(.estimated(41.6, resetsAt: reset)) == "≈42%")
-    #expect(text(.resetSinceObserved(resetsAt: reset)) == "≈0%")
+    #expect(text(.resetSinceObserved(resetsAt: reset)) == "wait")
     #expect(text(.unavailable(recentEffectiveTokens: 9)) == "none")
     #expect(text(nil) == "none")
+}
+
+@Test func tickerShowsInAttesaForPassedReset() {
+    let line = TelemetryLine.text(state: state(claude: .resetSinceObserved(resetsAt: reset), codex: .official(12, resetsAt: reset)),
+                                  anthropicUpdatedAt: nil, now: .now)
+    #expect(line.hasPrefix("CLAUDE 5H IN ATTESA // CODEX 5H 12% // "))
+    #expect(!line.contains("~0%"))
 }

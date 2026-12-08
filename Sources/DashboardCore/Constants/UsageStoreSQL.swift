@@ -14,6 +14,10 @@ enum UsageStoreSQL {
     CREATE INDEX IF NOT EXISTS usage_ts ON usage(ts);
     CREATE TABLE IF NOT EXISTS file_offsets(path TEXT PRIMARY KEY, offset INT NOT NULL);
     CREATE TABLE IF NOT EXISTS limits(provider TEXT PRIMARY KEY, json TEXT NOT NULL, observed_at REAL NOT NULL);
+    CREATE TABLE IF NOT EXISTS limit_readings(
+        provider TEXT NOT NULL, source TEXT NOT NULL, json TEXT NOT NULL, observed_at REAL NOT NULL,
+        PRIMARY KEY(provider, source)
+    );
     """
 
     static let begin = "BEGIN IMMEDIATE"
@@ -50,11 +54,18 @@ enum UsageStoreSQL {
     ON CONFLICT(path) DO UPDATE SET offset = excluded.offset
     """
 
-    /// An older observation never overwrites a newer one.
-    static let upsertLimits = """
+    /// One row per (provider, source). An older observation never overwrites a newer one of the same source.
+    static let upsertReading = """
+    INSERT INTO limit_readings(provider, source, json, observed_at) VALUES(?, ?, ?, ?)
+    ON CONFLICT(provider, source) DO UPDATE SET json = excluded.json, observed_at = excluded.observed_at
+    WHERE excluded.observed_at >= limit_readings.observed_at
+    """
+    static let selectReadings = "SELECT json FROM limit_readings WHERE provider = ? ORDER BY observed_at DESC"
+
+    /// The table of the single merged row per provider, from before sources existed. Read-only now; never dropped.
+    static let upsertLegacyLimits = """
     INSERT INTO limits(provider, json, observed_at) VALUES(?, ?, ?)
     ON CONFLICT(provider) DO UPDATE SET json = excluded.json, observed_at = excluded.observed_at
-    WHERE excluded.observed_at >= limits.observed_at
     """
-    static let selectLimits = "SELECT json FROM limits WHERE provider = ?"
+    static let selectLegacyLimits = "SELECT json FROM limits WHERE provider = ?"
 }

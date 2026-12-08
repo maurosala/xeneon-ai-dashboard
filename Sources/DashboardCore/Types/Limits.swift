@@ -12,18 +12,40 @@ public struct LimitWindow: Codable, Equatable, Sendable {
     }
 }
 
+/// Where a quota reading came from. Readings of different sources are stored and shown apart, never merged.
+public enum QuotaSource: String, Codable, CaseIterable, Sendable {
+    /// The status line `rate_limits` relayed by a Claude session (a passive snapshot).
+    case statusLine
+    /// The Anthropic usage endpoint (a provider fetch).
+    case anthropicAPI
+    /// The `rate_limits` of a Codex rollout (a passive snapshot).
+    case codexRollout
+    /// Rows saved before sources existed.
+    case unknown
+
+    /// Only the Anthropic API asks the provider; the other sources are snapshots taken from sessions.
+    public var isProviderFetch: Bool { self == .anthropicAPI }
+}
+
 public struct ProviderLimits: Codable, Equatable, Sendable {
     public let provider: Provider
     public let fiveHour: LimitWindow?
     public let weekly: LimitWindow?
     public let observedAt: Date
+    /// `nil` in rows saved before sources existed: read as `unknown` (`quotaSource`).
+    public let source: QuotaSource?
 
-    public init(provider: Provider, fiveHour: LimitWindow?, weekly: LimitWindow?, observedAt: Date) {
+    public init(
+        provider: Provider, fiveHour: LimitWindow?, weekly: LimitWindow?, observedAt: Date, source: QuotaSource? = nil
+    ) {
         self.provider = provider
         self.fiveHour = fiveHour
         self.weekly = weekly
         self.observedAt = observedAt
+        self.source = source
     }
+
+    public var quotaSource: QuotaSource { source ?? .unknown }
 }
 
 public enum LimitDisplay: Equatable, Sendable {
@@ -31,7 +53,7 @@ public enum LimitDisplay: Equatable, Sendable {
     case official(Double, resetsAt: Date)
     /// Official percentage observed more than `AppConstants.staleLimitsAge` ago: shown with "~".
     case estimated(Double, resetsAt: Date)
-    /// Window reset since the last observation: shown as "~0%".
+    /// Window reset since the last observation: no percentage, shown as awaiting an update.
     case resetSinceObserved(resetsAt: Date)
     /// No official data: shown as "n/d" with recent effective tokens.
     case unavailable(recentEffectiveTokens: Int)
@@ -40,10 +62,22 @@ public enum LimitDisplay: Equatable, Sendable {
 public struct ProviderLimitDisplay: Equatable, Sendable {
     public let fiveHour: LimitDisplay
     public let weekly: LimitDisplay
+    /// Source of the primary reading (`unknown` without readings).
+    public let source: QuotaSource
+    /// When the primary reading was taken; `nil` without readings.
+    public let observedAt: Date?
+    /// Two fresh readings differ by more than `AppConstants.quotaDivergenceThreshold` points in a window.
+    public let isDivergent: Bool
 
-    public init(fiveHour: LimitDisplay, weekly: LimitDisplay) {
+    public init(
+        fiveHour: LimitDisplay, weekly: LimitDisplay,
+        source: QuotaSource = .unknown, observedAt: Date? = nil, isDivergent: Bool = false
+    ) {
         self.fiveHour = fiveHour
         self.weekly = weekly
+        self.source = source
+        self.observedAt = observedAt
+        self.isDivergent = isDivergent
     }
 }
 
@@ -55,6 +89,14 @@ extension LimitDisplay {
         switch self {
         case .official(let percent, _), .estimated(let percent, _): min(max(percent / Self.percentScale, 0), 1)
         case .resetSinceObserved, .unavailable: 0
+        }
+    }
+
+    /// Share of the window still available (0...100); `nil` without an official value.
+    public var remainingPercent: Double? {
+        switch self {
+        case .official(let percent, _), .estimated(let percent, _): min(max(Self.percentScale - percent, 0), Self.percentScale)
+        case .resetSinceObserved, .unavailable: nil
         }
     }
 }

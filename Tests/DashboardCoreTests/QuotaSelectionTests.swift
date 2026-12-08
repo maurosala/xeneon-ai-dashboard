@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+@testable import DashboardCore
+
+private let now = Date(timeIntervalSince1970: 1_800_000_000)
+private let reset = now.addingTimeInterval(3600)
+
+private func window(_ used: Double) -> LimitWindow {
+    LimitWindow(usedPercent: used, windowMinutes: 300, resetsAt: reset)
+}
+
+private func reading(
+    _ source: QuotaSource?, five: Double? = nil, weekly: Double? = nil, age: TimeInterval = 0, provider: Provider = .claude
+) -> ProviderLimits {
+    ProviderLimits(
+        provider: provider, fiveHour: five.map(window), weekly: weekly.map(window),
+        observedAt: now.addingTimeInterval(-age), source: source
+    )
+}
+
+@Test func apiReadingWinsWhenEnabled() {
+    let api = reading(.anthropicAPI, five: 10, age: 600)
+    let statusLine = reading(.statusLine, five: 50, age: 5)
+    #expect(QuotaSelection.primary(readings: [statusLine, api], apiEnabled: true) == api)
+    #expect(QuotaSelection.primary(readings: [statusLine, api], apiEnabled: false) == statusLine)
+}
+
+@Test func newestPassiveSnapshotWinsWithoutAPI() {
+    let older = reading(.statusLine, five: 10, age: 600)
+    let newer = reading(.codexRollout, five: 20, age: 60)
+    let legacy = reading(nil, five: 30, age: 3000)
+    #expect(QuotaSelection.primary(readings: [older, legacy, newer], apiEnabled: true) == newer)
+    #expect(QuotaSelection.primary(readings: [], apiEnabled: true) == nil)
+}
+
+@Test func sourcesAreNeverMerged() {
+    let statusLine = reading(.statusLine, five: 40)
+    let api = reading(.anthropicAPI, weekly: 25)
+    let primary = QuotaSelection.primary(readings: [statusLine, api], apiEnabled: true)
+    #expect(primary == api)
+    let display = DashboardStateBuilder.build(
+        sessions: [],
+        figures: ArchiveFigures(daily: [], topProjectsToday: [], limits: [.claude: [statusLine, api]], recentTokens: [:]),
+        now: now
+    ).limits[.claude]
+    #expect(display?.fiveHour == .unavailable(recentEffectiveTokens: 0))
+    #expect(display?.weekly == .official(25, resetsAt: reset))
+    #expect(display?.source == .anthropicAPI)
+    #expect(display?.observedAt == api.observedAt)
+}
+
+@Test func divergenceAboveFivePoints() {
+    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 46)], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 44)], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 45)], now: now))
+}
+
+@Test func divergenceIgnoresStaleReadingsAndMissingWindows() {
+    let stale = AppConstants.staleLimitsAge + 1
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10, age: stale), reading(.anthropicAPI, five: 90)], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10), reading(.anthropicAPI, weekly: 90)], now: now))
+    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, weekly: 10), reading(.anthropicAPI, weekly: 90)], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10)], now: now))
+}
+
+@Test func passedResetIsAwaitingUpdateNotZero() {
+    let display = DashboardStateBuilder.display(
+        for: LimitWindow(usedPercent: 80, windowMinutes: 300, resetsAt: now.addingTimeInterval(-1)),
+        observedAt: now.addingTimeInterval(-60), recentEffectiveTokens: 0, now: now
+    )
+    #expect(display == .resetSinceObserved(resetsAt: now.addingTimeInterval(-1)))
+    #expect(display.remainingPercent == nil)
+    #expect(display.fillFraction == 0)
+}
+
+@Test func remainingIsHundredMinusUsedClamped() {
+    #expect(LimitDisplay.official(38, resetsAt: reset).remainingPercent == 62)
+    #expect(LimitDisplay.estimated(120, resetsAt: reset).remainingPercent == 0)
+    #expect(LimitDisplay.official(-5, resetsAt: reset).remainingPercent == 100)
+    #expect(LimitDisplay.unavailable(recentEffectiveTokens: 3).remainingPercent == nil)
+}
+
+@Test func quotaSourceFlagsOnlyTheAPIAsProviderFetch() {
+    #expect(QuotaSource.allCases.filter(\.isProviderFetch) == [.anthropicAPI])
+}
+
+@Test func parsersTagTheirSource() throws {
+    let api = AnthropicUsageParser.parse(
+        data: Data(#"{"five_hour":{"utilization":10,"resets_at":"2030-01-01T00:00:00Z"}}"#.utf8), observedAt: now
+    )
+    #expect(api?.source == .anthropicAPI)
+    let line = ClaudeLimitsParser.parse(
+        data: Data(#"{"rate_limits":{"five_hour":{"used_percentage":5,"resets_at":1900000000}}}"#.utf8), observedAt: now
+    )
+    #expect(line?.source == .statusLine)
+}

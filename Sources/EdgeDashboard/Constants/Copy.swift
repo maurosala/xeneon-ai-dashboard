@@ -14,6 +14,8 @@ enum Copy {
     static let unavailable = "n/d"
     /// Marks an estimated value: "~42%" (spec §7b).
     static let approximatePrefix = "~"
+    /// Ring and weekly value of a window whose reset has passed (Task 6 spells it "in attesa di aggiornamento").
+    static let awaitingUpdate = "in attesa"
     static let resetDone = "reset avvenuto"
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"

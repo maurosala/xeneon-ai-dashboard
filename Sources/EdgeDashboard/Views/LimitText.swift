@@ -1,12 +1,13 @@
 import Foundation
 import DashboardCore
 
-/// Text of a limit gauge for each `LimitDisplay`: official "62%", "~42%" when observed long ago, "~0%" after a
+/// Text of a limit gauge for each `LimitDisplay`: official "62%", "~42%" when observed long ago, "in attesa" after a
 /// reset, "n/d" without data (with the recent tokens instead of the reset time).
 enum LimitText {
     /// Ring center and weekly percentage.
     static func value(_ display: LimitDisplay) -> String {
-        LimitValueFormatter.text(display, estimatedPrefix: Copy.approximatePrefix, unavailable: Copy.unavailable)
+        LimitValueFormatter.text(display, estimatedPrefix: Copy.approximatePrefix, awaitingUpdate: Copy.awaitingUpdate,
+                                   unavailable: Copy.unavailable)
     }
 
     /// Line under the provider name: when the 5h window resets, or the recent tokens without data.

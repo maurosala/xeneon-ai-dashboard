@@ -1,6 +1,6 @@
 import Foundation
 
-/// SQLite archive of token usage, file offsets and provider limits.
+/// SQLite archive of token usage, file offsets and quota readings (one per provider and source).
 /// All database access runs synchronously on one private serial queue.
 public final class UsageStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.maurosala.edge-dashboard.usage-store")
@@ -106,21 +106,39 @@ public final class UsageStore: @unchecked Sendable {
 
     // MARK: Limits
 
-    public func saveLimits(_ limits: ProviderLimits) throws {
+    /// Keeps the reading under its own (provider, source); readings of other sources are untouched.
+    public func saveReading(_ limits: ProviderLimits) throws {
         let json = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self)
         try queue.sync {
             try connection.run(
-                UsageStoreSQL.upsertLimits,
+                UsageStoreSQL.upsertReading,
+                [.text(limits.provider.rawValue), .text(limits.quotaSource.rawValue), .text(json),
+                 .real(limits.observedAt.timeIntervalSince1970)]
+            )
+        }
+    }
+
+    /// Every stored reading of `provider`, newest first. Without any, the old single row of the `limits` table (if
+    /// there is one) is returned once, as a reading of source `unknown`.
+    public func readings(for provider: Provider) throws -> [ProviderLimits] {
+        let current = try decodeLimits(UsageStoreSQL.selectReadings, provider)
+        return try current.isEmpty ? decodeLimits(UsageStoreSQL.selectLegacyLimits, provider) : current
+    }
+
+    /// Writes the single merged row of the old `limits` table, as the previous version did (for migration tests).
+    func saveLegacyLimits(_ limits: ProviderLimits) throws {
+        let json = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self)
+        try queue.sync {
+            try connection.run(
+                UsageStoreSQL.upsertLegacyLimits,
                 [.text(limits.provider.rawValue), .text(json), .real(limits.observedAt.timeIntervalSince1970)]
             )
         }
     }
 
-    public func latestLimits(for provider: Provider) throws -> ProviderLimits? {
-        let rows = try queue.sync {
-            try connection.query(UsageStoreSQL.selectLimits, [.text(provider.rawValue)]) { $0.text(0) }
-        }
-        return try rows.first.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
+    private func decodeLimits(_ sql: String, _ provider: Provider) throws -> [ProviderLimits] {
+        let rows = try queue.sync { try connection.query(sql, [.text(provider.rawValue)]) { $0.text(0) } }
+        return try rows.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
     }
 
     // MARK: Row mapping

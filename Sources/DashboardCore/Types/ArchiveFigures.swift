@@ -16,13 +16,14 @@ public struct ArchiveFigures: Equatable, Sendable {
     /// `AppConstants.statsDays` buckets ending with today, oldest first.
     public var daily: [DailyTokens]
     public var topProjectsToday: [ProjectShare]
-    public var limits: [Provider: ProviderLimits]
+    /// Every reading per provider (one per source); a provider without readings is absent.
+    public var limits: [Provider: [ProviderLimits]]
     /// Only for providers with a missing limit window.
     public var recentTokens: [Provider: RecentTokens]
 
     public init(
         daily: [DailyTokens], topProjectsToday: [ProjectShare],
-        limits: [Provider: ProviderLimits], recentTokens: [Provider: RecentTokens]
+        limits: [Provider: [ProviderLimits]], recentTokens: [Provider: RecentTokens]
     ) {
         self.daily = daily
         self.topProjectsToday = topProjectsToday

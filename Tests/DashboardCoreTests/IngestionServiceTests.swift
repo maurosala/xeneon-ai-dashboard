@@ -76,7 +76,7 @@ import Testing
     #expect(resumed.first?.project == "mock-project")
     #expect(try box.total(.codex) == codexFixtureTotal)
     // Only the newest observation of the file is kept.
-    #expect(try box.store.latestLimits(for: .codex)?.fiveHour?.usedPercent == 2.0)
+    #expect(try box.store.readings(for: .codex).first?.fiveHour?.usedPercent == 2.0)
 }
 
 @Test func returnsHookEventsInTimestampOrder() throws {
@@ -194,18 +194,18 @@ import Testing
 
     let service = IngestionService(paths: box.paths, store: box.store)
     _ = try service.ingestAll()
-    #expect(try box.store.latestLimits(for: .claude)?.fiveHour?.usedPercent == 10)
+    #expect(try box.store.readings(for: .claude).first?.fiveHour?.usedPercent == 10)
 
     // Same modification date: not re-read.
     try limitsJSON(percent: 20, observedAt: 1_796_716_000).write(to: url)
     try FileManager.default.setAttributes([.modificationDate: mtime], ofItemAtPath: url.path)
     _ = try service.ingestAll()
-    #expect(try box.store.latestLimits(for: .claude)?.fiveHour?.usedPercent == 10)
+    #expect(try box.store.readings(for: .claude).first?.fiveHour?.usedPercent == 10)
 
     // New modification date: re-read.
     try FileManager.default.setAttributes([.modificationDate: mtime.addingTimeInterval(60)], ofItemAtPath: url.path)
     _ = try service.ingestAll()
-    #expect(try box.store.latestLimits(for: .claude)?.fiveHour?.usedPercent == 20)
+    #expect(try box.store.readings(for: .claude).first?.fiveHour?.usedPercent == 20)
 }
 
 /// Manual check on the real logs (brief Step 5). Sources are only read; the database and the
@@ -245,7 +245,7 @@ import Testing
     [ingestRealLogs] todayTotal: \(state.todayTotal), recent sessions: \(state.sessions.count) \
     (waiting \(state.waitingCount), working \(state.workingCount))
     [ingestRealLogs] claude today: \(state.daily.last?.byProvider[.claude] ?? 0), codex today: \(state.daily.last?.byProvider[.codex] ?? 0)
-    [ingestRealLogs] limits: \(String(describing: try store.latestLimits(for: .claude))) / \(String(describing: try store.latestLimits(for: .codex)))
+    [ingestRealLogs] limits: \(String(describing: try store.readings(for: .claude))) / \(String(describing: try store.readings(for: .codex)))
     [ingestRealLogs] non-fatal errors: \(service.lastErrors.count) \(service.lastErrors.prefix(3))
     """)
 }

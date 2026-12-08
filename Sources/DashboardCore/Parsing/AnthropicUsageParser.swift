@@ -11,7 +11,7 @@ public enum AnthropicUsageParser {
         let fiveHour = window(root[K.fiveHourWindow], minutes: AppConstants.fiveHourMinutes)
         let weekly = window(root[K.sevenDayWindow], minutes: AppConstants.weeklyMinutes)
         guard fiveHour != nil || weekly != nil else { return nil }
-        return ProviderLimits(provider: .claude, fiveHour: fiveHour, weekly: weekly, observedAt: observedAt)
+        return ProviderLimits(provider: .claude, fiveHour: fiveHour, weekly: weekly, observedAt: observedAt, source: .anthropicAPI)
     }
 
     private static func window(_ value: Any?, minutes: Int) -> LimitWindow? {

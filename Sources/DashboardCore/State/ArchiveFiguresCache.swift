@@ -70,21 +70,30 @@ struct ArchiveFiguresCache {
         try store.topProjects(on: now, calendar: calendar, limit: AppConstants.topProjectsCount)
     }
 
-    private func readLimits() throws -> [Provider: ProviderLimits] {
-        var limits: [Provider: ProviderLimits] = [:]
-        for provider in Provider.allCases { limits[provider] = try store.latestLimits(for: provider) }
+    private func readLimits() throws -> [Provider: [ProviderLimits]] {
+        var limits: [Provider: [ProviderLimits]] = [:]
+        for provider in Provider.allCases {
+            let readings = try store.readings(for: provider)
+            if !readings.isEmpty { limits[provider] = readings }
+        }
         return limits
     }
 
-    private func readRecentTokens(for limits: [Provider: ProviderLimits], now: Date) throws -> [Provider: RecentTokens] {
+    /// For providers where some reading lacks a window (or there is none): whichever reading ends up primary, the
+    /// recent tokens are ready to stand in for the missing window.
+    private func readRecentTokens(for limits: [Provider: [ProviderLimits]], now: Date) throws -> [Provider: RecentTokens] {
         var recent: [Provider: RecentTokens] = [:]
-        for provider in Provider.allCases where limits[provider]?.fiveHour == nil || limits[provider]?.weekly == nil {
+        for provider in Provider.allCases where Self.lacksWindow(limits[provider] ?? []) {
             recent[provider] = RecentTokens(
                 fiveHour: try tokens(provider, minutes: AppConstants.fiveHourMinutes, now: now),
                 weekly: try tokens(provider, minutes: AppConstants.weeklyMinutes, now: now)
             )
         }
         return recent
+    }
+
+    private static func lacksWindow(_ readings: [ProviderLimits]) -> Bool {
+        readings.isEmpty || readings.contains { $0.fiveHour == nil || $0.weekly == nil }
     }
 
     private func tokens(_ provider: Provider, minutes: Int, now: Date) throws -> Int {

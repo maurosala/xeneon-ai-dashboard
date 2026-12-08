@@ -6,6 +6,8 @@ public enum TelemetryCopy {
     public static let fiveHour = "5H"
     public static let unavailable = "N/D"
     public static let estimatedPrefix = "~"
+    /// A window whose reset has passed, until a new reading arrives.
+    public static let awaitingUpdate = "IN ATTESA"
     public static let waiting = "IN ATTESA"
     public static let working = "AL LAVORO"
     public static let tokensToday = "TOKEN OGGI"

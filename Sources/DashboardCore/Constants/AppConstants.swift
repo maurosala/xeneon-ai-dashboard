@@ -22,6 +22,8 @@ public enum AppConstants {
     /// An official limit observed longer ago than this is shown as an estimate, with "~" (seconds).
     public static let staleLimitsAge: TimeInterval = 30 * 60
     public static let secondsPerMinute: TimeInterval = 60
+    /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
+    public static let quotaDivergenceThreshold: Double = 5
 
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5

@@ -154,20 +154,66 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
     #expect(try store.offset(for: "/a.jsonl") == 6_000_000_000)
     #expect(try store.offset(for: "/b.jsonl") == 0)
 
-    #expect(try store.latestLimits(for: .claude) == nil)
+    #expect(try store.readings(for: .claude).isEmpty)
     let limits = ProviderLimits(
         provider: .claude,
         fiveHour: LimitWindow(usedPercent: 42.5, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_800_000_000)),
         weekly: nil,
         observedAt: Date(timeIntervalSince1970: 1_799_990_000)
     )
-    try store.saveLimits(limits)
-    #expect(try store.latestLimits(for: .claude) == limits)
-    #expect(try store.latestLimits(for: .codex) == nil)
+    try store.saveReading(limits)
+    #expect(try store.readings(for: .claude) == [limits])
+    #expect(try store.readings(for: .codex).isEmpty)
 
     let newer = ProviderLimits(provider: .claude, fiveHour: nil, weekly: nil, observedAt: Date(timeIntervalSince1970: 1_800_000_100))
-    try store.saveLimits(newer)
-    #expect(try store.latestLimits(for: .claude) == newer)
+    try store.saveReading(newer)
+    #expect(try store.readings(for: .claude) == [newer])
+}
+
+@Test func readingsAreKeptPerSourceAndNeverMerged() throws {
+    let store = try UsageStore(inMemory: ())
+    let early = Date(timeIntervalSince1970: 1_800_000_000)
+    func reading(_ source: QuotaSource, used: Double, at date: Date) -> ProviderLimits {
+        ProviderLimits(
+            provider: .claude,
+            fiveHour: LimitWindow(usedPercent: used, windowMinutes: 300, resetsAt: early.addingTimeInterval(3600)),
+            weekly: nil, observedAt: date, source: source
+        )
+    }
+    let statusLine = reading(.statusLine, used: 10, at: early)
+    let api = reading(.anthropicAPI, used: 20, at: early.addingTimeInterval(-60))
+    try store.saveReading(statusLine)
+    try store.saveReading(api)
+    #expect(Set(try store.readings(for: .claude).map(\.quotaSource)) == [.statusLine, .anthropicAPI])
+
+    try store.saveReading(reading(.statusLine, used: 99, at: early.addingTimeInterval(-600)))
+    #expect(try store.readings(for: .claude).contains(statusLine))
+}
+
+@Test func legacyLimitsRowReadAsUnknownSource() throws {
+    let store = try UsageStore(inMemory: ())
+    let legacy = ProviderLimits(
+        provider: .claude,
+        fiveHour: LimitWindow(usedPercent: 30, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_800_000_000)),
+        weekly: nil, observedAt: Date(timeIntervalSince1970: 1_799_990_000)
+    )
+    try store.saveLegacyLimits(legacy)
+    let readings = try store.readings(for: .claude)
+    #expect(readings == [legacy])
+    #expect(readings.first?.quotaSource == .unknown)
+
+    let current = ProviderLimits(
+        provider: .claude, fiveHour: legacy.fiveHour, weekly: nil, observedAt: legacy.observedAt, source: .statusLine
+    )
+    try store.saveReading(current)
+    #expect(try store.readings(for: .claude) == [current])
+}
+
+@Test func legacyJSONWithoutSourceDecodesAsNil() throws {
+    let json = #"{"provider":"claude","observedAt":1,"fiveHour":null,"weekly":null}"#
+    let limits = try JSONDecoder().decode(ProviderLimits.self, from: Data(json.utf8))
+    #expect(limits.source == nil)
+    #expect(limits.quotaSource == .unknown)
 }
 
 @Test func fileDatabasePersistsAcrossReopen() throws {

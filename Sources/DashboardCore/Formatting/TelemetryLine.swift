@@ -20,7 +20,8 @@ public enum TelemetryLine {
     }
 
     private static func limit(_ display: LimitDisplay?) -> String {
-        LimitValueFormatter.text(display, estimatedPrefix: TelemetryCopy.estimatedPrefix, unavailable: TelemetryCopy.unavailable)
+        LimitValueFormatter.text(display, estimatedPrefix: TelemetryCopy.estimatedPrefix,
+                                   awaitingUpdate: TelemetryCopy.awaitingUpdate, unavailable: TelemetryCopy.unavailable)
     }
 
     /// "15:47" today, "IERI 23:59" yesterday, "30/11 14:07" before.

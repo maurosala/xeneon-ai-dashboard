@@ -101,7 +101,7 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
         #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
     }
 
-    @Test func olderStatusLineFileDoesNotEraseApiLimits() async throws {
+    @Test func apiReadingWinsOverOlderStatusLineFile() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
         let engine = try box.makeEngine()

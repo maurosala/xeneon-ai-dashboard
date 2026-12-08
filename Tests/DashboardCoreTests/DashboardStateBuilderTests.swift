@@ -72,7 +72,7 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 @Test func buildUsesStoredLimits() throws {
     let store = try UsageStore(inMemory: ())
     let reset = now.addingTimeInterval(3600)
-    try store.saveLimits(ProviderLimits(
+    try store.saveReading(ProviderLimits(
         provider: .codex, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now
     ))
     let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)

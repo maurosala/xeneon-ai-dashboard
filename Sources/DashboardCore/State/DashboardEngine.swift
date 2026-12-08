@@ -34,6 +34,7 @@ public actor DashboardEngine {
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
     private var ingestionError: String?
+    private var anthropicAPIEnabled = true
 
     public init(
         paths: SourcePaths,
@@ -70,10 +71,10 @@ public actor DashboardEngine {
         state(figures: try figures.figures(now: now), now: now)
     }
 
-    /// Stores limits that did not come from the sources (the Anthropic API), merged window by window with the
-    /// stored ones, and returns the state with them shown at once.
+    /// Stores a reading that did not come from the sources (the Anthropic API poller's, source `anthropicAPI`) beside
+    /// the other sources' readings, and returns the state with it shown at once.
     public func storeLimits(_ limits: ProviderLimits, now: Date) throws -> DashboardState {
-        try store.saveMergingLimits(limits)
+        try store.saveReading(limits)
         return state(figures: try figures.figures(now: now, after: ArchiveChanges(hasNewLimits: true)), now: now)
     }
 
@@ -106,18 +107,25 @@ public actor DashboardEngine {
         reportedIntegrations[provider] = status
     }
 
+    /// Ruling R2: whether the Anthropic API reading takes precedence in `QuotaSelection` (the app's Anthropic toggle).
+    /// Defaults to enabled; shown from the next state on.
+    public func setAnthropicAPIEnabled(_ enabled: Bool) {
+        anthropicAPIEnabled = enabled
+    }
+
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
         let hookSessions = sessions.snapshots(at: now)
         let merged = ClaudeSessionMerger.merge(hook: hookSessions, agents: Array(claudeAgents.sessions.values), now: now)
         let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
             .merging(reportedIntegrations) { _, reported in reported }
-        return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations)
+        return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
+                                          apiEnabled: anthropicAPIEnabled)
             .withIngestionError(ingestionError)
     }
 
     /// Any Codex limit, token or session known.
     private static func hasCodexData(figures: ArchiveFigures, sessions: [SessionSnapshot]) -> Bool {
-        figures.limits[.codex] != nil
+        figures.limits[.codex]?.isEmpty == false
             || figures.daily.contains { ($0.byProvider[.codex] ?? 0) > 0 }
             || sessions.contains { $0.provider == .codex }
     }

@@ -84,10 +84,10 @@ private func today(_ figures: ArchiveFigures) -> Int {
         var cache = ArchiveFiguresCache(store: store, calendar: calendar)
         _ = try cache.figures(now: now, after: .none)
         let window = LimitWindow(usedPercent: 12, windowMinutes: AppConstants.fiveHourMinutes, resetsAt: now.addingTimeInterval(3600))
-        try store.saveLimits(ProviderLimits(provider: .codex, fiveHour: window, weekly: nil, observedAt: now))
+        try store.saveReading(ProviderLimits(provider: .codex, fiveHour: window, weekly: nil, observedAt: now))
 
         #expect(try cache.figures(now: now, after: .none).limits[.codex] == nil)
-        #expect(try cache.figures(now: now, after: ArchiveChanges(hasNewLimits: true)).limits[.codex]?.fiveHour == window)
+        #expect(try cache.figures(now: now, after: ArchiveChanges(hasNewLimits: true)).limits[.codex]?.first?.fiveHour == window)
     }
 
     @Test func recentTokensAreRereadAfterTheMaxAgeOrNewUsage() throws {

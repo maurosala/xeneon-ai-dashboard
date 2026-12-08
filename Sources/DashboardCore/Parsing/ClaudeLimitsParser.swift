@@ -15,7 +15,7 @@ public enum ClaudeLimitsParser {
         guard fiveHour != nil || weekly != nil else { return nil }
 
         let observed = number(root[ClaudeIntegrationKeys.observedAt]).map(Date.init(timeIntervalSince1970:))
-        return ProviderLimits(provider: .claude, fiveHour: fiveHour, weekly: weekly, observedAt: observed ?? observedAt)
+        return ProviderLimits(provider: .claude, fiveHour: fiveHour, weekly: weekly, observedAt: observed ?? observedAt, source: .statusLine)
     }
 
     private static func window(_ value: Any?, minutes: Int) -> LimitWindow? {
