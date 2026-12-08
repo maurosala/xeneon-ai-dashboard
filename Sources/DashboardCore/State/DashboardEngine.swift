@@ -1,19 +1,23 @@
 import Foundation
 
-/// Owns ingestion, the session state machine and the state builder, serialized by the actor.
+/// Owns ingestion, the session state machine and the archive figures, serialized by the actor.
 ///
-/// - `refresh(now:)`: one incremental ingestion pass (slow on the very first run: the whole history), then a rebuild.
+/// - `refresh(now:scope:)`: one incremental ingestion pass (slow on the very first run: the whole history), then a
+///   rebuild. `scope` `.changed(paths)` reads only the files FSEvents reported (plus the hook log and limits file).
 /// - `rebuild(now:)`: recomputes the state from what is already known — session expiry, limits, statistics —
-///   without reading the sources. Cheap: meant for the clock tick.
+///   without reading the sources. Cheap: meant for the clock tick; it reads the archive only on a day rollover.
+/// - Statistics and limits are cached (`ArchiveFiguresCache`) and re-read only after a pass that stored new rows
+///   or limits.
 /// - Ingestion errors never throw: they end up, summarized, in `DashboardState.ingestionError` and stay there
 ///   (also in rebuilt states) until a refresh succeeds. Only a failing archive query throws.
 /// - Session state persistence: offsets are stored, so events already read are never read again. The state machine
-///   is therefore saved to `paths.sessionState` after every refresh that applied events, and reloaded at init —
-///   otherwise a session waiting for permission at restart would never reappear (it emits nothing until answered).
+///   is therefore saved to `paths.sessionState` after a refresh that changed it (new events or pruning), and
+///   reloaded at init — otherwise a session waiting for permission at restart would never reappear (it emits
+///   nothing until answered). Sessions that no longer show are pruned, so the file stays small.
 ///   A missing file is a first run; an unreadable one gives an empty machine (logged). Expiry still applies at read.
 public actor DashboardEngine {
     private let ingestion: IngestionService
-    private let builder: DashboardStateBuilder
+    private var figures: ArchiveFiguresCache
     private let sessionStateURL: URL
     private let log: @Sendable (String) -> Void
     private var sessions: SessionStateMachine
@@ -26,7 +30,7 @@ public actor DashboardEngine {
         log: @escaping @Sendable (String) -> Void = DashboardEngine.logToStandardError
     ) {
         ingestion = IngestionService(paths: paths, store: store)
-        builder = DashboardStateBuilder(store: store, calendar: calendar)
+        figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
         self.log = log
         sessions = Self.loadSessions(from: paths.sessionState, log: log)
@@ -41,26 +45,35 @@ public actor DashboardEngine {
         FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 
-    public func refresh(now: Date) throws -> DashboardState {
-        ingest(now: now)
-        return try rebuild(now: now)
+    public func refresh(now: Date, scope: IngestionScope = .all) throws -> DashboardState {
+        let changes = ingest(now: now, scope: scope)
+        return state(figures: try figures.figures(now: now, after: changes), now: now)
     }
 
     public func rebuild(now: Date) throws -> DashboardState {
-        try builder.build(sessions: sessions.snapshots(at: now), now: now).withIngestionError(ingestionError)
+        state(figures: try figures.figures(now: now), now: now)
     }
 
-    private func ingest(now: Date) {
+    private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
+        DashboardStateBuilder.build(sessions: sessions.snapshots(at: now), figures: figures, now: now)
+            .withIngestionError(ingestionError)
+    }
+
+    /// - Returns: what the pass stored in the archive.
+    private func ingest(now: Date, scope: IngestionScope) -> ArchiveChanges {
+        let before = sessions
         do {
-            let events = SessionEventFilter.recent(try ingestion.ingestAll(), now: now)
+            let events = SessionEventFilter.recent(try ingestion.ingest(scope), now: now)
             for event in events { sessions.apply(event) }
-            if !events.isEmpty { saveSessions() }
             ingestionError = Self.summary(of: ingestion.lastErrors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
         } catch {
             ingestionError = ErrorText.short(error)
         }
+        sessions.prune(at: now)
+        if sessions != before { saveSessions() }
+        return ingestion.lastChanges
     }
 
     // MARK: Session state file

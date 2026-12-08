@@ -1,9 +1,13 @@
 import Foundation
 
 /// Folds `SessionEvent`s into per-session state and derives time-based expiry at read time.
-/// Codable so the engine can save it and restore it after a restart.
-public struct SessionStateMachine: Sendable, Codable {
-    private struct Entry: Sendable, Codable {
+/// Codable so the engine can save it and restore it after a restart; Equatable so the engine saves only changes.
+///
+/// Expiry (read time): working with no event for `workingIdleExpiry` → idle; finished wait older than
+/// `finishedWaitExpiry` → idle; permission/question wait with no event for `blockedWaitExpiry` → idle (Ruling R10).
+/// A session is kept while it is blocked on the user and not expired, or had an event in `recentSessionWindow`.
+public struct SessionStateMachine: Sendable, Codable, Equatable {
+    private struct Entry: Sendable, Codable, Equatable {
         let provider: Provider
         let sessionId: String
         var project: String
@@ -26,10 +30,18 @@ public struct SessionStateMachine: Sendable, Codable {
             endedAt[key] = max(event.timestamp, endedAt[key] ?? .distantPast)
         } else {
             if let ended = endedAt[key], event.timestamp < ended { return }
+            guard !Self.isIgnored(event, by: entries[key]) else { return }
             endedAt[key] = nil
             entries[key] = Self.updated(entries[key], by: event)
         }
         pruneTombstones(before: event.timestamp.addingTimeInterval(-AppConstants.recentSessionWindow))
+    }
+
+    /// Forgets sessions that no longer show at `now` and tombstones older than `recentSessionWindow`,
+    /// so the saved state stays bounded.
+    public mutating func prune(at now: Date) {
+        entries = entries.filter { Self.isRetained($0.value, at: now) }
+        pruneTombstones(before: now.addingTimeInterval(-AppConstants.recentSessionWindow))
     }
 
     private mutating func pruneTombstones(before cutoff: Date) {
@@ -48,53 +60,52 @@ public struct SessionStateMachine: Sendable, Codable {
         "\(event.provider.rawValue):\(event.sessionId)"
     }
 
+    /// Events that must not touch the session at all (not even its last-event time):
+    /// - a heartbeat for a session that is not working (it cannot start or resume one);
+    /// - a subagent event while the main session waits for a permission or an answer (Ruling R11).
+    private static func isIgnored(_ event: SessionEvent, by existing: Entry?) -> Bool {
+        guard let state = existing?.state else { return false }
+        if event.kind == .heartbeat, !state.isWorking { return true }
+        return event.isFromSubagent && state.isBlockedOnUser
+    }
+
     private static func updated(_ existing: Entry?, by event: SessionEvent) -> Entry {
         var entry = existing ?? Entry(
             provider: event.provider, sessionId: event.sessionId, project: event.project,
             state: .idle(since: event.timestamp), lastAction: nil, lastEventAt: event.timestamp
         )
         if !event.project.isEmpty { entry.project = event.project }
-        if Self.isIdlePrompt(event.kind, after: entry.state) {
-            entry.lastEventAt = event.timestamp
-            return entry
-        }
         entry.state = nextState(from: entry.state, event: event)
-        entry.lastAction = nextAction(from: entry.lastAction, kind: event.kind)
+        if case .toolStarted(let name) = event.kind { entry.lastAction = name }
         entry.lastEventAt = event.timestamp
         return entry
     }
 
-    /// Claude fires a "waiting for your input" question ~60 s after `Stop`: not a new request.
-    private static func isIdlePrompt(_ kind: SessionEvent.Kind, after state: SessionState) -> Bool {
-        guard case .notification(.question, _) = kind, case .waiting(.finished, _) = state else { return false }
-        return true
-    }
-
     private static func nextState(from state: SessionState, event: SessionEvent) -> SessionState {
         switch event.kind {
-        case .promptSubmitted, .toolStarted, .started:
+        case .promptSubmitted, .toolStarted, .heartbeat:
             if case .working = state { return state }
             return .working(since: event.timestamp)
-        case .notification(let reason, _):
+        case .started:
+            // Ruling R12: a new (or resumed, cleared) session is not working yet.
+            if case .idle = state { return state }
+            return .idle(since: event.timestamp)
+        case .notification(let reason):
             return waiting(reason, from: state, at: event.timestamp)
         case .stopped:
             return waiting(.finished, from: state, at: event.timestamp)
         case .ended:
-            return state
+            return state   // handled by `apply`: the entry is removed
         }
     }
 
+    /// A question never replaces a wait already shown: after `Stop` it is Claude's "waiting for your input" reminder,
+    /// during a permission wait the permission (and its `since`) is what still blocks the session.
     private static func waiting(_ reason: WaitReason, from state: SessionState, at timestamp: Date) -> SessionState {
-        if case .waiting(reason, let since) = state { return .waiting(reason, since: since) }
-        return .waiting(reason, since: timestamp)
-    }
-
-    private static func nextAction(from action: String?, kind: SessionEvent.Kind) -> String? {
-        switch kind {
-        case .toolStarted(let name): return name
-        case .notification(_, let message): return message ?? action
-        default: return action
+        if case .waiting(let current, let since) = state, current == reason || reason == .question {
+            return .waiting(current, since: since)
         }
+        return .waiting(reason, since: timestamp)
     }
 
     // MARK: - Reading
@@ -107,13 +118,21 @@ public struct SessionStateMachine: Sendable, Codable {
         )
     }
 
+    private static func isRetained(_ entry: Entry, at now: Date) -> Bool {
+        let silence = now.timeIntervalSince(entry.lastEventAt)
+        if entry.state.isBlockedOnUser, silence < AppConstants.blockedWaitExpiry { return true }
+        return silence <= AppConstants.recentSessionWindow
+    }
+
     private static func effectiveState(of entry: Entry, at now: Date) -> SessionState? {
-        if case .waiting(let reason, _) = entry.state, reason != .finished { return entry.state }
-        guard now.timeIntervalSince(entry.lastEventAt) <= AppConstants.recentSessionWindow else { return nil }
+        guard isRetained(entry, at: now) else { return nil }
+        let silence = now.timeIntervalSince(entry.lastEventAt)
         switch entry.state {
-        case .waiting(_, let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
+        case .waiting(.finished, let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
             return .idle(since: since.addingTimeInterval(AppConstants.finishedWaitExpiry))
-        case .working where now.timeIntervalSince(entry.lastEventAt) >= AppConstants.workingIdleExpiry:
+        case .waiting(let reason, _) where reason != .finished && silence >= AppConstants.blockedWaitExpiry:
+            return .idle(since: entry.lastEventAt.addingTimeInterval(AppConstants.blockedWaitExpiry))
+        case .working where silence >= AppConstants.workingIdleExpiry:
             return .idle(since: entry.lastEventAt.addingTimeInterval(AppConstants.workingIdleExpiry))
         default:
             return entry.state

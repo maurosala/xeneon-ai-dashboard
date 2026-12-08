@@ -13,8 +13,8 @@ struct HookEventParserTests {
         #expect(events.map(\.kind) == [
             .promptSubmitted,
             .toolStarted("Bash"),
-            .notification(.permission, message: "Claude needs your Permission to use Bash"),
-            .notification(.question, message: "Claude is waiting for your input"),
+            .notification(.permission),
+            .notification(.question),
             .stopped,
             .started,
             .ended,
@@ -24,10 +24,26 @@ struct HookEventParserTests {
 
     @Test func notificationPermissionVsQuestion() throws {
         let l = try lines()
-        #expect(HookEventParser.parse(line: l[2])?.kind == .notification(.permission, message: "Claude needs your Permission to use Bash"))
-        #expect(HookEventParser.parse(line: l[3])?.kind == .notification(.question, message: "Claude is waiting for your input"))
+        #expect(HookEventParser.parse(line: l[2])?.kind == .notification(.permission))
+        #expect(HookEventParser.parse(line: l[3])?.kind == .notification(.question))
         let noMessage = #"{"ts":1,"event":"Notification","payload":{"session_id":"s","cwd":"/a/b"}}"#
-        #expect(HookEventParser.parse(line: noMessage)?.kind == .notification(.question, message: nil))
+        #expect(HookEventParser.parse(line: noMessage)?.kind == .notification(.question))
+    }
+
+    @Test func notificationTypeMarksAPermissionRequest() {
+        let line = #"{"ts":1,"event":"Notification","payload":{"session_id":"s","notification_type":"permission_prompt","message":"Claude needs your attention"}}"#
+        #expect(HookEventParser.parse(line: line)?.kind == .notification(.permission))
+        let idle = #"{"ts":1,"event":"Notification","payload":{"session_id":"s","notification_type":"idle_prompt","message":"Claude is waiting for your input"}}"#
+        #expect(HookEventParser.parse(line: idle)?.kind == .notification(.question))
+    }
+
+    @Test func nonEmptyAgentIdMarksASubagentEvent() {
+        let subagent = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","agent_id":"a1","tool_name":"Read"}}"#
+        let empty = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","agent_id":"","tool_name":"Read"}}"#
+        let main = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","tool_name":"Read"}}"#
+        #expect(HookEventParser.parse(line: subagent)?.isFromSubagent == true)
+        #expect(HookEventParser.parse(line: empty)?.isFromSubagent == false)
+        #expect(HookEventParser.parse(line: main)?.isFromSubagent == false)
     }
 
     @Test func readsSessionProjectAndTimestamp() throws {

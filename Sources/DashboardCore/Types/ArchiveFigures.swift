@@ -1,0 +1,32 @@
+import Foundation
+
+/// Effective tokens of a provider in the last 5 hours and 7 days: shown when no official limit is known.
+public struct RecentTokens: Equatable, Sendable {
+    public let fiveHour: Int
+    public let weekly: Int
+
+    public init(fiveHour: Int, weekly: Int) {
+        self.fiveHour = fiveHour
+        self.weekly = weekly
+    }
+}
+
+/// Everything the dashboard shows that comes from the archive (statistics and limits), read once and cached.
+public struct ArchiveFigures: Equatable, Sendable {
+    /// `AppConstants.statsDays` buckets ending with today, oldest first.
+    public var daily: [DailyTokens]
+    public var topProjectsToday: [ProjectShare]
+    public var limits: [Provider: ProviderLimits]
+    /// Only for providers with a missing limit window.
+    public var recentTokens: [Provider: RecentTokens]
+
+    public init(
+        daily: [DailyTokens], topProjectsToday: [ProjectShare],
+        limits: [Provider: ProviderLimits], recentTokens: [Provider: RecentTokens]
+    ) {
+        self.daily = daily
+        self.topProjectsToday = topProjectsToday
+        self.limits = limits
+        self.recentTokens = recentTokens
+    }
+}

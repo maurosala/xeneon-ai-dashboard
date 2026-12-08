@@ -4,7 +4,8 @@ import DashboardCore
 
 /// What the dashboard shows, kept current from `DashboardEngine` (which runs off the main thread).
 ///
-/// - `requestRefresh()`: ingest + rebuild. Requests made while one runs are coalesced into one more pass.
+/// - `requestRefresh(_:)`: ingest + rebuild. Requests made while one runs are coalesced into one more pass,
+///   whose scope covers them all (`IngestionScope.merged(with:)`).
 /// - Clock tick (`AppConstants.clockTick`): updates `now` and asks the engine for a rebuild without ingesting,
 ///   so durations and expiry (working → idle, finished → idle) move on even when no file changes.
 /// - Results are applied in the order they were requested, so a slow rebuild cannot overwrite a newer refresh.
@@ -18,7 +19,7 @@ final class DashboardViewModel {
 
     @ObservationIgnored private var engine: DashboardEngine?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored private var isRefreshPending = false
+    @ObservationIgnored private var pendingScope: IngestionScope?
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var requestCount = 0
     @ObservationIgnored private var appliedRequest = 0
@@ -43,21 +44,19 @@ final class DashboardViewModel {
         refreshTask = nil
     }
 
-    func requestRefresh() {
+    func requestRefresh(_ scope: IngestionScope = .all) {
         guard engine != nil else { return }
-        guard refreshTask == nil else {
-            isRefreshPending = true
-            return
-        }
+        pendingScope = pendingScope?.merged(with: scope) ?? scope
+        guard refreshTask == nil else { return }
         refreshTask = Task { [weak self] in await self?.runRefreshes() }
     }
 
     private func runRefreshes() async {
-        repeat {
-            isRefreshPending = false
-            await update { engine, now in try await engine.refresh(now: now) }
+        while let scope = pendingScope, !Task.isCancelled {
+            pendingScope = nil
+            await update { engine, now in try await engine.refresh(now: now, scope: scope) }
             isImporting = false
-        } while isRefreshPending && !Task.isCancelled
+        }
         refreshTask = nil
     }
 

@@ -16,15 +16,108 @@ struct SessionStateMachineTests {
         return machine
     }
 
-    private func permission(_ message: String? = nil) -> SessionEvent.Kind {
-        .notification(.permission, message: message)
+    private func permission() -> SessionEvent.Kind {
+        .notification(.permission)
     }
 
-    @Test func permissionWaitNeverExpires() {
-        let machine = machine(event(permission("Allow Bash?")))
-        let snapshot = machine.snapshots(at: t0.addingTimeInterval(3 * 86_400)).first
-        #expect(snapshot?.state == .waiting(.permission, since: t0))
-        #expect(snapshot?.lastAction == "Allow Bash?")
+    private func subagent(_ kind: SessionEvent.Kind, at offset: TimeInterval) -> SessionEvent {
+        SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(offset),
+                     kind: kind, isFromSubagent: true)
+    }
+
+    @Test func permissionWaitLastsUntilTheBlockedWaitExpiry() {
+        let machine = machine(event(.toolStarted("Bash")), event(permission(), at: 1))
+        let before = machine.snapshots(at: t0.addingTimeInterval(1 + AppConstants.blockedWaitExpiry - 1)).first
+        #expect(before?.state == .waiting(.permission, since: t0.addingTimeInterval(1)))
+        #expect(before?.lastAction == "Bash")
+    }
+
+    @Test func permissionAndQuestionWaitsBecomeIdleAfterTwelveSilentHours() {
+        let machine = machine(event(permission(), id: "p"), event(.notification(.question), id: "q"))
+        let later = t0.addingTimeInterval(AppConstants.blockedWaitExpiry)
+        let states = machine.snapshots(at: later).map(\.state)
+        #expect(states == [.idle(since: later), .idle(since: later)])
+        #expect(AppConstants.blockedWaitExpiry == 12 * 3600)
+    }
+
+    @Test func expiredBlockedWaitIsDroppedAfterTheRecentWindow() {
+        let machine = machine(event(permission()))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 1)).isEmpty)
+    }
+
+    @Test func permissionNotificationKeepsTheToolNameAsLastAction() {
+        let machine = machine(event(.toolStarted("Bash")), event(permission(), at: 1))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(2)).first?.lastAction == "Bash")
+    }
+
+    @Test func questionDuringPermissionWaitKeepsPermissionAndSince() {
+        let machine = machine(event(permission()), event(.notification(.question), at: 30))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
+    }
+
+    @Test func sessionStartIsIdleNotWorking() {
+        let machine = machine(event(.started))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(1)).first?.state == .idle(since: t0))
+    }
+
+    @Test func sessionStartAfterFinishedWaitIsIdle() {
+        let machine = machine(event(.stopped), event(.started, at: 5))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(6)).first?.state == .idle(since: t0.addingTimeInterval(5)))
+    }
+
+    @Test func subagentEventsNeverEndAPermissionOrQuestionWait() {
+        for reason in [WaitReason.permission, .question] {
+            let machine = machine(
+                event(.toolStarted("Bash")), event(.notification(reason), at: 1),
+                subagent(.toolStarted("Read"), at: 2), subagent(.promptSubmitted, at: 3), subagent(.stopped, at: 4)
+            )
+            let snapshot = machine.snapshots(at: t0.addingTimeInterval(5)).first
+            #expect(snapshot?.state == .waiting(reason, since: t0.addingTimeInterval(1)))
+            #expect(snapshot?.lastAction == "Bash")
+        }
+    }
+
+    @Test func mainSessionEventEndsTheWaitAfterSubagentEvents() {
+        let machine = machine(event(permission()), subagent(.toolStarted("Read"), at: 2), event(.toolStarted("Bash"), at: 3))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(4)).first?.state == .working(since: t0.addingTimeInterval(3)))
+    }
+
+    @Test func subagentEventsStillUpdateAWorkingSession() {
+        let machine = machine(event(.promptSubmitted), subagent(.toolStarted("Grep"), at: 2))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.lastAction == "Grep")
+    }
+
+    @Test func heartbeatKeepsAWorkingSessionWorking() {
+        let machine = machine(event(.promptSubmitted), event(.heartbeat, at: AppConstants.workingIdleExpiry - 1))
+        let state = machine.snapshots(at: t0.addingTimeInterval(AppConstants.workingIdleExpiry + 60)).first?.state
+        #expect(state == .working(since: t0))
+    }
+
+    @Test func heartbeatAfterStopDoesNotResurrectWork() {
+        let machine = machine(event(.promptSubmitted), event(.stopped, at: 1), event(.heartbeat, at: 2))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.state == .waiting(.finished, since: t0.addingTimeInterval(1)))
+    }
+
+    @Test func pruneDropsSessionsThatNoLongerShowAndKeepsUnexpiredWaits() {
+        var machine = machine(
+            event(.stopped, id: "old"),
+            event(permission(), at: AppConstants.recentSessionWindow - 3600, id: "blocked"),
+            event(.promptSubmitted, at: AppConstants.recentSessionWindow, id: "new")
+        )
+        let before = machine
+        machine.prune(at: t0.addingTimeInterval(AppConstants.recentSessionWindow))
+        #expect(machine == before)
+
+        machine.prune(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 1))
+        #expect(Set(machine.snapshots(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 1)).map(\.sessionId)) == ["blocked", "new"])
+        #expect(machine != before)
+    }
+
+    @Test func pruneForgetsOldTombstones() {
+        var machine = machine(event(.started), event(.ended, at: 1))
+        machine.prune(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 2))
+        machine.apply(event(.toolStarted("X"), at: 0.5))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).map(\.sessionId) == ["s1"])
     }
 
     @Test func finishedWaitBecomesIdleAfterTwoHours() {
@@ -53,7 +146,7 @@ struct SessionStateMachineTests {
             event(.toolStarted("Read"), at: -100, id: "work-old"),
             event(.toolStarted("Edit"), at: -50, id: "work-new"),
             event(permission(), at: -40, id: "wait-new"),
-            event(.notification(.question, message: nil), at: -60, id: "wait-old")
+            event(.notification(.question), at: -60, id: "wait-old")
         )
         let ids = machine.snapshots(at: t0).map(\.sessionId)
         #expect(ids == ["wait-old", "wait-new", "work-new", "work-old", "idle-new", "idle-old"])
@@ -82,15 +175,13 @@ struct SessionStateMachineTests {
     }
 
     @Test func sameReasonNotificationKeepsOriginalSince() {
-        let machine = machine(event(permission("a")), event(permission("b"), at: 30))
-        let snapshot = machine.snapshots(at: t0.addingTimeInterval(31)).first
-        #expect(snapshot?.state == .waiting(.permission, since: t0))
-        #expect(snapshot?.lastAction == "b")
+        let machine = machine(event(permission()), event(permission(), at: 30))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
     }
 
-    @Test func differentReasonNotificationResetsSince() {
-        let machine = machine(event(permission()), event(.notification(.question, message: nil), at: 30))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.question, since: t0.addingTimeInterval(30)))
+    @Test func permissionAfterQuestionResetsSince() {
+        let machine = machine(event(.notification(.question)), event(permission(), at: 30))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(30)))
     }
 
     @Test func repeatedWorkingEventsKeepOriginalSince() {
@@ -103,15 +194,15 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(21)).first?.state == .working(since: t0.addingTimeInterval(20)))
     }
 
-    @Test func staleSessionsAreExcludedExceptBlockedOnes() {
+    @Test func staleSessionsAreExcludedAfterTheRecentWindow() {
         let machine = machine(
             event(.stopped, id: "finished"),
             event(.toolStarted("X"), id: "working"),
             event(permission(), id: "blocked"),
-            event(.notification(.question, message: nil), id: "asking")
+            event(.notification(.question), id: "asking")
         )
-        let ids = machine.snapshots(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 1)).map(\.sessionId)
-        #expect(Set(ids) == ["blocked", "asking"])
+        #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.recentSessionWindow)).count == 4)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.recentSessionWindow + 1)).isEmpty)
     }
 
     @Test func eventAfterEndRecreatesSession() {
@@ -142,7 +233,7 @@ struct SessionStateMachineTests {
     }
 
     @Test func finishedThenIdleNotificationStaysFinishedAndExpires() {
-        let machine = machine(event(.toolStarted("Edit")), event(.stopped), event(.notification(.question, message: "Claude is waiting for your input"), at: 60))
+        let machine = machine(event(.toolStarted("Edit")), event(.stopped), event(.notification(.question), at: 60))
         let early = machine.snapshots(at: t0.addingTimeInterval(61)).first
         #expect(early?.state == .waiting(.finished, since: t0))
         #expect(early?.lastAction == "Edit")
@@ -151,7 +242,7 @@ struct SessionStateMachineTests {
     }
 
     @Test func finishedThenPermissionNotificationWaitsForPermission() {
-        let machine = machine(event(.stopped), event(permission("Allow?"), at: 60))
+        let machine = machine(event(.stopped), event(permission(), at: 60))
         #expect(machine.snapshots(at: t0.addingTimeInterval(61)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(60)))
     }
 

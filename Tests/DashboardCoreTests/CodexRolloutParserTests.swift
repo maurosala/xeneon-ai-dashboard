@@ -55,15 +55,50 @@ struct CodexRolloutParserTests {
         #expect(limits.weekly?.usedPercent == 3.0)
     }
 
-    @Test func nullInfoYieldsOnlyLimits() throws {
+    @Test func nullInfoYieldsLimitsAndAHeartbeat() throws {
         var parser = try parserAfterMeta()
         let parsed = parser.parse(line: try lines()[3])
-        #expect(parsed.count == 1)
+        #expect(parsed.count == 2)
         if case .limits(let l) = try #require(parsed.first) {
             #expect(l.fiveHour?.usedPercent == 2.0)
         } else {
             Issue.record("expected limits")
         }
+        #expect(activityKinds(parsed) == [.heartbeat])
+    }
+
+    private func activityKinds(_ parsed: [CodexRolloutLine]) -> [SessionEvent.Kind] {
+        parsed.compactMap { if case .activity(let event) = $0 { event.kind } else { nil } }
+    }
+
+    private func toolCall(_ type: String, name: String?, ordinal: Int = 30) -> String {
+        let nameField = name.map { #","name":"\#($0)""# } ?? ""
+        return #"{"timestamp":"2026-12-08T07:41:50Z","ordinal":\#(ordinal),"type":"response_item","payload":{"type":"\#(type)"\#(nameField),"call_id":"c"}}"#
+    }
+
+    @Test func toolCallsDuringATurnAreActivityWithTheirName() throws {
+        var parser = try parserAfterMeta()
+        _ = parser.parse(line: try lines()[1])
+        #expect(activityKinds(parser.parse(line: toolCall("custom_tool_call", name: "exec"))) == [.toolStarted("exec")])
+        #expect(activityKinds(parser.parse(line: toolCall("function_call", name: "shell"))) == [.toolStarted("shell")])
+        #expect(activityKinds(parser.parse(line: toolCall("local_shell_call", name: nil))) == [.heartbeat])
+        #expect(activityKinds(parser.parse(line: toolCall("custom_tool_call_output", name: nil))).isEmpty)
+        #expect(activityKinds(parser.parse(line: try lines()[2])) == [.heartbeat])
+    }
+
+    @Test func linesAfterTaskCompleteGiveUsageButNoActivityUntilTheNextTurn() throws {
+        var parser = try parserAfterMeta()
+        let all = try lines()
+        _ = parser.parse(line: all[1])
+        #expect(activityKinds(parser.parse(line: all[5])) == [.stopped])
+
+        let lateCount = parser.parse(line: all[2])
+        #expect(activityKinds(lateCount).isEmpty)
+        #expect(lateCount.contains { if case .usage = $0 { true } else { false } })
+        #expect(activityKinds(parser.parse(line: toolCall("custom_tool_call", name: "exec"))).isEmpty)
+
+        #expect(activityKinds(parser.parse(line: all[1])) == [.promptSubmitted])
+        #expect(activityKinds(parser.parse(line: all[2])) == [.heartbeat])
     }
 
     @Test func windowsAreMatchedByMinutesNotPosition() throws {

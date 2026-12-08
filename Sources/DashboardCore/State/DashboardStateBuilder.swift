@@ -1,8 +1,8 @@
 import Foundation
 
+/// Builds the `DashboardState` from session snapshots and the archive figures. The rules are pure (`build(sessions:
+/// figures:now:)`, `display(for:observedAt:recentEffectiveTokens:now:)`); `build(sessions:now:)` reads the archive.
 public struct DashboardStateBuilder: Sendable {
-    private static let secondsPerMinute: TimeInterval = 60
-
     public let store: UsageStore
     public let calendar: Calendar
 
@@ -11,48 +11,43 @@ public struct DashboardStateBuilder: Sendable {
         self.calendar = calendar
     }
 
+    /// Reads every figure from the archive (uncached).
     public func build(sessions: [SessionSnapshot], now: Date) throws -> DashboardState {
+        var cache = ArchiveFiguresCache(store: store, calendar: calendar)
+        return Self.build(sessions: sessions, figures: try cache.figures(now: now), now: now)
+    }
+
+    public static func build(sessions: [SessionSnapshot], figures: ArchiveFigures, now: Date) -> DashboardState {
         var limits: [Provider: ProviderLimitDisplay] = [:]
         for provider in Provider.allCases {
-            limits[provider] = try limitDisplay(for: provider, now: now)
+            limits[provider] = limitDisplay(figures.limits[provider], recent: figures.recentTokens[provider], now: now)
         }
-        let daily = try store.dailyEffectiveTokens(days: AppConstants.statsDays, endingAt: now, calendar: calendar)
-        let todayTotal = daily.last?.byProvider.values.reduce(0, +) ?? 0
         return DashboardState(
             limits: limits,
             sessions: sessions,
-            waitingCount: sessions.filter { if case .waiting = $0.state { true } else { false } }.count,
-            workingCount: sessions.filter { if case .working = $0.state { true } else { false } }.count,
-            daily: daily,
-            todayTotal: todayTotal,
-            topProjectsToday: try store.topProjects(on: now, calendar: calendar, limit: AppConstants.topProjectsCount)
+            waitingCount: sessions.filter(\.state.isWaiting).count,
+            workingCount: sessions.filter(\.state.isWorking).count,
+            daily: figures.daily,
+            todayTotal: figures.daily.last?.byProvider.values.reduce(0, +) ?? 0,
+            topProjectsToday: figures.topProjectsToday
         )
     }
 
-    /// Pure display rule: fresh window → official; elapsed window → reset since observed; none → unavailable.
-    public static func display(for window: LimitWindow?, recentEffectiveTokens: Int, now: Date) -> LimitDisplay {
+    /// Pure display rule: elapsed window → reset since observed; observed more than `staleLimitsAge` ago → estimate
+    /// ("~"); otherwise official; no window → unavailable.
+    public static func display(for window: LimitWindow?, observedAt: Date, recentEffectiveTokens: Int, now: Date) -> LimitDisplay {
         guard let window else { return .unavailable(recentEffectiveTokens: recentEffectiveTokens) }
-        return window.resetsAt > now
-            ? .official(window.usedPercent, resetsAt: window.resetsAt)
-            : .resetSinceObserved(resetsAt: window.resetsAt)
+        guard window.resetsAt > now else { return .resetSinceObserved(resetsAt: window.resetsAt) }
+        return now.timeIntervalSince(observedAt) > AppConstants.staleLimitsAge
+            ? .estimated(window.usedPercent, resetsAt: window.resetsAt)
+            : .official(window.usedPercent, resetsAt: window.resetsAt)
     }
 
-    private func limitDisplay(for provider: Provider, now: Date) throws -> ProviderLimitDisplay {
-        let stored = try store.latestLimits(for: provider)
+    private static func limitDisplay(_ limits: ProviderLimits?, recent: RecentTokens?, now: Date) -> ProviderLimitDisplay {
+        let observedAt = limits?.observedAt ?? now
         return ProviderLimitDisplay(
-            fiveHour: try display(stored?.fiveHour, minutes: AppConstants.fiveHourMinutes, provider: provider, now: now),
-            weekly: try display(stored?.weekly, minutes: AppConstants.weeklyMinutes, provider: provider, now: now)
+            fiveHour: display(for: limits?.fiveHour, observedAt: observedAt, recentEffectiveTokens: recent?.fiveHour ?? 0, now: now),
+            weekly: display(for: limits?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now)
         )
-    }
-
-    private func display(_ window: LimitWindow?, minutes: Int, provider: Provider, now: Date) throws -> LimitDisplay {
-        // Recent tokens are only needed (and queried) when there is no official window.
-        let recent = window == nil
-            ? try store.effectiveTokens(
-                provider: provider,
-                since: now.addingTimeInterval(-TimeInterval(minutes) * Self.secondsPerMinute)
-            )
-            : 0
-        return Self.display(for: window, recentEffectiveTokens: recent, now: now)
     }
 }

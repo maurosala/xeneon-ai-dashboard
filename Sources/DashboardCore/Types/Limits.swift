@@ -29,6 +29,8 @@ public struct ProviderLimits: Codable, Equatable, Sendable {
 public enum LimitDisplay: Equatable, Sendable {
     /// Official percentage from the provider.
     case official(Double, resetsAt: Date)
+    /// Official percentage observed more than `AppConstants.staleLimitsAge` ago: shown with "~".
+    case estimated(Double, resetsAt: Date)
     /// Window reset since the last observation: shown as "~0%".
     case resetSinceObserved(resetsAt: Date)
     /// No official data: shown as "n/d" with recent effective tokens.
@@ -48,9 +50,11 @@ public struct ProviderLimitDisplay: Equatable, Sendable {
 extension LimitDisplay {
     private static let percentScale: Double = 100
 
-    /// Share of the window used (0...1); only official values fill a ring or bar.
+    /// Share of the window used (0...1); only official values (fresh or estimated) fill a ring or bar.
     public var fillFraction: Double {
-        guard case .official(let percent, _) = self else { return 0 }
-        return min(max(percent / Self.percentScale, 0), 1)
+        switch self {
+        case .official(let percent, _), .estimated(let percent, _): min(max(percent / Self.percentScale, 0), 1)
+        case .resetSinceObserved, .unavailable: 0
+        }
     }
 }

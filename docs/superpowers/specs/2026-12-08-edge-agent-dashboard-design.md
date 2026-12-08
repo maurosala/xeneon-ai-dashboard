@@ -123,7 +123,7 @@ Regola di stato sessione Claude:
 - `SessionEnd` → rimossa dalla lista (resta nello storico)
 
 Scadenza degli stati *(scelta di Claude, correggibile)*:
-- *aspetta te* per **permesso/domanda** non scade mai col tempo: una sessione bloccata è esattamente il caso per cui esiste l'app. Cambia solo con un nuovo evento o `SessionEnd`.
+- *aspetta te* per **permesso/domanda** passa a *ferma* dopo **12 h** senza alcun evento di quella sessione (in costanti; **Ruling R10**): una sessione bloccata resta in evidenza per tutta la giornata, ma una richiesta abbandonata non resta arancio per sempre. Prima di allora cambia solo con un nuovo evento o `SessionEnd`.
 - *aspetta te* per **ha finito** scade dopo una soglia lunga (default 2 h, in costanti) e passa a *ferma*: evita che la colonna si riempia di lavori conclusi ore prima.
 - *al lavoro* senza eventi da > soglia (default 10 min) → *ferma* (crash, terminale chiuso).
 

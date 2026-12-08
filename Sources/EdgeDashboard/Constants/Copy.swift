@@ -10,7 +10,7 @@ enum Copy {
     static let fiveHourWindow = "5h"
     static let week = "settimana"
     static let unavailable = "n/d"
-    static let approxZero = "~" + PercentFormatter.whole(0)
+    static let approxZero = approximate(PercentFormatter.whole(0))
     static let resetDone = "reset avvenuto"
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"
@@ -35,6 +35,8 @@ enum Copy {
         }
     }
 
+    /// An estimated value, marked "~" (spec §7b).
+    static func approximate(_ value: String) -> String { "~" + value }
     static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
     static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
     static func recentFiveHourTokens(_ tokens: String) -> String { "\(tokens) tok ultime 5h" }

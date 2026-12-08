@@ -16,7 +16,9 @@ public struct SessionEvent: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case promptSubmitted
         case toolStarted(String)
-        case notification(WaitReason, message: String?)
+        /// Sign of life during a turn (Codex `token_count`): keeps a working session working, changes nothing else.
+        case heartbeat
+        case notification(WaitReason)
         case stopped
         case started
         case ended
@@ -27,13 +29,19 @@ public struct SessionEvent: Equatable, Sendable {
     public let project: String
     public let timestamp: Date
     public let kind: Kind
+    /// Emitted by a subagent of the session (hook payload with a non-empty `agent_id`): it never ends a
+    /// permission/question wait of the main session (Ruling R11).
+    public let isFromSubagent: Bool
 
-    public init(provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind) {
+    public init(
+        provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind, isFromSubagent: Bool = false
+    ) {
         self.provider = provider
         self.sessionId = sessionId
         self.project = project
         self.timestamp = timestamp
         self.kind = kind
+        self.isFromSubagent = isFromSubagent
     }
 }
 
@@ -65,6 +73,15 @@ extension SessionState {
 
     public var isWaiting: Bool {
         if case .waiting = self { true } else { false }
+    }
+
+    public var isWorking: Bool {
+        if case .working = self { true } else { false }
+    }
+
+    /// Waiting for a permission or an answer: the session is blocked on the user (not merely finished).
+    public var isBlockedOnUser: Bool {
+        if case .waiting(let reason, _) = self { reason != .finished } else { false }
     }
 }
 

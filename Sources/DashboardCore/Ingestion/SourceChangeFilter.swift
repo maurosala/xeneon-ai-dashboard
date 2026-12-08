@@ -1,8 +1,15 @@
 import Foundation
 
-/// Decides whether a changed file reported by FSEvents is one that ingestion reads.
+/// Decides whether a changed file reported by FSEvents is one that ingestion reads, and which source it belongs to.
 /// The app's own database (in the data directory) is ignored, so writing it never triggers another refresh.
 public struct SourceChangeFilter: Sendable {
+    public enum Source: Equatable, Sendable {
+        case claudeTranscript
+        case codexRollout
+        /// `hook-events.jsonl` or `claude-limits.json`: always read by every pass.
+        case dataFile
+    }
+
     private let claudeRoots: [String]
     private let codexRoots: [String]
     private let dataFiles: Set<String>
@@ -14,11 +21,17 @@ public struct SourceChangeFilter: Sendable {
     }
 
     public func isRelevant(_ path: String) -> Bool {
-        if dataFiles.contains(path) { return true }
+        source(of: path) != nil
+    }
+
+    /// The source `path` belongs to, or nil when ingestion does not read it.
+    public func source(of path: String) -> Source? {
+        if dataFiles.contains(path) { return .dataFile }
         let url = URL(fileURLWithPath: path)
-        guard url.pathExtension == AppConstants.jsonlExtension else { return false }
-        if claudeRoots.contains(where: path.hasPrefix) { return true }
-        return codexRoots.contains(where: path.hasPrefix) && url.lastPathComponent.hasPrefix(AppConstants.codexRolloutPrefix)
+        guard url.pathExtension == AppConstants.jsonlExtension else { return nil }
+        if claudeRoots.contains(where: path.hasPrefix) { return .claudeTranscript }
+        let isRollout = codexRoots.contains(where: path.hasPrefix) && url.lastPathComponent.hasPrefix(AppConstants.codexRolloutPrefix)
+        return isRollout ? .codexRollout : nil
     }
 
     /// The path with symlinks resolved (FSEvents reports real paths, e.g. `/private/var/…`); unchanged if it cannot be.

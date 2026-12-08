@@ -17,6 +17,7 @@ public enum ClaudeIntegrationKeys {
 
     // Hook payload
     static let permissionKeyword = "permission"
+    static let permissionNotificationType = "permission_prompt"
 
     // Status-line stdin and the saved claude-limits.json
     static let rateLimits = "rate_limits"

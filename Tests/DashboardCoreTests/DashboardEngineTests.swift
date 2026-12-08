@@ -50,6 +50,18 @@ private struct EngineSandbox {
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: url.path)
     }
 
+    func writeTranscript(_ lines: [String], session: String, subagent: String? = nil) throws {
+        var url = paths.claudeProjects.appendingPathComponent("-Users-me-dev-\(session)", isDirectory: true)
+        url = subagent.map { url.appendingPathComponent("\(session)/subagents/agent-\($0).jsonl") }
+            ?? url.appendingPathComponent("\(session).jsonl")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(lines.map { $0 + "\n" }.joined().utf8).write(to: url)
+    }
+
+    func savedSessionState() throws -> String {
+        String(decoding: try Data(contentsOf: paths.sessionState), as: UTF8.self)
+    }
+
     func cleanUp() {
         try? FileManager.default.removeItem(at: root)
     }
@@ -65,7 +77,96 @@ private func permissionLine(session: String, at date: Date) -> String {
     hookLine("Notification", session: session, at: date, extra: #","message":"Claude needs your permission to use Bash""#)
 }
 
+private func toolUseLine(session: String, at date: Date, tool: String, sidechain: Bool = false) -> String {
+    let timestamp = ISO8601DateFormatter().string(from: date)
+    return #"{"type":"assistant","isSidechain":\#(sidechain),"timestamp":"\#(timestamp)","sessionId":"\#(session)","cwd":"/Users/me/dev/\#(session)","message":{"id":"m-\#(UUID().uuidString)","content":[{"type":"tool_use","id":"t","name":"\#(tool)","input":{}}],"usage":{"input_tokens":1,"output_tokens":1}}}"#
+}
+
+private func subagentHookLine(_ event: String, session: String, agent: String, at date: Date, extra: String = "") -> String {
+    hookLine(event, session: session, at: date, extra: #","agent_id":"\#(agent)""# + extra)
+}
+
 @Suite struct DashboardEngineTests {
+    @Test func subagentActivityNeverEndsAPermissionWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let start = now.addingTimeInterval(-120)
+        // Main session: a tool, then a permission request. Two subagents keep working in parallel.
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "main", at: start, extra: #","tool_name":"Bash""#),
+            permissionLine(session: "main", at: start.addingTimeInterval(1)),
+            subagentHookLine("PreToolUse", session: "main", agent: "a1", at: start.addingTimeInterval(2), extra: #","tool_name":"Read""#),
+            subagentHookLine("PreToolUse", session: "main", agent: "a2", at: start.addingTimeInterval(3), extra: #","tool_name":"Grep""#),
+            subagentHookLine("UserPromptSubmit", session: "main", agent: "a2", at: start.addingTimeInterval(4)),
+        ])
+        try box.writeTranscript([toolUseLine(session: "main", at: start.addingTimeInterval(5), tool: "Glob", sidechain: true)], session: "main")
+        try box.writeTranscript([toolUseLine(session: "main", at: start.addingTimeInterval(6), tool: "Read")], session: "main", subagent: "a1")
+        try box.writeTranscript([toolUseLine(session: "main", at: start.addingTimeInterval(7), tool: "Grep")], session: "main", subagent: "a2")
+        let engine = try box.makeEngine()
+
+        let waiting = try await engine.refresh(now: now)
+        #expect(waiting.sessions.map(\.state) == [.waiting(.permission, since: start.addingTimeInterval(1))])
+        #expect(waiting.sessions.first?.lastAction == "Bash")
+
+        // The main session moves on: the wait ends.
+        try box.appendHookEvents([hookLine("PreToolUse", session: "main", at: start.addingTimeInterval(8), extra: #","tool_name":"Bash""#)])
+        let working = try await engine.refresh(now: now)
+        #expect(working.sessions.map(\.state) == [.working(since: start.addingTimeInterval(8))])
+    }
+
+    @Test func sessionFileIsSavedOnlyWhenTheStateChanges() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "busy", at: now)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+
+        try FileManager.default.removeItem(at: box.paths.sessionState)
+        _ = try await engine.refresh(now: now.addingTimeInterval(5))
+        _ = try await engine.rebuild(now: now.addingTimeInterval(10))
+        #expect(!FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+
+        try box.appendHookEvents([hookLine("Stop", session: "busy", at: now.addingTimeInterval(20))])
+        _ = try await engine.refresh(now: now.addingTimeInterval(20))
+        #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+    }
+
+    @Test func savedSessionsArePrunedOnceTheyNoLongerShow() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("Stop", session: "old-session", at: now),
+            permissionLine(session: "blocked-session", at: now),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        #expect(try box.savedSessionState().contains("old-session"))
+
+        let later = now.addingTimeInterval(AppConstants.recentSessionWindow + 1)
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "new-session", at: later)])
+        let state = try await engine.refresh(now: later)
+
+        #expect(state.sessions.map(\.sessionId) == ["new-session"])
+        let saved = try box.savedSessionState()
+        #expect(!saved.contains("old-session") && !saved.contains("blocked-session"))
+    }
+
+    @Test func tickKeepsCachedStatisticsUntilARefreshStoresNewRows() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.writeTranscript([toolUseLine(session: "p", at: now.addingTimeInterval(-60), tool: "Bash")], session: "p")
+        let engine = try box.makeEngine()
+        #expect(try await engine.refresh(now: now).todayTotal == 2)
+
+        try box.writeTranscript([
+            toolUseLine(session: "p", at: now.addingTimeInterval(-60), tool: "Bash"),
+            toolUseLine(session: "p", at: now.addingTimeInterval(-30), tool: "Edit"),
+        ], session: "p")
+        #expect(try await engine.rebuild(now: now.addingTimeInterval(5)).todayTotal == 2)
+        #expect(try await engine.refresh(now: now.addingTimeInterval(5)).todayTotal == 4)
+    }
+
     @Test func refreshShowsRecentSessionsAndDropsHistoricalOnes() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

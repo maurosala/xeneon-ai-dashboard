@@ -1,32 +1,46 @@
 import Foundation
 
-/// Reads what is new in every source — Claude Code transcripts, Codex rollouts, `hook-events.jsonl`,
+/// Reads what is new in the sources — Claude Code transcripts, Codex rollouts, `hook-events.jsonl`,
 /// `claude-limits.json` — stores usage and limits in `UsageStore`, and returns the new session events.
 ///
-/// - Offsets: kept per file path in the store. Files are read in pieces of about `readChunkBytes`; each piece's
-///   records (and limits) are stored first and its offset only after. A crash in between re-reads the same lines
-///   next time, which the store's upsert makes idempotent. A file whose size equals its offset is not opened.
+/// - Scope: `ingest(.all)` lists every source file; `ingest(.changed(paths))` reads only the transcripts and
+///   rollouts in `paths` (as FSEvents reports them), plus the hook log and the limits file, which every pass reads.
+/// - Offsets: kept per file path in the store, loaded once into memory and written through (`OffsetCache`).
+///   Files are read in pieces of about `readChunkBytes`; each piece's records (and limits) are stored first and its
+///   offset only after. A crash in between re-reads the same lines next time, which the store's upsert makes
+///   idempotent. A file whose size equals its offset is not opened.
 /// - Errors: a file that cannot be read does not stop the pass; its error is listed in `lastErrors` and the
-///   events of its pieces already stored are still returned. `ingestAll()` throws only when no source could be
+///   events of its pieces already stored are still returned. A pass throws only when no source could be
 ///   read at all and at least one failed. Missing source folders/files (no Codex, hook not run yet) are not errors.
-/// - Hook log rotation: once more than `hookLogRotationBytes` of `hook-events.jsonl` were consumed, the file is
-///   renamed to `hook-events.jsonl.1` (replacing an older one) and its offset reset to 0; the hook appends with
-///   O_APPEND to the path and recreates it. Lines appended between the last read and the rename end up in `.1`
-///   and are never read: accepted (at worst one stale session state, corrected by the next event).
+/// - Changes: `lastChanges` tells what the last pass stored (earliest usage timestamp, new limits).
+/// - Subagents (Ruling R11): transcripts under a `subagents/` folder give usage only, never session events.
+/// - Hook log rotation: after a successful read, once more than `hookLogRotationBytes` were consumed, the file is
+///   renamed to `hook-events.jsonl.1` (replacing an older one); the renamed file is then drained from the consumed
+///   offset to its end — lines the hook appended between the read and the rename — and the offset reset to 0 for the
+///   new file, which the hook recreates (it appends with O_APPEND to the path). A failed read never rotates.
 ///
-/// Not thread-safe and deliberately not `Sendable`: it keeps per-file Codex parsers and the last
+/// Not thread-safe and deliberately not `Sendable`: it keeps per-file Codex parsers, offsets and the last
 /// `claude-limits.json` modification date in memory. Own it from one serial context (an actor or a serial queue).
 public final class IngestionService {
     private let paths: SourcePaths
     private let store: UsageStore
     private let hookLogRotationBytes: UInt64
     private let readChunkBytes: Int
+    private let changeFilter: SourceChangeFilter
+    private var offsets: OffsetCache
     /// One parser per rollout path for the service lifetime: it carries the session id/project of `session_meta`.
     private var codexParsers: [String: CodexRolloutParser] = [:]
     private var claudeLimitsModifiedAt: Date?
+    /// What the pass being run stored so far (`commit` adds to it).
+    private var changes = ArchiveChanges.none
 
-    /// Non-fatal errors of the last `ingestAll()` pass, one "path: reason" entry per failure.
+    /// Test seam: called after the hook log was read and before it is rotated.
+    var willRotateHookLog: (() throws -> Void)?
+
+    /// Non-fatal errors of the last pass, one "path: reason" entry per failure.
     public private(set) var lastErrors: [String] = []
+    /// What the last pass stored in the archive.
+    public private(set) var lastChanges = ArchiveChanges.none
 
     public init(
         paths: SourcePaths,
@@ -38,38 +52,70 @@ public final class IngestionService {
         self.store = store
         self.hookLogRotationBytes = hookLogRotationBytes
         self.readChunkBytes = readChunkBytes
+        changeFilter = SourceChangeFilter(paths: paths)
+        offsets = OffsetCache(store: store)
     }
 
-    /// One incremental pass over all sources.
+    /// One incremental pass over every source.
+    public func ingestAll() throws -> [SessionEvent] {
+        try ingest(.all)
+    }
+
+    /// One incremental pass over the sources in `scope`.
     /// - Returns: the new events from hooks, Claude transcript activity and Codex activity, by timestamp (stable).
     /// - Throws: `IngestionError.nothingReadable` when every existing source failed.
-    public func ingestAll() throws -> [SessionEvent] {
+    public func ingest(_ scope: IngestionScope) throws -> [SessionEvent] {
         var pass = IngestionPass()
-        let fileManager = FileManager.default
+        changes = .none
 
-        if fileManager.fileExists(atPath: paths.hookEvents.path) {
+        if FileManager.default.fileExists(atPath: paths.hookEvents.path) {
             pass.collect(paths.hookEvents) { try ingestHookEvents(into: &$0) }
-            pass.attempt(paths.hookEvents) { try rotateHookLogIfNeeded() }
         }
-        if fileManager.fileExists(atPath: paths.claudeLimits.path) {
+        if FileManager.default.fileExists(atPath: paths.claudeLimits.path) {
             pass.collect(paths.claudeLimits) { _ in try ingestClaudeLimits() }
         }
-
-        let transcripts = SourceFileScanner.files(under: paths.claudeProjects) {
-            $0.pathExtension == AppConstants.jsonlExtension
-        }
-        let rollouts = SourceFileScanner.files(under: paths.codexSessions) {
-            $0.pathExtension == AppConstants.jsonlExtension && $0.lastPathComponent.hasPrefix(AppConstants.codexRolloutPrefix)
-        }
-        pass.errors += transcripts.errors + rollouts.errors
-        for file in transcripts.files { pass.collect(file.url) { try ingestClaudeTranscript(file, into: &$0) } }
-        for file in rollouts.files { pass.collect(file.url) { try ingestCodexRollout(file, into: &$0) } }
+        let (transcripts, rollouts, scanErrors) = sourceFiles(in: scope)
+        pass.errors += scanErrors
+        for file in transcripts { pass.collect(file.url) { try ingestClaudeTranscript(file, into: &$0) } }
+        for file in rollouts { pass.collect(file.url) { try ingestCodexRollout(file, into: &$0) } }
 
         lastErrors = pass.errors
+        lastChanges = changes
         if pass.readCount == 0 && !pass.errors.isEmpty {
             throw IngestionError.nothingReadable(errors: pass.errors)
         }
         return pass.eventsByTimestamp
+    }
+
+    // MARK: Files in scope
+
+    private typealias ScopeFiles = (transcripts: [SourceFileScanner.File], rollouts: [SourceFileScanner.File], errors: [String])
+
+    private func sourceFiles(in scope: IngestionScope) -> ScopeFiles {
+        switch scope {
+        case .all:
+            let transcripts = SourceFileScanner.files(under: paths.claudeProjects) {
+                $0.pathExtension == AppConstants.jsonlExtension
+            }
+            let rollouts = SourceFileScanner.files(under: paths.codexSessions) {
+                $0.pathExtension == AppConstants.jsonlExtension && $0.lastPathComponent.hasPrefix(AppConstants.codexRolloutPrefix)
+            }
+            return (transcripts.files, rollouts.files, transcripts.errors + rollouts.errors)
+        case .changed(let changedPaths):
+            var transcripts: [SourceFileScanner.File] = []
+            var rollouts: [SourceFileScanner.File] = []
+            // Real paths: the same keys the full scan's enumerator produces (it resolves symlinks in the roots).
+            for path in Set(changedPaths.map(SourceChangeFilter.realPath)).sorted() {
+                let url = URL(fileURLWithPath: path)
+                guard let size = SourceFileScanner.size(of: url) else { continue }   // deleted since the event
+                switch changeFilter.source(of: path) {
+                case .claudeTranscript: transcripts.append(SourceFileScanner.File(url: url, size: size))
+                case .codexRollout: rollouts.append(SourceFileScanner.File(url: url, size: size))
+                case .dataFile, nil: break
+                }
+            }
+            return (transcripts, rollouts, [])
+        }
     }
 
     // MARK: Sources
@@ -80,16 +126,40 @@ public final class IngestionService {
             try commit(records: [], limits: nil, chunk: chunk, for: url)
             events += chunk.lines.compactMap(HookEventParser.parse)
         }
+        try rotateHookLogIfNeeded(into: &events)
     }
 
-    private func rotateHookLogIfNeeded() throws {
+    private func rotateHookLogIfNeeded(into events: inout [SessionEvent]) throws {
         let url = paths.hookEvents
-        guard try store.offset(for: url.path) > hookLogRotationBytes else { return }
+        let consumed = try offsets.offset(for: url.path)
+        guard consumed > hookLogRotationBytes else { return }
+        try willRotateHookLog?()
         // rename(2) atomically replaces an existing `.1`.
         guard rename(url.path, paths.rotatedHookEvents.path) == 0 else {
-            throw IntegrationError.fileOperation(operation: "rename", path: url.path, code: errno)
+            throw IntegrationError.fileOperation(operation: AppConstants.renameOperation, path: url.path, code: errno)
         }
-        try store.setOffset(0, for: url.path)
+        // The offset belongs to the renamed file now: it is reset even when draining fails.
+        let drained: [String]
+        do {
+            drained = try linesAppended(to: paths.rotatedHookEvents, after: consumed)
+        } catch {
+            try offsets.setOffset(0, for: url.path)
+            throw error
+        }
+        try offsets.setOffset(0, for: url.path)
+        events += drained.compactMap(HookEventParser.parse)
+    }
+
+    /// Complete lines of `url` after `offset`, read in pieces.
+    private func linesAppended(to url: URL, after offset: UInt64) throws -> [String] {
+        var lines: [String] = []
+        var position = offset
+        while true {
+            let read = try JSONLTailReader.readNewLines(at: url, from: position, maxBytes: readChunkBytes)
+            guard read.newOffset > position else { return lines }
+            lines += read.lines
+            position = read.newOffset
+        }
     }
 
     /// Re-read only when the modification date changed since the last read by this service.
@@ -101,11 +171,13 @@ public final class IngestionService {
         let data = try Data(contentsOf: url)
         if let limits = ClaudeLimitsParser.parse(data: data, observedAt: modifiedAt ?? Date()) {
             try store.saveLimits(limits)
+            changes.hasNewLimits = true
         }
         claudeLimitsModifiedAt = modifiedAt
     }
 
     private func ingestClaudeTranscript(_ file: SourceFileScanner.File, into events: inout [SessionEvent]) throws {
+        let keepsActivity = !file.url.pathComponents.contains(ClaudeTranscriptKeys.subagentsDirectory)
         try forEachNewChunk(of: file.url, size: file.size) { chunk in
             var records: [UsageRecord] = []
             var activity: [SessionEvent] = []
@@ -113,7 +185,8 @@ public final class IngestionService {
                 for item in ClaudeTranscriptParser.parse(line: line) {
                     switch item {
                     case .usage(let record): records.append(record)
-                    case .activity(let event): activity.append(event)
+                    case .activity(let event) where keepsActivity: activity.append(event)
+                    case .activity: break
                     }
                 }
             }
@@ -166,7 +239,7 @@ public final class IngestionService {
     /// Calls `body` with each piece of complete lines added since the stored offset, until none is left.
     /// Nothing is opened when `size` equals the stored offset. `body` must commit the piece's offset.
     private func forEachNewChunk(of url: URL, size: UInt64?, _ body: (Chunk) throws -> Void) throws {
-        var offset = try store.offset(for: url.path)
+        var offset = try offsets.offset(for: url.path)
         if let size, size == offset { return }
         while true {
             // Drains Foundation's autoreleased buffers per piece; otherwise a first run keeps gigabytes alive.
@@ -185,35 +258,11 @@ public final class IngestionService {
     /// Stores records and limits, then — only then — the new offset.
     private func commit(records: [UsageRecord], limits: ProviderLimits?, chunk: Chunk, for url: URL) throws {
         try store.insert(records)
-        if let limits { try store.saveLimits(limits) }
-        try store.setOffset(chunk.newOffset, for: url.path)
-    }
-}
-
-/// Accumulates the results of one pass: events, non-fatal errors and how many sources were read.
-private struct IngestionPass {
-    var events: [SessionEvent] = []
-    var errors: [String] = []
-    var readCount = 0
-
-    /// Runs one source read. Events it appended before failing are kept (their offsets are already stored).
-    mutating func collect(_ source: URL, _ read: (inout [SessionEvent]) throws -> Void) {
-        do {
-            try read(&events)
-            readCount += 1
-        } catch {
-            errors.append("\(source.path): \(ErrorText.short(error))")
+        changes.recordUsage(records)
+        if let limits {
+            try store.saveLimits(limits)
+            changes.hasNewLimits = true
         }
-    }
-
-    /// Runs a side step (not a read): only its failure is kept.
-    mutating func attempt(_ source: URL, _ step: () throws -> Void) {
-        do { try step() } catch { errors.append("\(source.path): \(ErrorText.short(error))") }
-    }
-
-    var eventsByTimestamp: [SessionEvent] {
-        events.enumerated()
-            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
-            .map(\.element)
+        try offsets.setOffset(chunk.newOffset, for: url.path)
     }
 }

@@ -6,6 +6,7 @@ public enum ClaudeTranscriptLine: Equatable, Sendable {
 }
 
 /// Parses one JSONL line of a Claude Code transcript. Never throws: bad input yields [].
+/// Subagent lines (`isSidechain: true`) yield usage only: subagent activity must not change the session state (Ruling R11).
 public enum ClaudeTranscriptParser {
     public static func parse(line: String) -> [ClaudeTranscriptLine] {
         guard let data = line.data(using: .utf8),
@@ -32,6 +33,7 @@ public enum ClaudeTranscriptParser {
                 project: project, timestamp: timestamp, tokens: tokens)))
         }
 
+        guard raw.isSidechain != true else { return result }
         for block in message.content ?? [] where block.type == ClaudeTranscriptKeys.toolUseBlockType {
             guard let name = block.name else { continue }
             result.append(.activity(SessionEvent(
@@ -48,6 +50,7 @@ private struct RawLine: Decodable {
     let timestamp: String?
     let sessionId: String?
     let cwd: String?
+    let isSidechain: Bool?
     let message: RawMessage?
 }
 

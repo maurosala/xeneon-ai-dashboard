@@ -44,6 +44,7 @@ enum UsageStoreSQL {
     """
 
     static let selectOffset = "SELECT offset FROM file_offsets WHERE path = ?"
+    static let selectAllOffsets = "SELECT path, offset FROM file_offsets"
     static let upsertOffset = """
     INSERT INTO file_offsets(path, offset) VALUES(?, ?)
     ON CONFLICT(path) DO UPDATE SET offset = excluded.offset

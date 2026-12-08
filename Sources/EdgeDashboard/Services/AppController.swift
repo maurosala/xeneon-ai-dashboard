@@ -97,8 +97,8 @@ final class AppController {
             roots: [paths.claudeProjects, paths.codexSessions, paths.dataDir],
             filter: SourceChangeFilter(paths: paths),
             debounce: AppConstants.ingestDebounce
-        ) { [weak self] in
-            self?.viewModel.requestRefresh()
+        ) { [weak self] scope in
+            self?.viewModel.requestRefresh(scope)
         }
         watcher.start()
         fileWatcher = watcher

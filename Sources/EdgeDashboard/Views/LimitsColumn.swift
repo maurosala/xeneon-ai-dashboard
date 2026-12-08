@@ -104,11 +104,12 @@ private struct WeeklyBar: View {
     }
 }
 
-/// Text shown for each limit state: official %, "~0%" after a reset, "n/d" without data.
+/// Text shown for each limit state: official %, "~42%" when observed long ago, "~0%" after a reset, "n/d" without data.
 private enum LimitText {
     static func value(_ display: LimitDisplay) -> String {
         switch display {
         case .official(let percent, _): PercentFormatter.whole(percent)
+        case .estimated(let percent, _): Copy.approximate(PercentFormatter.whole(percent))
         case .resetSinceObserved: Copy.approxZero
         case .unavailable: Copy.unavailable
         }
@@ -116,7 +117,7 @@ private enum LimitText {
 
     static func fiveHourDetail(_ display: LimitDisplay, now: Date) -> String {
         switch display {
-        case .official(_, let resetsAt):
+        case .official(_, let resetsAt), .estimated(_, let resetsAt):
             Copy.fiveHourWindow + Copy.separator + Copy.resetIn(DurationFormatter.short(resetsAt.timeIntervalSince(now)))
         case .resetSinceObserved: Copy.fiveHourWindow + Copy.separator + Copy.resetDone
         case .unavailable(let tokens): Copy.recentFiveHourTokens(TokenFormatter.compact(tokens))

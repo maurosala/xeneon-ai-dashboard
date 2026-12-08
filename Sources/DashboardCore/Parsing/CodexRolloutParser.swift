@@ -8,9 +8,16 @@ public enum CodexRolloutLine: Equatable, Sendable {
 
 /// Parses JSONL lines of a Codex rollout, in order. Stateful: `session_meta` (first line)
 /// supplies session id and project for the following lines. Never throws: bad input yields [].
+///
+/// Activity: `task_started` → prompt submitted, `task_complete` → stopped. Inside a turn, tool calls
+/// (`response_item` of a tool-call type, named → `toolStarted(name)`) and `token_count` lines are heartbeats
+/// that keep a long turn "working". Between `task_complete` and the next `task_started` they emit nothing,
+/// so a late line can never make a finished session look busy again. A parser resumed mid-file (state unknown)
+/// assumes a turn is running.
 public struct CodexRolloutParser: Sendable {
     public private(set) var sessionId: String?
     public private(set) var project: String?
+    private var isTurnActive = true
 
     public init() {}
 
@@ -28,28 +35,51 @@ public struct CodexRolloutParser: Sendable {
             return []
         }
 
-        guard raw.type == CodexRolloutKeys.eventMessageType,
-              let sessionId, let project,
-              let timestamp = raw.timestamp.flatMap(TimestampParser.parse)
-        else { return [] }
+        guard let sessionId, let project, let timestamp = raw.timestamp.flatMap(TimestampParser.parse) else { return [] }
+        let context = LineContext(sessionId: sessionId, project: project, timestamp: timestamp)
+        switch raw.type {
+        case CodexRolloutKeys.eventMessageType: return eventMessage(raw: raw, payload: payload, context: context)
+        case CodexRolloutKeys.responseItemType: return responseItem(payload, context: context)
+        default: return []
+        }
+    }
 
+    private struct LineContext {
+        let sessionId: String
+        let project: String
+        let timestamp: Date
+    }
+
+    private mutating func eventMessage(raw: RawLine, payload: RawPayload, context: LineContext) -> [CodexRolloutLine] {
         switch payload.type {
         case CodexRolloutKeys.tokenCountType:
-            return tokenCount(raw: raw, payload: payload, sessionId: sessionId, project: project, timestamp: timestamp)
+            let heartbeat = isTurnActive ? [activity(.heartbeat, context)] : []
+            return tokenCount(raw: raw, payload: payload, context: context) + heartbeat
         case CodexRolloutKeys.taskStartedType:
-            return [activity(.promptSubmitted, sessionId, project, timestamp)]
+            isTurnActive = true
+            return [activity(.promptSubmitted, context)]
         case CodexRolloutKeys.taskCompleteType:
-            return [activity(.stopped, sessionId, project, timestamp)]
+            isTurnActive = false
+            return [activity(.stopped, context)]
         default:
             return []
         }
     }
 
-    private func activity(_ kind: SessionEvent.Kind, _ sessionId: String, _ project: String, _ timestamp: Date) -> CodexRolloutLine {
-        .activity(SessionEvent(provider: .codex, sessionId: sessionId, project: project, timestamp: timestamp, kind: kind))
+    private func responseItem(_ payload: RawPayload, context: LineContext) -> [CodexRolloutLine] {
+        guard isTurnActive, let type = payload.type, CodexRolloutKeys.toolCallTypes.contains(type) else { return [] }
+        let kind: SessionEvent.Kind = payload.name.flatMap { $0.isEmpty ? nil : .toolStarted($0) } ?? .heartbeat
+        return [activity(kind, context)]
     }
 
-    private func tokenCount(raw: RawLine, payload: RawPayload, sessionId: String, project: String, timestamp: Date) -> [CodexRolloutLine] {
+    private func activity(_ kind: SessionEvent.Kind, _ context: LineContext) -> CodexRolloutLine {
+        .activity(SessionEvent(
+            provider: .codex, sessionId: context.sessionId, project: context.project, timestamp: context.timestamp, kind: kind
+        ))
+    }
+
+    private func tokenCount(raw: RawLine, payload: RawPayload, context: LineContext) -> [CodexRolloutLine] {
+        let (sessionId, project, timestamp) = (context.sessionId, context.project, context.timestamp)
         var result: [CodexRolloutLine] = []
 
         if let usage = payload.info?.last_token_usage, let ordinal = raw.ordinal {
@@ -97,6 +127,7 @@ private struct RawLine: Decodable {
 
 private struct RawPayload: Decodable {
     let type: String?
+    let name: String?
     let session_id: String?
     let cwd: String?
     let info: RawInfo?
@@ -105,12 +136,13 @@ private struct RawPayload: Decodable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         type = try? c.decode(String.self, forKey: .type)
+        name = try? c.decode(String.self, forKey: .name)
         session_id = try? c.decode(String.self, forKey: .session_id)
         cwd = try? c.decode(String.self, forKey: .cwd)
         info = try? c.decode(RawInfo.self, forKey: .info)
         rate_limits = try? c.decode(RawRateLimits.self, forKey: .rate_limits)
     }
-    enum CodingKeys: String, CodingKey { case type, session_id, cwd, info, rate_limits }
+    enum CodingKeys: String, CodingKey { case type, name, session_id, cwd, info, rate_limits }
 }
 
 private struct RawInfo: Decodable {

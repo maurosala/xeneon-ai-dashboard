@@ -2,11 +2,13 @@ import CoreServices
 import Foundation
 import DashboardCore
 
-/// Watches source folders with FSEvents and calls `onChange` when a file ingestion reads has changed.
+/// Watches source folders with FSEvents and calls `onChange` with the files ingestion reads that have changed.
 ///
 /// - Only folders that exist are watched; `restartIfRootsChanged()` picks up folders created later.
 /// - Coalescing: the first relevant event schedules `onChange` after `debounce`; events arriving meanwhile join
-///   that same call. Latency is therefore bounded by `debounce` even while a session writes continuously.
+///   that same call (their paths are united). Latency is therefore bounded by `debounce` even while a session
+///   writes continuously.
+/// - Scope: `.changed(paths)` normally; `.all` when FSEvents asks for a rescan (dropped events, root changed).
 @MainActor
 final class FileWatcher {
     nonisolated private static let rescanFlags = FSEventStreamEventFlags(
@@ -20,12 +22,13 @@ final class FileWatcher {
     private let roots: [URL]
     private let filter: SourceChangeFilter
     private let debounce: TimeInterval
-    private let onChange: @MainActor () -> Void
+    private let onChange: @MainActor (IngestionScope) -> Void
     private var stream: FSEventStreamRef?
     private var watchedRoots: [String] = []
     private var pendingChange: Task<Void, Never>?
+    private var pendingScope: IngestionScope?
 
-    init(roots: [URL], filter: SourceChangeFilter, debounce: TimeInterval, onChange: @escaping @MainActor () -> Void) {
+    init(roots: [URL], filter: SourceChangeFilter, debounce: TimeInterval, onChange: @escaping @MainActor (IngestionScope) -> Void) {
         self.roots = roots
         self.filter = filter
         self.debounce = debounce
@@ -63,6 +66,7 @@ final class FileWatcher {
     func stop() {
         pendingChange?.cancel()
         pendingChange = nil
+        pendingScope = nil
         guard let stream else { return }
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)
@@ -82,12 +86,17 @@ final class FileWatcher {
     }
 
     private func handle(_ paths: [String], needsRescan: Bool) {
-        guard pendingChange == nil, needsRescan || paths.contains(where: filter.isRelevant) else { return }
+        let relevant = Set(paths.filter(filter.isRelevant))
+        guard needsRescan || !relevant.isEmpty else { return }
+        let scope: IngestionScope = needsRescan ? .all : .changed(relevant)
+        pendingScope = pendingScope?.merged(with: scope) ?? scope
+        guard pendingChange == nil else { return }
         pendingChange = Task { [weak self, debounce] in
             try? await Task.sleep(for: .seconds(debounce))
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, let scope = pendingScope else { return }
             pendingChange = nil
-            onChange()
+            pendingScope = nil
+            onChange(scope)
         }
     }
 }

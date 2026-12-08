@@ -90,6 +90,14 @@ public final class UsageStore: @unchecked Sendable {
         return values.first ?? 0
     }
 
+    /// Every stored offset by path (loaded once by ingestion, then kept in memory).
+    public func allOffsets() throws -> [String: UInt64] {
+        let rows = try queue.sync {
+            try connection.query(UsageStoreSQL.selectAllOffsets) { ($0.text(0), UInt64(bitPattern: $0.int(1))) }
+        }
+        return Dictionary(rows, uniquingKeysWith: { _, last in last })
+    }
+
     public func setOffset(_ offset: UInt64, for path: String) throws {
         try queue.sync {
             try connection.run(UsageStoreSQL.upsertOffset, [.text(path), .int(Int64(bitPattern: offset))])

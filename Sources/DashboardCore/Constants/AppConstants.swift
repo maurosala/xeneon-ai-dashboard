@@ -4,12 +4,22 @@ import Foundation
 public enum AppConstants {
     // Session state expiry (seconds)
     public static let finishedWaitExpiry: TimeInterval = 2 * 3600
+    /// Ruling R10: a permission/question wait with no event for that session for this long becomes idle.
+    public static let blockedWaitExpiry: TimeInterval = 12 * 3600
     public static let workingIdleExpiry: TimeInterval = 10 * 60
     public static let recentSessionWindow: TimeInterval = 24 * 3600
 
     // Statistics
     public static let statsDays = 14
     public static let topProjectsCount = 3
+    /// Recent tokens (sliding windows, shown without official limits) are re-read by a refresh at most this often
+    /// when no new usage arrived (seconds).
+    public static let recentTokensMaxAge: TimeInterval = 60
+
+    // Limits
+    /// An official limit observed longer ago than this is shown as an estimate, with "~" (seconds).
+    public static let staleLimitsAge: TimeInterval = 30 * 60
+    public static let secondsPerMinute: TimeInterval = 60
 
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5
@@ -33,6 +43,8 @@ public enum AppConstants {
     /// `hook-events.jsonl` is rotated to `hook-events.jsonl.1` once more than this many bytes were consumed.
     public static let hookLogRotationBytes: UInt64 = 5 * 1024 * 1024
     public static let rotatedLogSuffix = ".1"
+    /// Operation label of a failed rename(2) in `IntegrationError.fileOperation`.
+    static let renameOperation = "rename"
     /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
     public static let ingestReadChunkBytes = 16 * 1024 * 1024
 

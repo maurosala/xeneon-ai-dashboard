@@ -28,7 +28,7 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 @Test func officialLimitShownWhenFresh() {
     let reset = now.addingTimeInterval(3600)
     let display = DashboardStateBuilder.display(
-        for: window(42, minutes: 300, resetsAt: reset), recentEffectiveTokens: 5, now: now
+        for: window(42, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 5, now: now
     )
     #expect(display == .official(42, resetsAt: reset))
 }
@@ -36,9 +36,22 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 @Test func pastResetShowsResetSinceObserved() {
     let reset = now.addingTimeInterval(-60)
     let display = DashboardStateBuilder.display(
-        for: window(90, minutes: 300, resetsAt: reset), recentEffectiveTokens: 5, now: now
+        for: window(90, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 5, now: now
     )
     #expect(display == .resetSinceObserved(resetsAt: reset))
+}
+
+@Test func officialLimitObservedLongAgoIsAnEstimate() {
+    let reset = now.addingTimeInterval(3600)
+    let limit = window(42, minutes: 300, resetsAt: reset)
+    let atThreshold = now.addingTimeInterval(-AppConstants.staleLimitsAge)
+    let older = atThreshold.addingTimeInterval(-1)
+    #expect(DashboardStateBuilder.display(for: limit, observedAt: atThreshold, recentEffectiveTokens: 0, now: now)
+        == .official(42, resetsAt: reset))
+    #expect(DashboardStateBuilder.display(for: limit, observedAt: older, recentEffectiveTokens: 0, now: now)
+        == .estimated(42, resetsAt: reset))
+    #expect(LimitDisplay.estimated(42, resetsAt: reset).fillFraction == 0.42)
+    #expect(AppConstants.staleLimitsAge == 30 * 60)
 }
 
 @Test func missingClaudeLimitsShowUnavailableWithRecentTokens() throws {

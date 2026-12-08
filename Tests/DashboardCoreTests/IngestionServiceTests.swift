@@ -2,71 +2,8 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-/// Temporary source folders and data directory, removed by `cleanUp()`.
-private struct Sandbox {
-    let root: URL
-    let paths: SourcePaths
-    let store: UsageStore
-
-    init() throws {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ingestion-\(UUID().uuidString)", isDirectory: true)
-        paths = SourcePaths(
-            claudeProjects: root.appendingPathComponent("claude/projects", isDirectory: true),
-            codexSessions: root.appendingPathComponent("codex/sessions", isDirectory: true),
-            dataDir: root.appendingPathComponent("data", isDirectory: true),
-            claudeSettings: root.appendingPathComponent("settings.json")
-        )
-        for dir in [paths.claudeProjects, paths.codexSessions, paths.dataDir] {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        }
-        store = try UsageStore(inMemory: ())
-    }
-
-    var claudeTranscript: URL { paths.claudeProjects.appendingPathComponent("-Users-mock-dev-chat/s1.jsonl") }
-    var codexRollout: URL { paths.codexSessions.appendingPathComponent("2026/12/08/rollout-2026-12-08T07-41-41-x.jsonl") }
-
-    func write(_ lines: [String], to url: URL) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(lines.map { $0 + "\n" }.joined().utf8).write(to: url)
-    }
-
-    func append(_ lines: [String], to url: URL) throws {
-        let handle = try FileHandle(forWritingTo: url)
-        defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: Data(lines.map { $0 + "\n" }.joined().utf8))
-    }
-
-    func total(_ provider: Provider) throws -> Int {
-        try store.effectiveTokens(provider: provider, since: .distantPast)
-    }
-
-    func cleanUp() {
-        try? FileManager.default.removeItem(at: root)
-    }
-}
-
-private func fixtureLines(_ name: String) throws -> [String] {
-    let url = try #require(Bundle.module.url(forResource: name, withExtension: "jsonl", subdirectory: "Fixtures"))
-    return String(decoding: try Data(contentsOf: url), as: UTF8.self)
-        .split(separator: "\n", omittingEmptySubsequences: true)
-        .map(String.init)
-}
-
-private func fixtureData(_ name: String) throws -> Data {
-    let url = try #require(Bundle.module.url(forResource: name, withExtension: "jsonl", subdirectory: "Fixtures"))
-    return try Data(contentsOf: url)
-}
-
-// Effective tokens in the fixtures: Claude msg A (2 + 88941 + 672) + msg B (3 + 0 + 120); Codex (42463 − 13312 + 277).
-private let claudeMessageA = 89_615
-private let claudeMessageB = 123
-private let codexFixtureTotal = 29_428
-private let codexSessionId = "00000000-0000-4000-8000-000000000001"
-
 @Test func ingestingTwiceDoesNotDuplicate() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try box.write(try fixtureLines("claude-transcript"), to: box.claudeTranscript)
     try box.write(try fixtureLines("codex-rollout"), to: box.codexRollout)
@@ -87,7 +24,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func smallReadChunksGiveTheSameResult() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try box.write(try fixtureLines("claude-transcript"), to: box.claudeTranscript)
     try box.write(try fixtureLines("codex-rollout"), to: box.codexRollout)
@@ -96,7 +33,8 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
     let service = IngestionService(paths: box.paths, store: box.store, readChunkBytes: 64)
     let events = try service.ingestAll()
 
-    #expect(events.count == 3)
+    // Claude tool use + Codex task started, two token_count heartbeats, task complete.
+    #expect(events.count == 5)
     #expect(try box.total(.claude) == claudeMessageA + claudeMessageB)
     #expect(try box.total(.codex) == codexFixtureTotal)
     // Every piece's offset was stored: nothing is left to read.
@@ -105,7 +43,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func appendedLinesArePickedUp() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     let lines = try fixtureLines("claude-transcript")
     try box.write(Array(lines.prefix(3)), to: box.claudeTranscript)
@@ -122,7 +60,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func codexFileResumedMidwayKeepsSession() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     let lines = try fixtureLines("codex-rollout")
     try box.write(Array(lines.prefix(2)), to: box.codexRollout)
@@ -133,7 +71,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
     try box.append(Array(lines.dropFirst(2)), to: box.codexRollout)
     let resumed = try IngestionService(paths: box.paths, store: box.store).ingestAll()
 
-    #expect(resumed.map(\.kind) == [.stopped])
+    #expect(resumed.map(\.kind) == [.heartbeat, .heartbeat, .stopped])
     #expect(resumed.first?.sessionId == codexSessionId)
     #expect(resumed.first?.project == "mock-project")
     #expect(try box.total(.codex) == codexFixtureTotal)
@@ -142,7 +80,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func returnsHookEventsInTimestampOrder() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try fixtureData("hook-events").write(to: box.paths.hookEvents)
     try box.write(try fixtureLines("claude-transcript"), to: box.claudeTranscript)
@@ -150,8 +88,8 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 
     let events = try IngestionService(paths: box.paths, store: box.store).ingestAll()
 
-    // 7 valid hook lines + 1 Claude tool use + 2 Codex activity events.
-    #expect(events.count == 10)
+    // 7 valid hook lines + 1 Claude tool use + 4 Codex activity events (task started, 2 heartbeats, task complete).
+    #expect(events.count == 12)
     #expect(events.map(\.timestamp) == events.map(\.timestamp).sorted())
     #expect(Set(events.map(\.provider)) == [.claude, .codex])
     let hookEvents = events.filter { $0.sessionId.hasPrefix("11111111-aaaa") || $0.sessionId.hasPrefix("22222222") }
@@ -160,7 +98,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func missingSourcesAreNotErrors() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try FileManager.default.removeItem(at: box.root)
 
@@ -170,7 +108,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func unreadableFileDoesNotAbortThePass() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try box.write(try fixtureLines("claude-transcript"), to: box.claudeTranscript)
     let locked = box.paths.claudeProjects.appendingPathComponent("-Users-mock-dev-chat/locked.jsonl")
@@ -187,7 +125,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func throwsWhenNothingCouldBeRead() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     let locked = box.paths.claudeProjects.appendingPathComponent("p/locked.jsonl")
     try box.write(["{}"], to: locked)
@@ -199,7 +137,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func unchangedFilesAreNotReopened() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try box.write(try fixtureLines("claude-transcript"), to: box.claudeTranscript)
     let service = IngestionService(paths: box.paths, store: box.store)
@@ -212,7 +150,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func hookLogIsRotatedAboveThreshold() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     let rotated = box.paths.rotatedHookEvents
     try Data("old rotated\n".utf8).write(to: rotated)
@@ -231,7 +169,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func hookLogBelowThresholdIsKept() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     try box.write(Array(try fixtureLines("hook-events").prefix(2)), to: box.paths.hookEvents)
 
@@ -242,7 +180,7 @@ private let codexSessionId = "00000000-0000-4000-8000-000000000001"
 }
 
 @Test func claudeLimitsAreReadWhenModified() throws {
-    let box = try Sandbox()
+    let box = try IngestionSandbox()
     defer { box.cleanUp() }
     func limitsJSON(percent: Int, observedAt: Int) -> Data {
         Data("""
