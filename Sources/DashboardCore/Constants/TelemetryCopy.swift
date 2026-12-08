@@ -10,4 +10,6 @@ public enum TelemetryCopy {
     public static let working = "AL LAVORO"
     public static let tokensToday = "TOKEN OGGI"
     public static let anthropic = "ANTHROPIC"
+    /// Before the time of an Anthropic read from yesterday.
+    public static let yesterday = "IERI"
 }

@@ -12,7 +12,8 @@ enum Copy {
     /// Beside the weekly bar of a limit gauge.
     static let weekWindow = "7g"
     static let unavailable = "n/d"
-    static let approxZero = approximate(PercentFormatter.whole(0))
+    /// Marks an estimated value: "~42%" (spec §7b).
+    static let approximatePrefix = "~"
     static let resetDone = "reset avvenuto"
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"
@@ -38,9 +39,9 @@ enum Copy {
     static let backgroundSetting = "Sfondo"
     static let opacitySetting = "Opacità"
     static let blurSetting = "Sfocatura"
-    static let animationSetting = "Animazioni"
     static let opacityFloorNote =
         "Senza sfocatura l'opacità resta almeno al \(PercentFormatter.whole(fraction: AppearanceDefaults.unblurredMinimumOpacity)), per leggibilità."
+    static let animationSetting = "Animazioni"
 
     static func backgroundStyle(_ style: BackgroundStyle) -> String {
         switch style {
@@ -94,8 +95,6 @@ enum Copy {
         }
     }
 
-    /// An estimated value, marked "~" (spec §7b).
-    static func approximate(_ value: String) -> String { "~" + value }
     static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
     static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
     static func recentFiveHourTokens(_ tokens: String) -> String { "\(tokens) tok ultime 5h" }

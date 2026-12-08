@@ -44,3 +44,38 @@ private func localTime(hour: Int, minute: Int) -> Date {
     let line = TelemetryLine.text(state: .empty, anthropicUpdatedAt: nil, now: .now)
     #expect(line.hasPrefix("CLAUDE 5H N/D // CODEX 5H N/D // 0 IN ATTESA // 0 AL LAVORO // TOKEN OGGI 0"))
 }
+
+private let rome: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Rome")!
+    return calendar
+}()
+
+private func romeTime(day: Int, month: Int = 12, hour: Int, minute: Int) -> Date {
+    rome.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
+}
+
+private func anthropicSegment(updated: Date, now: Date) -> String {
+    let line = TelemetryLine.text(state: .empty, anthropicUpdatedAt: updated, now: now, calendar: rome)
+    return line.components(separatedBy: TelemetryCopy.separator).last ?? ""
+}
+
+/// A stale Anthropic read never passes for today's: it carries its day, like the menu.
+@Test func telemetryAnthropicTimeCarriesItsDay() {
+    let now = romeTime(day: 8, hour: 0, minute: 10)
+    #expect(anthropicSegment(updated: romeTime(day: 8, hour: 0, minute: 5), now: now) == "ANTHROPIC 00:05")
+    #expect(anthropicSegment(updated: romeTime(day: 7, hour: 23, minute: 59), now: now) == "ANTHROPIC IERI 23:59")
+    #expect(anthropicSegment(updated: romeTime(day: 30, month: 11, hour: 14, minute: 7), now: now) == "ANTHROPIC 30/11 14:07")
+}
+
+@Test func limitValueFormatterUsesTheCallersWords() {
+    let words = (prefix: "≈", unavailable: "none")
+    func text(_ display: LimitDisplay?) -> String {
+        LimitValueFormatter.text(display, estimatedPrefix: words.prefix, unavailable: words.unavailable)
+    }
+    #expect(text(.official(62, resetsAt: reset)) == "62%")
+    #expect(text(.estimated(41.6, resetsAt: reset)) == "≈42%")
+    #expect(text(.resetSinceObserved(resetsAt: reset)) == "≈0%")
+    #expect(text(.unavailable(recentEffectiveTokens: 9)) == "none")
+    #expect(text(nil) == "none")
+}

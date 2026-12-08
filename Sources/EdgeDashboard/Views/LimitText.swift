@@ -6,12 +6,7 @@ import DashboardCore
 enum LimitText {
     /// Ring center and weekly percentage.
     static func value(_ display: LimitDisplay) -> String {
-        switch display {
-        case .official(let percent, _): PercentFormatter.whole(percent)
-        case .estimated(let percent, _): Copy.approximate(PercentFormatter.whole(percent))
-        case .resetSinceObserved: Copy.approxZero
-        case .unavailable: Copy.unavailable
-        }
+        LimitValueFormatter.text(display, estimatedPrefix: Copy.approximatePrefix, unavailable: Copy.unavailable)
     }
 
     /// Line under the provider name: when the 5h window resets, or the recent tokens without data.
