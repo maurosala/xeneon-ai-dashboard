@@ -107,11 +107,12 @@ struct HookEventParserTests {
         #expect(HookEventParser.parse(line: #"{"ts":1,"event":"PermissionRequest","payload":{"session_id":"s"}}"#) == nil)
     }
 
-    @Test func codexPayloadNeverKeepsPromptOrToolInput() throws {
+    /// `reason` is dropped too (Ruling R6): on a `PermissionRequest` it may quote commands or paths.
+    @Test func codexPayloadNeverKeepsPromptToolInputOrReason() throws {
         let stdin: [String: Any] = [
             "session_id": "s", "cwd": "/a/p", "hook_event_name": "UserPromptSubmit", "turn_id": "t", "model": "m",
             "prompt": "my private prompt", "tool_input": ["command": "echo secret"], "tool_response": "out",
-            "last_assistant_message": "answer", "transcript_path": "/x.jsonl", "source": "startup", "reason": "r",
+            "last_assistant_message": "answer", "transcript_path": "/x.jsonl", "source": "startup", "reason": "why: rm /secret",
             "agent_type": "worker",
         ]
         let data = try HookEventRecorder.line(
@@ -119,7 +120,7 @@ struct HookEventParserTests {
         let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(raw["provider"] as? String == "codex")
         let payload = try #require(raw["payload"] as? [String: Any])
-        #expect(Set(payload.keys) == ["session_id", "cwd", "hook_event_name", "turn_id", "source", "reason", "agent_type"])
+        #expect(Set(payload.keys) == ["session_id", "cwd", "hook_event_name", "turn_id", "source", "agent_type"])
         let text = String(decoding: data, as: UTF8.self)
         #expect(!text.contains("secret") && !text.contains("private prompt") && !text.contains("answer"))
     }

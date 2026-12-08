@@ -136,6 +136,25 @@ final class HookCommandTests {
         #expect(result.stdout.isEmpty)
     }
 
+    /// Ruling R6: `reason` (on a Codex `PermissionRequest` it may quote commands or paths) is never stored, nor are
+    /// prompts and tool inputs; the Codex-only fields the dashboard may read are kept.
+    @Test func codexHookStoresOnlyKeptFieldsAndNoReason() throws {
+        let payload: [String: Any] = [
+            "session_id": "s1", "cwd": "/a/p", "hook_event_name": "PermissionRequest", "tool_name": "Bash",
+            "turn_id": "t1", "source": "startup", "agent_type": "worker",
+            "reason": "run rm -rf /secret/path", "tool_input": ["command": "rm -rf /secret/path"],
+            "prompt": "my private prompt", "transcript_path": "/x.jsonl", "last_assistant_message": "private reply",
+        ]
+        let stdin = try JSONSerialization.data(withJSONObject: payload)
+        #expect(try run(["hook", "codex", "PermissionRequest"], stdin: stdin).status == 0)
+
+        let line = try #require(try recordedLines().first)
+        let stored = try #require(line["payload"] as? [String: Any])
+        #expect(Set(stored.keys) == ["session_id", "cwd", "hook_event_name", "tool_name", "turn_id", "source", "agent_type"])
+        let text = try String(contentsOf: dataDir.appendingPathComponent("hook-events.jsonl"), encoding: .utf8)
+        #expect(!text.contains("secret") && !text.contains("private"))
+    }
+
     @Test func oversizedStdinStillExitsZeroAndRecordsEmptyPayload() throws {
         let big = Data(#"{"session_id":"s1","prompt":""#.utf8) + Data(repeating: 0x61, count: 2 * 1024 * 1024) + Data(#""}"#.utf8)
         let result = try run(["hook", "codex", "Stop"], stdin: big)

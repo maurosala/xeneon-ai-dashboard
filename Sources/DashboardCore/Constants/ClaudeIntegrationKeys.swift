@@ -18,10 +18,11 @@ public enum ClaudeIntegrationKeys {
     // Hook payload
     static let permissionKeyword = "permission"
     static let permissionNotificationType = "permission_prompt"
-    /// The only payload fields kept in `hook-events.jsonl` (Ruling R7): prompts and tool inputs are never stored.
+    /// The only payload fields kept in `hook-events.jsonl` (Ruling R7): prompts and tool inputs are never stored,
+    /// nor is `reason`, which on a Codex `PermissionRequest` may quote commands or paths (Ruling R6 of phase 2).
     static let keptPayloadFields: Set<String> = [
         "session_id", "cwd", "hook_event_name", "tool_name", "message", "notification_type", "agent_id",
-        "turn_id", "source", "reason", "agent_type",
+        "turn_id", "source", "agent_type",
     ]
 
     // Status-line stdin and the saved claude-limits.json
