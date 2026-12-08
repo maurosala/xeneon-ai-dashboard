@@ -6,7 +6,6 @@ import Foundation
 ///   on `IngestionWorker`, so the actor is free meanwhile: `claude agents` reads, limits and rebuilds are served at
 ///   once instead of waiting behind the first import. `scope` `.changed(paths)` reads only the files FSEvents
 ///   reported (plus the hook log and limits file).
-/// - `refresh(now:scope:)`: `ingest`, then the state.
 /// - `rebuild(now:)`: recomputes the state from what is already known — session expiry, limits, statistics —
 ///   without reading the sources. Cheap: meant for the clock tick; it reads the archive only on a day rollover.
 /// - Statistics and limits are cached (`ArchiveFiguresCache`) and re-read only after a pass that stored new rows
@@ -76,11 +75,6 @@ public actor DashboardEngine {
 
     public static let logToStandardError: @Sendable (String) -> Void = { message in
         FileHandle.standardError.write(Data((message + "\n").utf8))
-    }
-
-    public func refresh(now: Date, scope: IngestionScope = .all) async throws -> DashboardState {
-        await ingest(now: now, scope: scope)
-        return try rebuild(now: now)
     }
 
     public func rebuild(now: Date) throws -> DashboardState {
