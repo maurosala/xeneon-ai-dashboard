@@ -73,9 +73,9 @@ enum PreviewData {
             daily: daily,
             todayTotal: daily.last.map { $0.byProvider.values.reduce(0, +) } ?? 0,
             topProjectsToday: [
-                ProjectShare(project: "worker.zero-parser", fraction: 0.38),
-                ProjectShare(project: "proqot.com", fraction: 0.22),
-                ProjectShare(project: "libro-prevenzione-bimbi", fraction: 0.17),
+                ProjectShare(project: "worker.zero-parser", fraction: 0.38, tokensByProvider: [.claude: 26, .codex: 12]),
+                ProjectShare(project: "proqot.com", fraction: 0.22, tokensByProvider: [.claude: 22]),
+                ProjectShare(project: "libro-prevenzione-bimbi", fraction: 0.17, tokensByProvider: [.claude: 7, .codex: 10]),
             ]
         )
     }

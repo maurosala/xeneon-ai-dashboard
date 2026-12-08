@@ -71,3 +71,19 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     let ranked = TopProjects.rank([share("b", claude: 5), share("a", claude: 5)], visible: [.claude])
     #expect(ranked.map(\.project) == ["a", "b"])
 }
+
+/// Same shape as the app's preview state (PreviewData is in the app target, which is not testable): shares carrying
+/// real per-provider tokens survive a projection with every provider visible.
+@Test func previewShapedProjectsKeepThreeWhenAllVisible() {
+    let base = consoleState([])
+    let state = DashboardState(
+        limits: base.limits, sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0,
+        topProjectsToday: [
+            ProjectShare(project: "a", fraction: 0.38, tokensByProvider: [.claude: 26, .codex: 12]),
+            ProjectShare(project: "b", fraction: 0.22, tokensByProvider: [.claude: 22]),
+            ProjectShare(project: "c", fraction: 0.17, tokensByProvider: [.claude: 7, .codex: 10]),
+        ]
+    )
+    let projected = VisibleProjection.project(state, visible: Set(Provider.allCases)).topProjectsToday
+    #expect(projected.map(\.project) == ["a", "b", "c"])
+}
