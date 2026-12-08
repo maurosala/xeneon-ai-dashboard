@@ -123,4 +123,47 @@ struct SessionStateMachineTests {
         let machine = machine(event(.started, provider: .claude), event(.stopped, provider: .codex))
         #expect(machine.snapshots(at: t0.addingTimeInterval(1)).count == 2)
     }
+
+    @Test func olderEventAfterEndDoesNotResurrectSession() {
+        let machine = machine(event(.started), event(.ended, at: 10), event(.toolStarted("Read"), at: 5))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(11)).isEmpty)
+    }
+
+    @Test func equalTimestampEventAfterEndRecreatesSession() {
+        let machine = machine(event(.started), event(.ended, at: 10), event(.promptSubmitted, at: 10))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(11)).count == 1)
+    }
+
+    @Test func tombstonesArePrunedAfterRecentWindow() {
+        var machine = machine(event(.started, id: "a"), event(.ended, at: 1, id: "a"))
+        machine.apply(event(.started, at: AppConstants.recentSessionWindow + 10, id: "b"))
+        machine.apply(event(.toolStarted("X"), at: 0.5, id: "a"))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).map(\.sessionId).contains("a"))
+    }
+
+    @Test func finishedThenIdleNotificationStaysFinishedAndExpires() {
+        let machine = machine(event(.toolStarted("Edit")), event(.stopped), event(.notification(.question, message: "Claude is waiting for your input"), at: 60))
+        let early = machine.snapshots(at: t0.addingTimeInterval(61)).first
+        #expect(early?.state == .waiting(.finished, since: t0))
+        #expect(early?.lastAction == "Edit")
+        #expect(machine.snapshots(at: t0.addingTimeInterval(2 * 3600 + 60)).first?.state
+            == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+
+    @Test func finishedThenPermissionNotificationWaitsForPermission() {
+        let machine = machine(event(.stopped), event(permission("Allow?"), at: 60))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(61)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(60)))
+    }
+
+    @Test func finishedWaitExpiresExactlyAtTwoHours() {
+        let machine = machine(event(.stopped))
+        let state = machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
+        #expect(state == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+
+    @Test func workingExpiresExactlyAtTenMinutes() {
+        let machine = machine(event(.promptSubmitted))
+        let state = machine.snapshots(at: t0.addingTimeInterval(AppConstants.workingIdleExpiry)).first?.state
+        #expect(state == .idle(since: t0.addingTimeInterval(AppConstants.workingIdleExpiry)))
+    }
 }

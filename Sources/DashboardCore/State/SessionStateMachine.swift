@@ -12,6 +12,8 @@ public struct SessionStateMachine: Sendable {
     }
 
     private var entries: [SessionSnapshot.ID: Entry] = [:]
+    /// When each session ended, so older events delivered late cannot resurrect it.
+    private var endedAt: [SessionSnapshot.ID: Date] = [:]
 
     public init() {}
 
@@ -20,9 +22,17 @@ public struct SessionStateMachine: Sendable {
         if let existing = entries[key], event.timestamp < existing.lastEventAt { return }
         if event.kind == .ended {
             entries[key] = nil
-            return
+            endedAt[key] = max(event.timestamp, endedAt[key] ?? .distantPast)
+        } else {
+            if let ended = endedAt[key], event.timestamp < ended { return }
+            endedAt[key] = nil
+            entries[key] = Self.updated(entries[key], by: event)
         }
-        entries[key] = Self.updated(entries[key], by: event)
+        pruneTombstones(before: event.timestamp.addingTimeInterval(-AppConstants.recentSessionWindow))
+    }
+
+    private mutating func pruneTombstones(before cutoff: Date) {
+        endedAt = endedAt.filter { $0.value >= cutoff }
     }
 
     public func snapshots(at now: Date) -> [SessionSnapshot] {
@@ -43,10 +53,20 @@ public struct SessionStateMachine: Sendable {
             state: .idle(since: event.timestamp), lastAction: nil, lastEventAt: event.timestamp
         )
         if !event.project.isEmpty { entry.project = event.project }
+        if Self.isIdlePrompt(event.kind, after: entry.state) {
+            entry.lastEventAt = event.timestamp
+            return entry
+        }
         entry.state = nextState(from: entry.state, event: event)
         entry.lastAction = nextAction(from: entry.lastAction, kind: event.kind)
         entry.lastEventAt = event.timestamp
         return entry
+    }
+
+    /// Claude fires a "waiting for your input" question ~60 s after `Stop`: not a new request.
+    private static func isIdlePrompt(_ kind: SessionEvent.Kind, after state: SessionState) -> Bool {
+        guard case .notification(.question, _) = kind, case .waiting(.finished, _) = state else { return false }
+        return true
     }
 
     private static func nextState(from state: SessionState, event: SessionEvent) -> SessionState {
