@@ -75,12 +75,13 @@ Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
 ## Modalita'
 
 - **Edge**: senza bordi a tutto schermo sullo schermo che contiene `XENEON EDGE` nel nome o ha 2560x720 pixel. E' la predefinita se l'Edge e' collegato.
-- **Finestra**: finestra normale ridimensionabile su qualsiasi schermo, con posizione ricordata. Usata se l'Edge manca. Se l'Edge viene collegato dopo non c'e' nessun salto automatico: si cambia dal menu.
+- **Finestra**: finestra normale ridimensionabile su qualsiasi schermo, con posizione ricordata. Usata se l'Edge manca. Se l'Edge viene collegato dopo non c'e' nessun salto automatico: si cambia dal menu. Puo' andare a tutto schermo (vedi Aspetto).
 
 ## Menu nella barra
 
 - Modalita' corrente (Edge a tutto schermo / Finestra) e cambio modalita'
 - Mostra finestra
+- Tutto schermo (⌃⌘F), solo in modalita' Finestra
 - Schermi sempre accesi (attiva/sospende il blocco dello spegnimento schermo)
 - Aggiorna ora
 - Leggi limiti da Anthropic (attiva/disattiva la lettura dei limiti, vedi Privacy), con sotto lo stato della lettura:
@@ -90,7 +91,19 @@ Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
   - `rete non disponibile, riprovo` (rete assente, server occupato o troppe richieste) e `risposta non riconosciuta`.
 
   Se una lettura fallisce dopo una riuscita compare una seconda riga, `Ultimo aggiornamento alle ...`, cosi' si vede quanto sono vecchi i limiti mostrati. Dopo il risveglio dal riposo l'app aspetta 5 secondi prima di leggere, e se la rete non e' ancora pronta riprova una volta dopo 30 secondi.
+- Impostazioni… (⌘,), vedi Aspetto
 - Esci
+
+## Aspetto
+
+"Impostazioni…" nel menu apre una piccola finestra con l'aspetto della dashboard. Le scelte valgono subito, in modalita' Edge e Finestra, e restano salvate nelle preferenze dell'app.
+
+- **Sfondo**: `Pieno` (predefinito) o `Semitrasparente`. Semitrasparente lascia vedere cio' che c'e' dietro, come il profilo "Pro" del Terminale; griglia, scansione, testi e pannelli restano pieni.
+- **Opacita'**: da 30% a 100% (predefinito 80%), quanto e' scuro il fondo semitrasparente. Attiva solo con Semitrasparente.
+- **Sfocatura**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido. Attiva solo con Semitrasparente.
+- **Animazioni**: `Vive` (predefinito) o `Statiche`. Statiche ferma ogni movimento, come "Riduci movimento" di macOS, e la dashboard non consuma CPU per le animazioni.
+
+**Tutto schermo**: in modalita' Finestra la dashboard va a tutto schermo con il pulsante verde o con "Tutto schermo" (⌃⌘F) nel menu; la stessa voce la riporta in finestra. Il layout si adatta alla nuova misura. Con Semitrasparente, a tutto schermo dietro c'e' il nero della Scrivania dedicata. Se da tutto schermo si passa alla modalita' Edge, la finestra prima esce dal tutto schermo e poi va sull'Edge. La modalita' Edge resta una striscia senza bordi.
 
 ## Privacy
 

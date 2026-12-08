@@ -1,19 +1,23 @@
 import AppKit
 import DashboardCore
 
-/// Wires the app shell: the dashboard window and its mode, screen changes, the display-awake assertion,
-/// the animation gate, file watching and refreshes. State shown by the menu bar is observable.
+/// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings, screen changes,
+/// the display-awake assertion, the animation gate, file watching and refreshes. State shown by the menu bar is
+/// observable.
 @MainActor
 @Observable
 final class AppController {
     private(set) var windowMode: WindowMode = .window
     private(set) var isEdgeConnected = false
     private(set) var keepsDisplaysAwake = false
+    private(set) var isFullScreen = false
 
     let viewModel = DashboardViewModel()
     let usagePoller: AnthropicUsagePoller
-    /// Runs the HUD clock only while the dashboard can be seen; Task 4 sets its style from the settings.
+    /// Runs the HUD clock only while the dashboard can be seen and the animations are live.
     let animationGate = AnimationGate()
+    /// The settings window edits it; changes reach the window and the clock at once.
+    let appearance = AppearanceStore()
 
     init() {
         let model = viewModel
@@ -37,11 +41,18 @@ final class AppController {
         usagePoller.start()
         setKeepsDisplaysAwake(true)
 
+        animationGate.style = appearance.settings.animation
         animationGate.start()
-        windowController = EdgeWindowController(
-            rootView: DashboardScreen(model: viewModel, usagePoller: usagePoller, animationGate: animationGate),
+        let controller = EdgeWindowController(
+            rootView: DashboardScreen(
+                model: viewModel, usagePoller: usagePoller, animationGate: animationGate, appearance: appearance
+            ),
             animationGate: animationGate
         )
+        controller.applyAppearance(appearance.settings)
+        controller.onFullScreenChange = { [weak self] in self?.isFullScreen = $0 }
+        windowController = controller
+        appearance.onChange = { [weak self] in self?.applyAppearance($0) }
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -78,6 +89,23 @@ final class AppController {
         windowController?.show()
     }
 
+    /// "Impostazioni…": `open` shows the settings window (SwiftUI `openSettings`, the `Settings` scene); this puts it
+    /// in front of other apps. A menu-bar app is not active, and macOS may refuse to activate it, so the window is
+    /// also ordered front on its own.
+    func showSettings(open: () -> Void) {
+        NSApp.activate()
+        open()
+        Task { @MainActor in
+            NSApp.windows.first { $0.title == Copy.settingsTitle }?.orderFrontRegardless()
+        }
+    }
+
+    /// "Tutto schermo": window mode only.
+    func toggleFullScreen() {
+        guard windowMode == .window else { return }
+        windowController?.toggleFullScreen()
+    }
+
     func setKeepsDisplaysAwake(_ isOn: Bool) {
         wakeAssertion.isEnabled = isOn
         keepsDisplaysAwake = wakeAssertion.isEnabled
@@ -88,6 +116,11 @@ final class AppController {
     }
 
     // MARK: Private
+
+    private func applyAppearance(_ settings: AppearanceSettings) {
+        animationGate.style = settings.animation
+        windowController?.applyAppearance(settings)
+    }
 
     private var savedWindowMode: WindowMode? {
         defaults.string(forKey: ShellSettings.windowModeKey).flatMap(WindowMode.init(rawValue:))

@@ -7,19 +7,30 @@ public enum AnimationStyle: String, CaseIterable, Sendable {
 }
 
 public struct AppearanceSettings: Equatable, Sendable {
-    public static let opacityRange: ClosedRange<Double> = 0.30...1.00
-
     public let background: BackgroundStyle
+    /// Within `AppearanceDefaults.opacityRange`; a non-finite value becomes `AppearanceDefaults.opacity`.
     public let opacity: Double
     public let isBlurred: Bool
     public let animation: AnimationStyle
 
     public init(background: BackgroundStyle, opacity: Double, isBlurred: Bool, animation: AnimationStyle) {
+        let range = AppearanceDefaults.opacityRange
         self.background = background
-        self.opacity = min(max(opacity, Self.opacityRange.lowerBound), Self.opacityRange.upperBound)
+        self.opacity = opacity.isFinite ? min(max(opacity, range.lowerBound), range.upperBound) : AppearanceDefaults.opacity
         self.isBlurred = isBlurred
         self.animation = animation
     }
 
-    public static let standard = AppearanceSettings(background: .solid, opacity: 0.80, isBlurred: true, animation: .live)
+    public static let standard = AppearanceSettings(
+        background: AppearanceDefaults.background, opacity: AppearanceDefaults.opacity,
+        isBlurred: AppearanceDefaults.isBlurred, animation: AppearanceDefaults.animation
+    )
+
+    public var isTranslucent: Bool { background == .translucent }
+
+    /// Opacity of the HUD base fill: the chosen opacity when translucent, fully opaque otherwise.
+    public var baseFillOpacity: Double { isTranslucent ? opacity : AppearanceDefaults.solidOpacity }
+
+    /// The desktop behind the window is blurred only when the background is translucent and blur is on.
+    public var showsBlur: Bool { isTranslucent && isBlurred }
 }

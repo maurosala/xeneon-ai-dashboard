@@ -10,6 +10,8 @@ struct DashboardView: View {
     /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
     var anthropicUpdatedAt: Date?
     var isImporting = false
+    /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
+    var baseFillOpacity = AppearanceSettings.standard.baseFillOpacity
 
     var body: some View {
         GeometryReader { proxy in
@@ -17,13 +19,23 @@ struct DashboardView: View {
             let padding = metrics.scaled(Theme.Size.padding)
             let content = CGSize(width: max(proxy.size.width - 2 * padding, 0), height: max(proxy.size.height - 2 * padding, 0))
             ZStack(alignment: .topLeading) {
-                HUDBackground(size: proxy.size, scale: metrics.scale)
                 layout(metrics: metrics, size: content)
                     .frame(width: content.width, height: content.height, alignment: .topLeading)
                     .padding(padding)
                 footer(metrics: metrics, size: proxy.size, padding: padding)
             }
         }
+        .background { background }
+    }
+
+    /// Also under the titlebar of the window mode, which the layout keeps out of.
+    private var background: some View {
+        GeometryReader { proxy in
+            HUDBackground(
+                size: proxy.size, scale: LayoutMetrics.make(for: proxy.size).scale, baseFillOpacity: baseFillOpacity
+            )
+        }
+        .ignoresSafeArea()
     }
 
     @ViewBuilder

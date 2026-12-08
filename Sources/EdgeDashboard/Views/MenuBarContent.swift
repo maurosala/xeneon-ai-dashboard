@@ -1,9 +1,11 @@
 import SwiftUI
 import DashboardCore
 
-/// Menu bar items: window mode, show window, displays awake, refresh, Anthropic limits toggle and status, quit.
+/// Menu bar items: window mode, show window, full screen, displays awake, refresh, Anthropic limits toggle and
+/// status, settings, quit.
 struct MenuBarContent: View {
     let controller: AppController
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Toggle(Copy.modeEdge, isOn: modeBinding(.edge))
@@ -11,6 +13,12 @@ struct MenuBarContent: View {
         Toggle(Copy.modeWindow, isOn: modeBinding(.window))
         Divider()
         Button(Copy.showWindow) { controller.showWindow() }
+        Toggle(Copy.fullScreen, isOn: Binding(
+            get: { controller.isFullScreen },
+            set: { _ in controller.toggleFullScreen() }
+        ))
+        .keyboardShortcut(ShellSettings.fullScreenShortcut)
+        .disabled(controller.windowMode != .window)
         Toggle(Copy.keepDisplaysAwake, isOn: Binding(
             get: { controller.keepsDisplaysAwake },
             set: { controller.setKeepsDisplaysAwake($0) }
@@ -21,6 +29,8 @@ struct MenuBarContent: View {
             Text(line).disabled(true)
         }
         Divider()
+        Button(Copy.settings) { controller.showSettings { openSettings() } }
+            .keyboardShortcut(ShellSettings.settingsShortcut)
         Button(Copy.quit) { NSApp.terminate(nil) }
     }
 

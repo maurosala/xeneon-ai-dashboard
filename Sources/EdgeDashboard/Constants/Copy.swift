@@ -30,6 +30,29 @@ enum Copy {
     static let refreshNow = "Aggiorna ora"
     static let quit = "Esci"
     static let anthropicLimitsToggle = "Leggi limiti da Anthropic"
+    static let settings = "Impostazioni…"
+    static let fullScreen = "Tutto schermo"
+
+    // Settings window (appearance)
+    static let settingsTitle = "Impostazioni"
+    static let backgroundSetting = "Sfondo"
+    static let opacitySetting = "Opacità"
+    static let blurSetting = "Sfocatura"
+    static let animationSetting = "Animazioni"
+
+    static func backgroundStyle(_ style: BackgroundStyle) -> String {
+        switch style {
+        case .solid: "Pieno"
+        case .translucent: "Semitrasparente"
+        }
+    }
+
+    static func animationStyle(_ style: AnimationStyle) -> String {
+        switch style {
+        case .live: "Vive"
+        case .still: "Statiche"
+        }
+    }
 
     static func providerName(_ provider: Provider) -> String {
         switch provider {

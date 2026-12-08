@@ -16,5 +16,8 @@ struct EdgeDashboardApp: App {
         MenuBarExtra(Copy.appName, systemImage: ShellSettings.menuBarSymbol) {
             MenuBarContent(controller: appDelegate.controller)
         }
+        Settings {
+            SettingsView(store: appDelegate.controller.appearance)
+        }
     }
 }
