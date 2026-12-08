@@ -44,6 +44,11 @@ public enum AppConstants {
     public static let minLayoutScale: CGFloat = 0.6
     public static let maxLayoutScale: CGFloat = 1.6
 
+    // Xeneon Edge recognition: a screen whose name contains this text (any case) or with exactly these pixels.
+    public static let edgeDisplayName = "XENEON EDGE"
+    public static let edgePixelWidth = 2560
+    public static let edgePixelHeight = 720
+
     // Compact formatting (Italian conventions)
     public static let decimalSeparator = ","
     public static let percentSuffix = "%"

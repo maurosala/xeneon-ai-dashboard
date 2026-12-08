@@ -1,0 +1,113 @@
+import AppKit
+import DashboardCore
+
+/// Wires the app shell: the dashboard window and its mode, screen changes, the display-awake assertion,
+/// file watching and refreshes. State shown by the menu bar is observable.
+@MainActor
+@Observable
+final class AppController {
+    private(set) var windowMode: WindowMode = .window
+    private(set) var isEdgeConnected = false
+    private(set) var keepsDisplaysAwake = false
+
+    let viewModel = DashboardViewModel()
+
+    @ObservationIgnored private var placement = WindowPlacement(mode: .window)
+    @ObservationIgnored private let wakeAssertion = DisplayWakeAssertion(reason: ShellSettings.wakeAssertionReason)
+    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private var windowController: EdgeWindowController?
+    @ObservationIgnored private var fileWatcher: FileWatcher?
+    @ObservationIgnored private var screenObserver: NSObjectProtocol?
+    @ObservationIgnored private var safetyTask: Task<Void, Never>?
+
+    /// Starts everything. Kept out of `init` so `--render-preview` (handled before launch) starts nothing.
+    func start() {
+        let paths = SourcePaths.resolved()
+        viewModel.start(paths: paths)
+        startWatching(paths)
+        setKeepsDisplaysAwake(true)
+
+        windowController = EdgeWindowController(rootView: DashboardScreen(model: viewModel))
+        let edge = DisplayLocator.edgeScreen()
+        isEdgeConnected = edge != nil
+        let initial = DisplayRules.initialWindowMode(saved: savedWindowMode, isEdgeConnected: isEdgeConnected)
+        place(WindowPlacement(mode: initial), edgeScreen: edge)
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.screensChanged() }
+        }
+    }
+
+    /// Releases the display assertion and stops watching (app termination).
+    func stop() {
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        screenObserver = nil
+        safetyTask?.cancel()
+        fileWatcher?.stop()
+        viewModel.stop()
+        wakeAssertion.release()
+        keepsDisplaysAwake = false
+    }
+
+    /// Chosen from the menu: saved as the preference.
+    func select(_ mode: WindowMode) {
+        let edge = DisplayLocator.edgeScreen()
+        guard mode == .window || edge != nil else { return }
+        defaults.set(mode.rawValue, forKey: ShellSettings.windowModeKey)
+        place(WindowPlacement(mode: mode), edgeScreen: edge)
+    }
+
+    func showWindow() {
+        windowController?.show()
+    }
+
+    func setKeepsDisplaysAwake(_ isOn: Bool) {
+        wakeAssertion.isEnabled = isOn
+        keepsDisplaysAwake = wakeAssertion.isEnabled
+    }
+
+    func refreshNow() {
+        viewModel.requestRefresh()
+    }
+
+    // MARK: Private
+
+    private var savedWindowMode: WindowMode? {
+        defaults.string(forKey: ShellSettings.windowModeKey).flatMap(WindowMode.init(rawValue:))
+    }
+
+    private func place(_ newPlacement: WindowPlacement, edgeScreen: NSScreen?) {
+        placement = newPlacement
+        windowMode = newPlacement.mode
+        windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen)
+    }
+
+    /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves.
+    private func screensChanged() {
+        let edge = DisplayLocator.edgeScreen()
+        isEdgeConnected = edge != nil
+        let next = DisplayRules.placementAfterScreenChange(placement, isEdgeConnected: isEdgeConnected)
+        // On the Edge, re-apply even when unchanged: its frame may have moved.
+        if next != placement || next.mode == .edge { place(next, edgeScreen: edge) }
+    }
+
+    private func startWatching(_ paths: SourcePaths) {
+        let watcher = FileWatcher(
+            roots: [paths.claudeProjects, paths.codexSessions, paths.dataDir],
+            filter: SourceChangeFilter(paths: paths),
+            debounce: AppConstants.ingestDebounce
+        ) { [weak self] in
+            self?.viewModel.requestRefresh()
+        }
+        watcher.start()
+        fileWatcher = watcher
+        safetyTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(ShellSettings.safetyRefreshInterval))
+                self?.fileWatcher?.restartIfRootsChanged()
+                self?.viewModel.requestRefresh()
+            }
+        }
+    }
+}

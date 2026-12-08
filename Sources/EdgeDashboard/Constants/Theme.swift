@@ -58,6 +58,8 @@ enum Theme {
         static let legendGap: CGFloat = 8
         /// Statistics block height in the single-column layout.
         static let narrowStatsHeight: CGFloat = 340
+        /// Distance of the status note (import / stale data) from the window corner.
+        static let statusNoteInset: CGFloat = 10
     }
 
     enum FontSize {
@@ -77,6 +79,12 @@ enum Theme {
         static let narrowWaitingMax: CGFloat = 0.3
         /// Largest share of a session row a project name may take.
         static let projectMaxOfRow: CGFloat = 0.45
+        /// Widest the status note may grow (fraction of the window width) before truncating.
+        static let statusNoteMaxWidth: CGFloat = 0.5
+    }
+
+    enum Symbol {
+        static let warning = "exclamationmark.triangle"
     }
 
     /// Rings start filling from 12 o'clock.

@@ -10,6 +10,26 @@ public enum LayoutMode: Equatable, Sendable {
     case narrow
 }
 
+/// Where the dashboard window lives (spec §6). The raw value is what is saved in the preferences.
+public enum WindowMode: String, CaseIterable, Sendable {
+    /// Borderless, covering the Xeneon Edge screen.
+    case edge
+    /// A normal titled, resizable window on any screen.
+    case window
+}
+
+/// The current window mode, and whether it is a fallback forced by the Edge disappearing.
+public struct WindowPlacement: Equatable, Sendable {
+    public let mode: WindowMode
+    /// `true` only while in `.window` because the Edge vanished during `.edge`: the Edge coming back restores `.edge`.
+    public let isDisplacedFromEdge: Bool
+
+    public init(mode: WindowMode, isDisplacedFromEdge: Bool = false) {
+        self.mode = mode
+        self.isDisplacedFromEdge = isDisplacedFromEdge
+    }
+}
+
 public struct LayoutMetrics: Equatable, Sendable {
     public let mode: LayoutMode
     /// Multiplier applied to every base size designed for 2560×720.

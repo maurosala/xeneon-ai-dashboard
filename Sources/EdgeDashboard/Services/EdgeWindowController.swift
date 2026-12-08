@@ -1,0 +1,63 @@
+import AppKit
+import SwiftUI
+import DashboardCore
+
+/// The one dashboard window, restyled for the current mode (spec §6).
+/// `.edge`: borderless over the whole Edge screen, on every Space. `.window`: a normal resizable window whose
+/// frame is remembered under `ShellSettings.windowAutosaveName`. Closing it only hides it.
+@MainActor
+final class EdgeWindowController {
+    private let window: NSWindow
+
+    init(rootView: some View) {
+        window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: ShellSettings.windowDefaultSize),
+            styleMask: ShellSettings.windowStyle, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.title = Copy.appName
+        window.backgroundColor = .black
+        window.contentView = NSHostingView(rootView: rootView)
+    }
+
+    /// Restyles the window for `mode` and shows it. `.edge` needs the Edge screen; without it nothing changes.
+    func apply(_ mode: WindowMode, edgeScreen: NSScreen?) {
+        switch mode {
+        case .edge:
+            guard let edgeScreen else { return }
+            placeOnEdge(edgeScreen)
+        case .window:
+            placeAsWindow()
+        }
+        show()
+    }
+
+    func show() {
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
+    private func placeOnEdge(_ screen: NSScreen) {
+        // Stop autosaving first, so the Edge frame never overwrites the remembered window frame.
+        window.setFrameAutosaveName("")
+        window.styleMask = ShellSettings.edgeStyle
+        window.collectionBehavior = ShellSettings.edgeCollectionBehavior
+        window.hasShadow = false
+        window.minSize = .zero
+        window.setFrame(screen.frame, display: true)
+    }
+
+    private func placeAsWindow() {
+        window.styleMask = ShellSettings.windowStyle
+        window.collectionBehavior = []
+        window.hasShadow = true
+        window.minSize = ShellSettings.windowMinSize
+        // Empty name: first placement or coming back from the Edge → restore the remembered frame.
+        if window.frameAutosaveName.isEmpty, !window.setFrameUsingName(ShellSettings.windowAutosaveName) {
+            window.setContentSize(ShellSettings.windowDefaultSize)
+            window.center()
+        }
+        window.setFrameAutosaveName(ShellSettings.windowAutosaveName)
+    }
+}

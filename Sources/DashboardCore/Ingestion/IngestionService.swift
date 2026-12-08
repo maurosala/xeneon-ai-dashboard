@@ -202,13 +202,13 @@ private struct IngestionPass {
             try read(&events)
             readCount += 1
         } catch {
-            errors.append("\(source.path): \(error)")
+            errors.append("\(source.path): \(ErrorText.short(error))")
         }
     }
 
     /// Runs a side step (not a read): only its failure is kept.
     mutating func attempt(_ source: URL, _ step: () throws -> Void) {
-        do { try step() } catch { errors.append("\(source.path): \(error)") }
+        do { try step() } catch { errors.append("\(source.path): \(ErrorText.short(error))") }
     }
 
     var eventsByTimestamp: [SessionEvent] {

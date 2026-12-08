@@ -18,6 +18,16 @@ enum Copy {
     static let chartDayAxis = "Giorno"
     static let chartTokensAxis = "Token"
 
+    // App shell
+    static let appName = "Edge Agent Dashboard"
+    static let firstImport = "Primo import dei log…"
+    static let modeEdge = "Modalità: Edge a tutto schermo"
+    static let modeWindow = "Modalità: Finestra"
+    static let showWindow = "Mostra finestra"
+    static let keepDisplaysAwake = "Schermi sempre accesi"
+    static let refreshNow = "Aggiorna ora"
+    static let quit = "Esci"
+
     static func providerName(_ provider: Provider) -> String {
         switch provider {
         case .claude: "Claude"
@@ -25,6 +35,7 @@ enum Copy {
         }
     }
 
+    static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
     static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
     static func recentFiveHourTokens(_ tokens: String) -> String { "\(tokens) tok ultime 5h" }
     static func recentWeekTokens(_ tokens: String) -> String { "\(tokens) tok ultimi 7g" }

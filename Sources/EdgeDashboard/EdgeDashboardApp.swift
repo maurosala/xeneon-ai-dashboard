@@ -1,15 +1,16 @@
 import SwiftUI
-import DashboardCore
 
 @main
 struct EdgeDashboardApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         PreviewRenderer.runIfRequested()
     }
 
     var body: some Scene {
-        WindowGroup {
-            DashboardView(state: .sample, now: PreviewData.referenceDate)
+        MenuBarExtra(Copy.appName, systemImage: ShellSettings.menuBarSymbol) {
+            MenuBarContent(controller: appDelegate.controller)
         }
     }
 }

@@ -28,3 +28,18 @@ public struct DashboardState: Equatable, Sendable {
         self.ingestionError = ingestionError
     }
 }
+
+extension DashboardState {
+    /// Nothing known yet (before the first import completes).
+    public static let empty = DashboardState(
+        limits: [:], sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0, topProjectsToday: []
+    )
+
+    /// The same state with a different ingestion error.
+    public func withIngestionError(_ error: String?) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error
+        )
+    }
+}
