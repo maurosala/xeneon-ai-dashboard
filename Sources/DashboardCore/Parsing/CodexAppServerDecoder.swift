@@ -53,7 +53,9 @@ enum CodexAppServerDecoder {
 
     static func account(from result: Data) throws(CodexAppServerError) -> CodexAccountState {
         let object = try root(result)
-        guard let account = object[Keys.account] as? Object else { return .signedOut }
+        // `"account": null` is signed out; no `account` member (or one of another type) is a shape we do not know.
+        if object[Keys.account] is NSNull { return .signedOut }
+        guard let account = object[Keys.account] as? Object else { throw .unsupportedFormat("no account") }
         guard let type = account[Keys.accountType] as? String else { throw .unsupportedFormat("account without type") }
         switch type {
         case Keys.chatgptType: return .chatgpt(plan: account[Keys.planType] as? String ?? Keys.unknownPlan)
@@ -65,7 +67,8 @@ enum CodexAppServerDecoder {
     // MARK: Rate limits
 
     /// A `account/rateLimits/read` result or an `account/rateLimits/updated` params. The `codex` bucket of
-    /// `rateLimitsByLimitId` wins; without that map, the single `rateLimits` bucket.
+    /// `rateLimitsByLimitId` wins; without that map, the single `rateLimits` bucket when it is Codex's (its `limitId`
+    /// absent, null or `codex`). Another limit's bucket gives an empty snapshot: nothing to show for Codex.
     static func rateLimits(from data: Data) throws(CodexAppServerError) -> CodexRateLimitsSnapshot {
         let object = try root(data)
         let bucket: Object
@@ -73,7 +76,7 @@ enum CodexAppServerDecoder {
             // A present map is authoritative: without a `codex` bucket there is nothing to show for Codex.
             bucket = byId[Keys.codexLimitId] as? Object ?? [:]
         } else if let single = object[Keys.rateLimits] as? Object {
-            bucket = single
+            bucket = isCodexBucket(single) ? single : [:]
         } else {
             throw .unsupportedFormat("no rate limits")
         }
@@ -81,6 +84,15 @@ enum CodexAppServerDecoder {
             primary: try window(bucket[Keys.primary]), secondary: try window(bucket[Keys.secondary]),
             limitReached: bucket[Keys.rateLimitReachedType] is String
         )
+    }
+
+    /// A bucket without a `limitId` (older servers) is taken as Codex's.
+    private static func isCodexBucket(_ bucket: Object) -> Bool {
+        switch bucket[Keys.limitId] {
+        case nil, is NSNull: true
+        case let limitId as String: limitId == Keys.codexLimitId
+        default: false
+        }
     }
 
     private static func window(_ value: Any?) throws(CodexAppServerError) -> CodexRateLimitWindow? {

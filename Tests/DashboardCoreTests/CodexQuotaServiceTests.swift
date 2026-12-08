@@ -176,6 +176,28 @@ struct CodexQuotaServiceTests {
         }
     }
 
+    /// An `account/rateLimits/updated` of another bucket changes nothing: the next (Codex) update merges into the
+    /// read snapshot as if the foreign one never came.
+    @Test func foreignBucketUpdateDoesNotChangeTheReading() async throws {
+        try await withHarness("foreignUpdate") { harness in
+            await harness.service.readNow()
+
+            let applied = await harness.waitForOutcomes(2)
+            #expect(applied == [.limits(fixtureLimits), .limits(limits(fiveHourUsed: 4, weeklyUsed: 17))])
+        }
+    }
+
+    /// A read whose only bucket belongs to another limit has nothing to show for Codex: ready, no failure.
+    @Test func foreignBucketReadIsReadyWithoutReading() async throws {
+        try await withHarness("foreignRead") { harness in
+            await harness.service.readNow()
+
+            #expect(harness.applied == [.account(.chatgpt(plan: "team"))])
+            #expect(harness.applied.first?.integrationStatus == .ready)
+            #expect(await harness.service.failures == 0)
+        }
+    }
+
     @Test func accountUpdatedReReadsTheAccount() async throws {
         try await withHarness("signIn") { harness in
             await harness.service.readNow()
@@ -187,7 +209,28 @@ struct CodexQuotaServiceTests {
         }
     }
 
-    @Test func serverExitKeepsLastReadingAndRestartsWithBackoff() async throws {
+    /// Ruling R5: a server that exited while idle is not reused. The next read starts a new one and succeeds: no
+    /// failed read, no "dati datati" blip, no backoff step.
+    @Test func idleServerExitStartsANewServerAtTheNextRead() async throws {
+        try await withHarness("exitWhenIdle") { harness in
+            await harness.service.readNow()
+            #expect(harness.applied == [.limits(fixtureLimits)])
+            let first = try #require(harness.opened.first)
+            let deadline = Date().addingTimeInterval(5)
+            while await first.isRunning, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(await !first.isRunning)
+
+            await harness.service.readNow()
+            #expect(harness.opened.count == 2)
+            #expect(harness.receivedMethods.filter { $0 == "initialize" }.count == 2)
+            #expect(harness.applied == [.limits(fixtureLimits), .limits(fixtureLimits)])
+            #expect(await harness.service.failures == 0)
+        }
+    }
+
+    /// A server that exits during a request: that read fails (the last reading stays), the backoff grows, and the
+    /// next read starts a new server.
+    @Test func serverExitMidRequestFailsAndRestarts() async throws {
         try await withHarness("exitAfterInit") { harness in
             await harness.service.readNow()
             #expect(harness.applied == [.limits(fixtureLimits)])
@@ -203,6 +246,20 @@ struct CodexQuotaServiceTests {
             #expect(harness.receivedMethods.filter { $0 == "initialize" }.count == 2)
             #expect(harness.applied == [.limits(fixtureLimits), .failure(.processExited(3)), .limits(fixtureLimits)])
             #expect(await harness.service.failures == 0)
+        }
+    }
+
+    /// A server that fails on start is a failure each time: the backoff grows, and each read tries a new server.
+    @Test func serverFailingOnStartFailsAndBacksOff() async throws {
+        try await withHarness("exitOnInit") { harness in
+            await harness.service.readNow()
+            #expect(harness.applied == [.failure(.processExited(3))])
+            #expect(await harness.service.failures == 1)
+
+            await harness.service.readNow()
+            #expect(harness.applied == [.failure(.processExited(3)), .failure(.processExited(3))])
+            #expect(await harness.service.failures == 2)
+            #expect(harness.opened.count == 2)
         }
     }
 

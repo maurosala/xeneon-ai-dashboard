@@ -13,6 +13,7 @@
 #   serverRequest  after the handshake send server requests (ids "srv-1", "42" and 7), then a `fake/after` notification
 #   notify         after the handshake send an `account/rateLimits/updated` notification
 #   exitMidRequest exit with status 3 on the first request
+#   exitOnInit     exit with status 3 on `initialize`, before answering it (a server that fails on start)
 #   silent         never answer requests
 #   spawnChild     after the handshake start `sleep 30 &` and send `fake/pid` with this shell's pid (the group id)
 #
@@ -22,7 +23,10 @@
 #   signedOut      no account (`account: null`)
 #   apiKey         an API-key account
 #   exitAfterInit  like ok for the first rate-limits read, then exit with status 3 at the next request
+#   exitWhenIdle   like ok, then exit with status 3 right after each rate-limits reply (an idle server's exit)
 #   sparseUpdate   like ok, and right after the rate-limits reply an `account/rateLimits/updated` with only `primary`
+#   foreignUpdate  like sparseUpdate, but first an `account/rateLimits/updated` of another bucket (`limitId` not codex)
+#   foreignRead    a ChatGPT account whose rate-limits result has only `rateLimits`, of another bucket
 #   badEnvelope    a ChatGPT account, but a rate-limits result of an unknown shape (no `rateLimits` member)
 #   garbage        a ChatGPT account, then a line that is not JSON instead of the rate-limits reply
 #   signIn         signed out at the first `account/read`, then `account/updated`; signed in (ChatGPT) afterwards
@@ -67,6 +71,8 @@ fixture_reply() {
 
 limits_reads=0
 account_reads=0
+# A bucket of another limit: its figures must never show as Codex's.
+foreign_bucket='{"limitId":"codex_other","primary":{"usedPercent":77,"windowDurationMins":300,"resetsAt":1796785065},"secondary":{"usedPercent":88,"windowDurationMins":10080,"resetsAt":1796981097}}'
 
 account_fixture() {
     case "$FAKE_MODE" in
@@ -90,6 +96,7 @@ on_limits_read() {
     case "$FAKE_MODE" in
         badEnvelope) send "{\"id\":$1,\"result\":{\"rateLimitsV3\":{}}}" ;;
         garbage) send 'not json' ;;
+        foreignRead) send "{\"id\":$1,\"result\":{\"rateLimits\":$foreign_bucket,\"rateLimitsByLimitId\":null}}" ;;
         nullWindows) send "{\"id\":$1,\"result\":{\"rateLimitsByLimitId\":{\"codex\":{\"limitId\":\"codex\",\"primary\":null,\"secondary\":null}}}}" ;;
         otherWindows)
             if [ "$limits_reads" -eq 1 ]; then
@@ -100,19 +107,24 @@ on_limits_read() {
             ;;
         *)
             fixture_reply "$1" rate-limits-read-0.174.0-alpha.17.json
-            if [ "$FAKE_MODE" = sparseUpdate ]; then send "$(fixture_line rate-limits-updated-sparse.json)"; fi
+            if [ "$FAKE_MODE" = foreignUpdate ]; then
+                send "{\"method\":\"account/rateLimits/updated\",\"params\":{\"rateLimits\":$foreign_bucket}}"
+            fi
+            case "$FAKE_MODE" in sparseUpdate|foreignUpdate) send "$(fixture_line rate-limits-updated-sparse.json)" ;; esac
+            if [ "$FAKE_MODE" = exitWhenIdle ]; then exit 3; fi
             ;;
     esac
 }
 
 is_quota_mode() {
     case "$FAKE_MODE" in
-        ok|signedOut|apiKey|exitAfterInit|sparseUpdate|badEnvelope|garbage|signIn|nullWindows|otherWindows) return 0 ;;
+        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows) return 0 ;;
         *) return 1 ;;
     esac
 }
 
 on_initialize() {
+    if [ "$FAKE_MODE" = exitOnInit ]; then exit 3; fi
     response="{\"id\":$1,\"result\":{\"userAgent\":\"fake/0.0.0\",\"platformFamily\":\"unix\",\"platformOs\":\"macos\"}}"
     if [ "$FAKE_MODE" = slowInit ]; then
         (sleep 0.3; send "$response") &

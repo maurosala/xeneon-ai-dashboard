@@ -47,6 +47,16 @@ private let readFixture = "rate-limits-read-0.174.0-alpha.17"
         #expect(try CodexAppServerDecoder.account(from: gcp) == .otherProvider("gcp"))
     }
 
+    /// `"account": null` is signed out; a result without an `account` member at all is a shape we do not know.
+    @Test func accountNullIsSignedOutButAbsentIsUnsupported() throws {
+        let null = Data(#"{"account":null,"requiresOpenaiAuth":true}"#.utf8)
+        #expect(try CodexAppServerDecoder.account(from: null) == .signedOut)
+        let absent = Data(#"{"requiresOpenaiAuth":true}"#.utf8)
+        #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.account(from: absent) }
+        let wrongType = Data(#"{"account":"chatgpt"}"#.utf8)
+        #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.account(from: wrongType) }
+    }
+
     @Test func rateLimitsReadPrefersCodexBucket() throws {
         let snapshot = try CodexAppServerDecoder.rateLimits(from: member(readFixture, "result"))
         #expect(snapshot.primary == CodexRateLimitWindow(usedPercent: 0, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_796_785_065)))
@@ -91,6 +101,22 @@ private let readFixture = "rate-limits-read-0.174.0-alpha.17"
         #expect(snapshot.primary == nil)
         #expect(snapshot.secondary == nil)
         #expect(snapshot.providerLimits(observedAt: Date()) == nil)
+    }
+
+    /// The single bucket is Codex's only when its `limitId` is absent, null or `codex`: another bucket's figures
+    /// never become a Codex reading, in a read result or in an `account/rateLimits/updated` params.
+    @Test func rateLimitsSingleBucketOfAnotherLimitShowsNothing() throws {
+        let window = #""primary":{"usedPercent":9,"windowDurationMins":300,"resetsAt":10}"#
+        let read = #"{"rateLimits":{"limitId":"codex_other",\#(window)},"rateLimitsByLimitId":null}"#
+        let updated = #"{"rateLimits":{"limitId":"codex_other",\#(window)}}"#
+        for json in [read, updated] {
+            let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+            #expect(snapshot == CodexRateLimitsSnapshot(primary: nil, secondary: nil))
+        }
+        for limitId in [#""limitId":"codex","#, #""limitId":null,"#, ""] {
+            let json = #"{"rateLimits":{\#(limitId)\#(window)}}"#
+            #expect(try CodexAppServerDecoder.rateLimits(from: Data(json.utf8)).primary?.usedPercent == 9)
+        }
     }
 
     @Test func rateLimitsAcceptsOverQuotaButRejectsAbsurdPercent() throws {

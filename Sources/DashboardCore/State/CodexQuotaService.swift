@@ -17,7 +17,8 @@ import Foundation
 /// - `suspend()` waits for the queued work; `shutDown()` (quitting) does not: it closes the server at once, bounded
 ///   by the connection's close sequence, and nothing is applied or started after it.
 /// - Failures: a broken exchange (launch, handshake, exit, timeout, unreadable line) drops the connection, so the next
-///   read starts a new server; an RPC error or an undecodable result keeps it. `.unsupportedFormat` (an unsupported
+///   read starts a new server; an RPC error or an undecodable result keeps it. A server that exited while idle is
+///   dropped when the next read begins, so that read starts a new one instead of failing. `.unsupportedFormat` (an unsupported
 ///   version) only ever comes from decoding a request's result; the connection's own `.unsupportedFormat` (a bad line
 ///   anywhere on the stream fails the pending request) becomes `.unreadableStream`, transient.
 /// - `failures` counts consecutive `.failure`s, for the backoff; any other outcome resets it, `.binaryMissing`
@@ -146,9 +147,13 @@ public actor CodexQuotaService {
 
     // MARK: Connection
 
-    /// The running connection, or a new one past its handshake; `nil` when no binary is found.
+    /// The running connection, or a new one past its handshake; `nil` when no binary is found. A connection whose
+    /// server already ended (an idle exit) is dropped, not reused: reusing it would only fail the read (Ruling R5).
     private func connected() async throws(CodexAppServerError) -> CodexAppServerConnection? {
-        if let connection { return connection }
+        if let connection {
+            if await connection.isRunning { return connection }
+            await disconnect(connection)
+        }
         guard !isShutDown else { throw .processExited(ProcessRunner.launchFailureStatus) }
         guard let binary = locate() else { return nil }
         let server = connect(binary)
