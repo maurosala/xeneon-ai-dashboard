@@ -19,7 +19,8 @@ let package = Package(
         ),
         .testTarget(
             name: "DashboardCoreTests",
-            dependencies: ["DashboardCore"]
+            dependencies: ["DashboardCore"],
+            resources: [.copy("Fixtures")]
         ),
     ]
 )
