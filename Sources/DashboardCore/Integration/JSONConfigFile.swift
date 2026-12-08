@@ -27,10 +27,13 @@ struct JSONConfigFile {
         let current = try object(from: data)
         let edited = try edit(current)
         let after = try Self.serialized(edited)
-        guard after != (try Self.serialized(current)) else { return nil }
+        let normalized = try Self.serialized(current)
+        guard after != normalized else { return nil }
         let deletes = shouldDelete(edited) && !isSymlink
+        // The diff of a write starts from the normalized text; `before` stays raw for `apply`'s byte check.
         return ConfigChange(target: target, path: url.path, before: before,
-                            after: deletes ? nil : String(decoding: after, as: UTF8.self), backupPath: backup.path)
+                            after: deletes ? nil : String(decoding: after, as: UTF8.self), backupPath: backup.path,
+                            diffBase: deletes || before == nil ? before : String(decoding: normalized, as: UTF8.self))
     }
 
     /// Writes `change` only if the file still holds `change.before` byte for byte (and, for a deletion, is still

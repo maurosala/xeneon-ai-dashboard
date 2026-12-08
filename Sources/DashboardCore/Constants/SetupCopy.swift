@@ -12,6 +12,8 @@ public enum SetupCopy {
 
     public static let usage = "uso: edge-dashboard-hook setup|teardown [--only claude|codex] [--dry-run] [--yes]"
     public static let codexFollowUp = "Codex: apri Codex ed esegui /hooks per approvare i nuovi hook."
+    /// Printed before the diff of a file whose formatting the write changes (spacing, indent, key order).
+    public static let reformatNote = "Nota: il file verrà riformattato."
     public static let binaryUnknown = "impossibile determinare il percorso di edge-dashboard-hook"
 
     public static func name(of target: Provider) -> String {

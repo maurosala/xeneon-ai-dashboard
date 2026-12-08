@@ -49,6 +49,61 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: paths.codexHooksBackup.path))
     }
 
+    /// A hand-formatted file (`"k": v`, two-space indent, as people and Claude Code write it) with one real change:
+    /// the review shows only that change, after the note that the file will be reformatted.
+    @Test func reviewOfAHandFormattedFileShowsOnlyTheRealChange() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let hand = """
+        {
+          "model": "opus",
+          "theme": "dark"
+        }
+        """
+        try write(Data(hand.utf8), to: paths.claudeSettings)
+
+        let change = try #require(try claude.planSetup(hookBinary: hookBinary))
+        #expect(change.before == hand)
+        #expect(change.isReformatted)
+        let review = change.review
+        #expect(review.hasPrefix(SetupCopy.reformatNote + "\n--- "))
+        let changed = review.split(separator: "\n").filter { $0.hasPrefix("-") || $0.hasPrefix("+") }
+        #expect(!changed.contains { $0.contains("model") || $0.contains("theme") })
+        #expect(changed.contains { $0.contains("hooks") })
+    }
+
+    /// The review is computed from the normalized text; `apply` still checks the raw bytes the user reviewed.
+    @Test func applyOfAReformattedReviewStillRefusesARawChange() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(Data("{\"model\": \"opus\"}".utf8), to: paths.claudeSettings)
+        let change = try #require(try claude.planSetup(hookBinary: hookBinary))
+        #expect(change.isReformatted)
+        let respaced = Data("{\"model\" : \"opus\"}".utf8)   // same object, other bytes
+        try respaced.write(to: paths.claudeSettings)
+
+        #expect(throws: IntegrationError.changedSinceReview(path: paths.claudeSettings.path)) { try claude.apply(change) }
+        #expect(try Data(contentsOf: paths.claudeSettings) == respaced)
+    }
+
+    /// A file already in our format (written by an earlier setup) gets no note; nor does a deletion or a new file.
+    @Test func reviewOfANormalizedFileHasNoNote() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let new = try #require(try codex.planSetup(hookBinary: hookBinary))
+        #expect(!new.isReformatted)
+        #expect(!new.review.contains(SetupCopy.reformatNote))
+        try codex.apply(new)
+
+        try FileManager.default.createDirectory(
+            at: paths.claudeSettings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONConfigFile.serialized(["model": "opus"]).write(to: paths.claudeSettings)
+        let normalized = try #require(try claude.planSetup(hookBinary: hookBinary))
+        #expect(!normalized.isReformatted)
+        #expect(!normalized.review.contains(SetupCopy.reformatNote))
+
+        let deletion = try #require(try codex.planTeardown())
+        #expect(deletion.after == nil)
+        #expect(!deletion.isReformatted)
+    }
+
     @Test func applyRefusesAFileCreatedSinceReview() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         let change = try #require(try codex.planSetup(hookBinary: hookBinary))
@@ -70,7 +125,8 @@ import Testing
 
         let setup = try #require(try codex.planSetup(hookBinary: hookBinary))
         #expect(setup == ConfigChange(target: .codex, path: paths.codexHooks.path, before: String(decoding: foreignHooks, as: UTF8.self),
-                                      after: setup.after, backupPath: paths.codexHooksBackup.path))
+                                      after: setup.after, backupPath: paths.codexHooksBackup.path, diffBase: setup.diffBase))
+        #expect(setup.isReformatted)   // one compact line becomes pretty-printed
         #expect(try Data(contentsOf: real) == foreignHooks)   // planning writes nothing
         try codex.apply(setup)
 

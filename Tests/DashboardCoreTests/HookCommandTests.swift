@@ -300,6 +300,15 @@ final class HookCommandTests {
         }
     }
 
+    /// A hand-formatted settings file: the note comes right before its diff, which shows only our additions.
+    @Test func setupDryRunNotesAReformattedFileBeforeItsDiff() throws {
+        try Data("{\n  \"model\": \"opus\"\n}\n".utf8).write(to: settings)
+        let result = try run(["setup", "--only", "claude", "--dry-run"])
+        #expect(result.status == 0)
+        #expect(result.text.hasPrefix(SetupCopy.reformatNote + "\n--- \(settings.path)\n"))
+        #expect(!result.text.contains(#""model": "#))   // the raw spacing never shows: the diff starts from our format
+    }
+
     @Test func setupOnlyCodexWithYesWritesHooksJSON() throws {
         let result = try run(["setup", "--only", "codex", "--yes"])
         #expect(result.status == 0)

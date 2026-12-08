@@ -57,7 +57,7 @@ struct SetupCommand {
             Self.say(isSetup ? SetupCopy.alreadyConfigured(target) : SetupCopy.nothingToRemove(target))
             return
         }
-        Self.say(ConfigDiff.unified(before: change.before, after: change.after, path: change.path), terminator: "")
+        Self.say(change.review, terminator: "")
         guard !options.isDryRun else { return }
         guard options.isConfirmed || Self.confirm(path: change.path) else {
             Self.say(SetupCopy.skipped(target))
