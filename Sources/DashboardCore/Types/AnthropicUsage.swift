@@ -28,3 +28,40 @@ public enum UsageFetchOutcome: Sendable, Equatable {
     /// Anything else: unexpected status (a redirect included), body or host.
     case failed
 }
+
+/// What the Anthropic limits poll last did, for the menu status.
+public enum UsagePollStatus: Equatable, Sendable {
+    case waiting                  // not polled yet
+    case updated(at: Date)
+    case tokenMissing
+    case tokenExpired
+    case unauthorized
+    case unrecognized
+    case offline
+    case disabled
+
+    /// The last successful update to show next to this status: none while the status itself is an update.
+    public func lastUpdateToShow(lastSuccess: Date?) -> Date? {
+        if case .updated = self { return nil }
+        return lastSuccess
+    }
+}
+
+/// When the limits were last updated, relative to now: "09:05" today, yesterday, or on "30/11".
+public struct UsageUpdateStamp: Equatable, Sendable {
+    public enum Day: Equatable, Sendable {
+        case today
+        case yesterday
+        /// Older: day and month, "dd/MM".
+        case date(String)
+    }
+
+    public let day: Day
+    /// 24-hour "HH:mm".
+    public let time: String
+
+    public init(day: Day, time: String) {
+        self.day = day
+        self.time = time
+    }
+}

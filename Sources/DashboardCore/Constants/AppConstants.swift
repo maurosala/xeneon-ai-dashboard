@@ -84,6 +84,8 @@ public enum AppConstants {
     public static let minuteSuffix = "m"
     public static let hourSuffix = "h"
     public static let daySuffix = "g"
+    /// Fixed locale of the update times, so "HH:mm" stays 24-hour whatever the system settings.
+    public static let timestampLocaleIdentifier = "en_US_POSIX"
     /// Token magnitudes, smallest first.
     public static let tokenUnits: [(size: Double, suffix: String)] = [(1e3, "k"), (1e6, "M"), (1e9, "B")]
     /// Scaled values below this keep one decimal ("12,3k"); above it are whole ("123k").
