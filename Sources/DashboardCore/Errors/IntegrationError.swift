@@ -14,3 +14,17 @@ public enum IntegrationError: Error, Equatable, CustomStringConvertible, Sendabl
         }
     }
 }
+
+/// Something the user should know after an integration command that still succeeded.
+public enum IntegrationWarning: Equatable, CustomStringConvertible, Sendable {
+    /// Neither `original-statusline.json` nor the settings backup told which status line to put back.
+    case statusLineNotRestored(backupPath: String)
+
+    public var description: String {
+        switch self {
+        case .statusLineNotRestored(let backupPath):
+            return "warning: original status line unknown (saved copy and \(backupPath) unreadable): "
+                + "statusLine removed, set it again in settings.json if you had one"
+        }
+    }
+}

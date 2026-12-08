@@ -31,20 +31,49 @@ public enum ClaudeSettingsInstaller {
         try writeSettings(patched, to: paths.claudeSettings)
     }
 
-    /// Removes our hooks (from any path), restores the saved status line and deletes the saved copy.
-    /// No settings file: no-op.
-    public static func uninstall(paths: SourcePaths) throws {
+    /// Removes our hooks (from any path), restores the original status line and deletes the saved copy.
+    /// The original comes from `original-statusline.json`; when that is missing or unreadable, from the `statusLine`
+    /// of the settings backup (`settings.json.edge-dashboard.bak`, which may legitimately have none). When neither
+    /// can be read, the wrapper is removed without a replacement and a warning is returned. No settings file: no-op.
+    /// - Returns: warnings for the user (printed by the CLI).
+    @discardableResult
+    public static func uninstall(paths: SourcePaths) throws -> [IntegrationWarning] {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: paths.claudeSettings.path) else { return }
+        guard fileManager.fileExists(atPath: paths.claudeSettings.path) else { return [] }
         let settings = try readSettings(at: paths.claudeSettings)
-        let original = (try? Data(contentsOf: paths.originalStatusLine))
-            .flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.fragmentsAllowed]) }
+        var warnings: [IntegrationWarning] = []
+        var original: Any?
+        if ClaudeSettingsPatcher.isWrapperStatusLine(settings[K.statusLine]) {
+            switch savedStatusLine(paths: paths) {
+            case .known(let value): original = value
+            case .unknown: warnings.append(.statusLineNotRestored(backupPath: paths.claudeSettingsBackup.path))
+            }
+        }
 
         let restored = ClaudeSettingsPatcher.uninstall(from: settings, originalStatusLine: original)
         try writeSettings(restored, to: paths.claudeSettings)
         if fileManager.fileExists(atPath: paths.originalStatusLine.path) {
             try fileManager.removeItem(at: paths.originalStatusLine)
         }
+        return warnings
+    }
+
+    /// The status line saved at install time; `.known(nil)` means there was none.
+    private enum SavedStatusLine {
+        case known(Any?)
+        case unknown
+    }
+
+    private static func savedStatusLine(paths: SourcePaths) -> SavedStatusLine {
+        if let data = try? Data(contentsOf: paths.originalStatusLine),
+           let saved = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
+           !(saved is NSNull), !ClaudeSettingsPatcher.isWrapperStatusLine(saved) {
+            return .known(saved)
+        }
+        guard FileManager.default.fileExists(atPath: paths.claudeSettingsBackup.path),
+              let backup = try? readSettings(at: paths.claudeSettingsBackup) else { return .unknown }
+        let backed = backup[K.statusLine]
+        return ClaudeSettingsPatcher.isWrapperStatusLine(backed) ? .unknown : .known(backed)
     }
 
     private static func readSettings(at url: URL) throws -> [String: Any] {
