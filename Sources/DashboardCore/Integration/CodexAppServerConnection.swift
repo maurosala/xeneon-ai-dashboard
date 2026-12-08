@@ -61,11 +61,17 @@ public actor CodexAppServerConnection {
 
     public var isRunning: Bool { process != nil && termination == nil }
 
-    /// Launches the server and completes the handshake; on a handshake failure the server is closed again.
+    /// Launches the server and completes the handshake. Any failure ends the connection (the server is closed,
+    /// `notifications` finishes): a failed connection is not reused.
     public func start() async throws(CodexAppServerError) {
         if let failure = endedError { throw failure }
         guard process == nil else { return }
-        try launch()
+        do throws(CodexAppServerError) {
+            try launch()
+        } catch {
+            finish(ProcessRunner.launchFailureStatus)
+            throw error
+        }
         do throws(CodexAppServerError) {
             _ = try await call(Keys.initializeMethod, params: Self.initializeParams)
         } catch {
@@ -101,9 +107,11 @@ public actor CodexAppServerConnection {
     }
 
     /// Closes stdin, waits `codexShutdownGrace` for the exit, then SIGTERM to the process group and SIGKILL after
-    /// `credentialReadKillGrace`. Pending requests fail with `.processExited`; `notifications` finishes.
+    /// `credentialReadKillGrace`. Pending requests fail with `.processExited`; `notifications` finishes, also when
+    /// the server was never started.
     public func close() async {
-        guard let process, termination == nil, !isClosing else { return }
+        guard termination == nil, !isClosing else { return }
+        guard let process else { return finish(ProcessRunner.launchFailureStatus) }
         isClosing = true
         let pid = process.processIdentifier
         closeStdin()
@@ -168,7 +176,7 @@ public actor CodexAppServerConnection {
         for id in Array(pending.keys) { resolve(id, .failure(error)) }
     }
 
-    /// The end of the connection: once, at the child's exit or at the end of `close()`.
+    /// The end of the connection: once, at the child's exit, at the end of `close()` or at a launch failure.
     private func finish(_ status: Int32) {
         guard termination == nil else { return }
         termination = status

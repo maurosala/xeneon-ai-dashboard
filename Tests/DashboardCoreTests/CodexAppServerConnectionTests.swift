@@ -72,6 +72,24 @@ struct CodexAppServerConnectionTests {
         return await iterator.next()
     }
 
+    /// Whether a `for await` over `notifications` ends within `seconds`; bounded, so a regression fails instead of
+    /// hanging (the iteration ends at cancellation when the timer wins).
+    private func notificationsEnd(_ connection: CodexAppServerConnection, within seconds: TimeInterval = 2) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                for await _ in connection.notifications {}
+                return !Task.isCancelled
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(seconds))
+                return false
+            }
+            let ended = await group.next() ?? false
+            group.cancelAll()
+            return ended
+        }
+    }
+
     /// Polls `kill(-pgid, 0)` until no process of the group is left (ESRCH).
     private func groupIsGone(_ pgid: pid_t, within seconds: TimeInterval = 2) async -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
@@ -151,7 +169,7 @@ struct CodexAppServerConnectionTests {
             await #expect(throws: CodexAppServerError.processExited(3)) {
                 try await connection.request("test/a", params: nil)
             }
-            for await _ in connection.notifications {}
+            #expect(await notificationsEnd(connection))
             #expect(await !connection.isRunning)
             await #expect(throws: CodexAppServerError.processExited(3)) {
                 try await connection.request("test/b", params: nil)
@@ -184,7 +202,7 @@ struct CodexAppServerConnectionTests {
 
             #expect(await groupIsGone(pgid))
             #expect(await !connection.isRunning)
-            for await _ in connection.notifications {}
+            #expect(await notificationsEnd(connection))
         }
     }
 
@@ -211,6 +229,16 @@ struct CodexAppServerConnectionTests {
             if case .launchFailed = error as? CodexAppServerError { return true }
             return false
         }
+        #expect(await !connection.isRunning)
+        #expect(await notificationsEnd(connection))
+    }
+
+    @Test func closeBeforeStartEndsNotifications() async {
+        let connection = CodexAppServerConnection(executable: URL(fileURLWithPath: "/nonexistent/codex"))
+
+        await connection.close()
+
+        #expect(await notificationsEnd(connection))
         #expect(await !connection.isRunning)
     }
 }

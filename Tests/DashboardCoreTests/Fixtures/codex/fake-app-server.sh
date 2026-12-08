@@ -7,7 +7,8 @@
 # handshake) and/or `on_request` (how it answers a request). Unknown modes behave like `echo`.
 #
 #   echo           answer every request with {"method":<its method>}
-#   slowInit       wait 0.3 s before answering `initialize`
+#   slowInit       answer `initialize` 0.3 s late, from a background job: stdin keeps being read (and logged)
+#                  meanwhile, so the log shows when the client really sent its next line
 #   reverse        hold the first request, then answer the second before the first
 #   serverRequest  after the handshake send server requests (ids "srv-1", "42" and 7), then a `fake/after` notification
 #   notify         after the handshake send an `account/rateLimits/updated` notification
@@ -37,8 +38,12 @@ reply() {
 }
 
 on_initialize() {
-    if [ "$FAKE_MODE" = slowInit ]; then sleep 0.3; fi
-    send "{\"id\":$1,\"result\":{\"userAgent\":\"fake/0.0.0\",\"platformFamily\":\"unix\",\"platformOs\":\"macos\"}}"
+    response="{\"id\":$1,\"result\":{\"userAgent\":\"fake/0.0.0\",\"platformFamily\":\"unix\",\"platformOs\":\"macos\"}}"
+    if [ "$FAKE_MODE" = slowInit ]; then
+        (sleep 0.3; send "$response") &
+    else
+        send "$response"
+    fi
 }
 
 on_initialized() {
