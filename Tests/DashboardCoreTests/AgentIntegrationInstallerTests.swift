@@ -99,6 +99,43 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: paths.codexHooks.path))
     }
 
+    @Test func teardownEmptiesASymlinkedHooksFileInsteadOfDeletingTheLink() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let real = root.appendingPathComponent("dotfiles/hooks.json")
+        try write(Data("{}".utf8), to: real)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: real.path)
+        try FileManager.default.createDirectory(at: paths.codexHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: paths.codexHooks, withDestinationURL: real)
+        try codex.apply(try #require(try codex.planSetup(hookBinary: hookBinary)))
+
+        let teardown = try #require(try codex.planTeardown())
+        #expect(teardown.after == "{\n\n}\n")   // written through the link, not deleted
+        #expect(!ConfigDiff.unified(before: teardown.before, after: teardown.after, path: teardown.path).contains("/dev/null"))
+        try codex.apply(teardown)
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.codexHooks.path) == real.path)
+        #expect(try object(at: real) == [:] as NSDictionary)
+        #expect(!(try String(contentsOf: real, encoding: .utf8)).contains("edge-dashboard-hook"))
+        let permissions = try FileManager.default.attributesOfItem(atPath: real.path)[.posixPermissions] as? Int
+        #expect(permissions == 0o600)
+        #expect(try codex.planTeardown() == nil)
+    }
+
+    @Test func deletionRefusesAFileReplacedByASymlinkSinceReview() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try codex.apply(try #require(try codex.planSetup(hookBinary: hookBinary)))
+        let teardown = try #require(try codex.planTeardown())
+        #expect(teardown.after == nil)
+        // Same bytes, but now behind a link: deleting would drop the link and leave the target's hooks.
+        let real = root.appendingPathComponent("dotfiles/hooks.json")
+        try write(try Data(contentsOf: paths.codexHooks), to: real)
+        try FileManager.default.removeItem(at: paths.codexHooks)
+        try FileManager.default.createSymbolicLink(at: paths.codexHooks, withDestinationURL: real)
+
+        #expect(throws: IntegrationError.changedSinceReview(path: paths.codexHooks.path)) { try codex.apply(teardown) }
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.codexHooks.path) == real.path)
+    }
+
     @Test func teardownOfMissingFileIsNoChange() throws {
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(try codex.planTeardown() == nil)

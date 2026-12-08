@@ -18,7 +18,8 @@ struct JSONConfigFile {
     }
 
     /// Plans `edit` of the current object. Nil when the result serialises like the current object (or there is
-    /// no file and nothing to write). `deletesWhen` decides when the edited object means "delete the file".
+    /// no file and nothing to write). `deletesWhen` decides when the edited object means "delete the file"; a
+    /// symlinked file is never deleted (its target would survive the link): the edited object is written through it.
     func plan(target: Provider, deletesWhen shouldDelete: (Object) -> Bool = { _ in false },
               edit: (Object) throws -> Object) throws -> ConfigChange? {
         let data = try readData()
@@ -27,15 +28,16 @@ struct JSONConfigFile {
         let edited = try edit(current)
         let after = try Self.serialized(edited)
         guard after != (try Self.serialized(current)) else { return nil }
+        let deletes = shouldDelete(edited) && !isSymlink
         return ConfigChange(target: target, path: url.path, before: before,
-                            after: shouldDelete(edited) ? nil : String(decoding: after, as: UTF8.self), backupPath: backup.path)
+                            after: deletes ? nil : String(decoding: after, as: UTF8.self), backupPath: backup.path)
     }
 
-    /// Writes `change` only if the file still holds `change.before` byte for byte. `beforeWriting` gets that
-    /// object after the backup and before the write (`[:]` when there is no file).
+    /// Writes `change` only if the file still holds `change.before` byte for byte (and, for a deletion, is still
+    /// not a symlink). `beforeWriting` gets that object after the backup and before the write (`[:]` when there is no file).
     func apply(_ change: ConfigChange, beforeWriting: (Object) throws -> Void = { _ in }) throws {
         let data = try readData()
-        guard change.path == url.path, data == change.before.map({ Data($0.utf8) }) else {
+        guard change.path == url.path, data == change.before.map({ Data($0.utf8) }), change.after != nil || !isSymlink else {
             throw IntegrationError.changedSinceReview(path: change.path)
         }
         try backUpOnce()
@@ -43,7 +45,7 @@ struct JSONConfigFile {
         if let after = change.after {
             try write(Data(after.utf8))
         } else if data != nil {
-            try FileManager.default.removeItem(at: url)   // a symlink itself, never its target
+            try FileManager.default.removeItem(at: url)   // a regular file: symlinks are never deleted (see `plan`)
         }
     }
 
@@ -65,6 +67,12 @@ struct JSONConfigFile {
         var data = try JSONSerialization.data(withJSONObject: object, options: writingOptions)
         data.append(trailingNewline)
         return data
+    }
+
+    /// The path itself is a symbolic link (lstat, not following it).
+    private var isSymlink: Bool {
+        let type = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType
+        return type == .typeSymbolicLink
     }
 
     private func readData() throws -> Data? {
