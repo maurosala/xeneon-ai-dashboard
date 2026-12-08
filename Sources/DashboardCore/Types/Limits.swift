@@ -90,7 +90,8 @@ extension LimitDisplay {
         (remainingPercent ?? 0) / Self.percentScale
     }
 
-    /// Share of the window still available (0...100); `nil` without an official value.
+    /// Share of the window still available (0...100); `nil` without an official value. Over quota (used > 100) gives
+    /// 0; a corrupt used share never reaches here (`DashboardStateBuilder.display` makes it unavailable).
     public var remainingPercent: Double? {
         switch self {
         case .official(let percent, _), .estimated(let percent, _): min(max(Self.percentScale - percent, 0), Self.percentScale)

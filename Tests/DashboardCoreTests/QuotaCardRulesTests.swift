@@ -46,7 +46,7 @@ struct LimitWindowRulesTests {
     @Test func remainingFractionFillsWhatIsLeft() {
         #expect(LimitDisplay.official(62, resetsAt: reset).remainingFraction == 0.38)
         #expect(LimitDisplay.estimated(140, resetsAt: reset).remainingFraction == 0)
-        #expect(LimitDisplay.official(-3, resetsAt: reset).remainingFraction == 1)
+        #expect(LimitDisplay.official(0, resetsAt: reset).remainingFraction == 1)
         #expect(LimitDisplay.resetSinceObserved(resetsAt: reset).remainingFraction == 0)
         #expect(LimitDisplay.unavailable(recentEffectiveTokens: 5).remainingFraction == 0)
     }

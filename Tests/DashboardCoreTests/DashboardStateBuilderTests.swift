@@ -54,6 +54,37 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(AppConstants.staleLimitsAge == 30 * 60)
 }
 
+/// Ruling R9: a corrupt reading never invents a level ("RESIDUO 100%" from a negative used share).
+@Test func negativeOrNonFiniteUsedIsUnavailable() {
+    let reset = now.addingTimeInterval(3600)
+    for used in [-5, -0.1, .nan, .infinity, -.infinity] as [Double] {
+        let fresh = DashboardStateBuilder.display(
+            for: window(used, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 7, now: now
+        )
+        #expect(fresh == .unavailable(recentEffectiveTokens: 7), "used \(used)")
+        let old = DashboardStateBuilder.display(
+            for: window(used, minutes: 300, resetsAt: reset),
+            observedAt: now.addingTimeInterval(-AppConstants.staleLimitsAge - 1), recentEffectiveTokens: 7, now: now
+        )
+        #expect(old == .unavailable(recentEffectiveTokens: 7), "used \(used)")
+    }
+}
+
+/// Ruling R9: over quota is real (API utilization can pass 100): kept, so the card truthfully reads "RESIDUO 0%".
+@Test func overHundredUsedShowsZeroRemaining() {
+    let reset = now.addingTimeInterval(3600)
+    let display = DashboardStateBuilder.display(
+        for: window(112, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 0, now: now
+    )
+    #expect(display == .official(112, resetsAt: reset))
+    #expect(display.remainingPercent == 0)
+    #expect(LimitValueFormatter.remaining(display, estimatedPrefix: "~") == "0%")
+    let edges = [0, 100].map {
+        DashboardStateBuilder.display(for: window($0, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 0, now: now)
+    }
+    #expect(edges == [.official(0, resetsAt: reset), .official(100, resetsAt: reset)])
+}
+
 @Test func missingClaudeLimitsShowUnavailableWithRecentTokens() throws {
     let store = try UsageStore(inMemory: ())
     try store.insert([

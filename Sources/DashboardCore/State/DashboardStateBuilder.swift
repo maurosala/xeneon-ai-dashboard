@@ -40,14 +40,19 @@ public struct DashboardStateBuilder: Sendable {
         )
     }
 
-    /// Pure display rule: elapsed window → reset since observed; observed more than `staleLimitsAge` ago → estimate
-    /// ("~"); otherwise official; no window → unavailable.
+    /// Pure display rule: no window, or a corrupt used share (negative or not finite: Ruling R9) → unavailable, never
+    /// an invented level; elapsed window → reset since observed; observed more than `staleLimitsAge` ago → estimate
+    /// ("~"); otherwise official. A finite share over 100 is kept: over quota is real, and shows 0% remaining.
     public static func display(for window: LimitWindow?, observedAt: Date, recentEffectiveTokens: Int, now: Date) -> LimitDisplay {
-        guard let window else { return .unavailable(recentEffectiveTokens: recentEffectiveTokens) }
+        guard let window, isValid(window.usedPercent) else { return .unavailable(recentEffectiveTokens: recentEffectiveTokens) }
         guard window.resetsAt > now else { return .resetSinceObserved(resetsAt: window.resetsAt) }
         return now.timeIntervalSince(observedAt) > AppConstants.staleLimitsAge
             ? .estimated(window.usedPercent, resetsAt: window.resetsAt)
             : .official(window.usedPercent, resetsAt: window.resetsAt)
+    }
+
+    private static func isValid(_ usedPercent: Double) -> Bool {
+        usedPercent.isFinite && usedPercent >= 0
     }
 
     /// The primary reading alone fills both windows: a window it lacks is `unavailable`, never taken from another source.
