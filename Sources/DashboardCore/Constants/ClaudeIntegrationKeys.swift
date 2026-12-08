@@ -2,7 +2,8 @@ import Foundation
 
 /// Fixed values for the Claude Code integration: hook lines, status-line stdin, settings.json and the CLI.
 public enum ClaudeIntegrationKeys {
-    // CLI subcommands
+    // CLI executable and subcommands
+    public static let executableName = "edge-dashboard-hook"
     public static let hookSubcommand = "hook"
     public static let statusLineSubcommand = "statusline"
     public static let installSubcommand = "install"
@@ -41,8 +42,9 @@ public enum ClaudeIntegrationKeys {
     static let shellCommandFlag = "-c"
     static let statusLineTimeout: TimeInterval = 2
     static let statusLineKillGrace: TimeInterval = 0.2
-    static let shellQuote = "'"
-    static let shellEscapedQuote = #"'\''"#
+    /// Set for the original status-line command: a nested `statusline` seeing it never relays again.
+    static let relayMarkerEnvironmentKey = "EDGE_DASHBOARD_STATUSLINE_RELAY"
+    static let relayMarkerValue = "1"
 
     // Test-only overrides, read by `SourcePaths.resolved(environment:)`
     static let dataDirEnvironmentKey = "EDGE_DASHBOARD_DATA_DIR"

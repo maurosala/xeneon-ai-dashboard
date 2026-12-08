@@ -7,7 +7,7 @@ public enum ClaudeSettingsInstaller {
     private static let jsonOptions: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     private static let trailingNewline = Data("\n".utf8)
 
-    /// Backs up the settings file once, saves the current status line (unless it is already our wrapper)
+    /// Backs up the settings file once, saves the current status line (unless it is a wrapper, from any path)
     /// and writes the patched settings. A settings file that is not a JSON object is never overwritten.
     public static func install(paths: SourcePaths, hookBinary: String) throws {
         let fileManager = FileManager.default
@@ -17,7 +17,7 @@ public enum ClaudeSettingsInstaller {
         }
 
         let current = settings[K.statusLine]
-        if !ClaudeSettingsPatcher.isWrapperStatusLine(current, hookBinary: hookBinary) {
+        if !ClaudeSettingsPatcher.isWrapperStatusLine(current) {
             if let current {
                 try fileManager.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
                 let data = try JSONSerialization.data(withJSONObject: current, options: jsonOptions.union(.fragmentsAllowed))
@@ -31,15 +31,16 @@ public enum ClaudeSettingsInstaller {
         try writeSettings(patched, to: paths.claudeSettings)
     }
 
-    /// Removes our hooks, restores the saved status line and deletes the saved copy. No settings file: no-op.
-    public static func uninstall(paths: SourcePaths, hookBinary: String) throws {
+    /// Removes our hooks (from any path), restores the saved status line and deletes the saved copy.
+    /// No settings file: no-op.
+    public static func uninstall(paths: SourcePaths) throws {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: paths.claudeSettings.path) else { return }
         let settings = try readSettings(at: paths.claudeSettings)
         let original = (try? Data(contentsOf: paths.originalStatusLine))
             .flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.fragmentsAllowed]) }
 
-        let restored = ClaudeSettingsPatcher.uninstall(from: settings, hookBinary: hookBinary, originalStatusLine: original)
+        let restored = ClaudeSettingsPatcher.uninstall(from: settings, originalStatusLine: original)
         try writeSettings(restored, to: paths.claudeSettings)
         if fileManager.fileExists(atPath: paths.originalStatusLine.path) {
             try fileManager.removeItem(at: paths.originalStatusLine)

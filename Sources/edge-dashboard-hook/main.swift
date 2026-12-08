@@ -57,7 +57,7 @@ case ClaudeIntegrationKeys.installSubcommand:
     exit(runSettingsCommand(ClaudeSettingsInstaller.install))
 
 case ClaudeIntegrationKeys.uninstallSubcommand:
-    exit(runSettingsCommand(ClaudeSettingsInstaller.uninstall))
+    exit(runSettingsCommand { paths, _ in try ClaudeSettingsInstaller.uninstall(paths: paths) })
 
 default:
     warn(usage)

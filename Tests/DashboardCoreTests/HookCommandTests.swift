@@ -33,9 +33,9 @@ final class HookCommandTests {
         return try #require(found, "build the package first: \(candidates.map(\.path))")
     }
 
-    private func run(_ arguments: [String], stdin: Data = Data(), dataDir: URL? = nil) throws -> Run {
+    private func run(_ arguments: [String], stdin: Data = Data(), dataDir: URL? = nil, executable: URL? = nil) throws -> Run {
         let process = Process()
-        process.executableURL = try Self.binaryURL()
+        process.executableURL = try executable ?? Self.binaryURL()
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
         environment["EDGE_DASHBOARD_DATA_DIR"] = (dataDir ?? self.dataDir).path
@@ -62,6 +62,15 @@ final class HookCommandTests {
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         let json = try JSONSerialization.data(withJSONObject: ["type": "command", "command": command])
         try json.write(to: dataDir.appendingPathComponent("original-statusline.json"))
+    }
+
+    /// A copy of the built binary at another path, as if the app had been moved.
+    private func binaryCopy(in folder: String) throws -> URL {
+        let directory = root.appendingPathComponent(folder, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let copy = directory.appendingPathComponent("edge-dashboard-hook")
+        try FileManager.default.copyItem(at: try Self.binaryURL(), to: copy)
+        return copy.resolvingSymlinksInPath()
     }
 
     private func object(at url: URL) throws -> NSDictionary {
@@ -191,5 +200,63 @@ final class HookCommandTests {
 
     @Test func unknownSubcommandFails() throws {
         #expect(try run(["bogus"]).status != 0)
+    }
+
+    // MARK: fix C1: path-independent wrapper detection and relay recursion guard
+
+    @Test func installFromSecondPathKeepsRealOriginal() throws {
+        let original: [String: Any] = [
+            "hooks": ["Stop": [["hooks": [["type": "command", "command": "say done"]]]]],
+            "statusLine": ["type": "command", "command": "~/.claude/statusline.sh"],
+        ]
+        try JSONSerialization.data(withJSONObject: original).write(to: settings)
+        let pathA = try binaryCopy(in: "A dir")
+        let pathB = try binaryCopy(in: "B")
+        let savedStatusLine = dataDir.appendingPathComponent("original-statusline.json")
+
+        #expect(try run(["install"], executable: pathA).status == 0)
+        #expect(try run(["install"], executable: pathB).status == 0)
+        #expect(try object(at: savedStatusLine) == original["statusLine"] as? NSDictionary)
+        let installed = try object(at: settings)
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: installed), as: UTF8.self)
+        #expect(!text.contains("A dir"))
+        #expect((installed["statusLine"] as? [String: Any])?["command"] as? String == "'\(pathB.path)' statusline")
+
+        #expect(try run(["uninstall"], executable: pathB).status == 0)
+        #expect(try object(at: settings) == original as NSDictionary)
+    }
+
+    @Test func statuslineRefusesWrapperOriginal() throws {
+        try saveOriginalStatusLine(command: "'\(try Self.binaryURL().path)' statusline")
+        let start = Date()
+        let result = try run(["statusline"], stdin: try fixture("statusline-input"))
+        #expect(result.status == 0)
+        #expect(result.stdout.isEmpty)
+        #expect(Date().timeIntervalSince(start) < 1.5)
+    }
+
+    @Test func statuslineStopsNestedRelayViaEnvironmentMarker() throws {
+        // The wrapper hides behind another word, so only the environment marker can stop the recursion.
+        try saveOriginalStatusLine(command: "echo outer; '\(try Self.binaryURL().path)' statusline")
+        let start = Date()
+        let result = try run(["statusline"], stdin: try fixture("statusline-input"))
+        #expect(result.status == 0)
+        #expect(result.text == "outer\n")
+        #expect(Date().timeIntervalSince(start) < 1.5)
+    }
+
+    @Test func statuslineKillsWholeProcessGroupOnTimeout() throws {
+        let pidFile = root.appendingPathComponent("grandchild.pid")
+        // The grandchild ignores SIGTERM: only a SIGKILL sent to the whole group can stop it.
+        try saveOriginalStatusLine(command: "(trap '' TERM; sleep 30) & echo $! > '\(pidFile.path)'; wait")
+        let result = try run(["statusline"], stdin: try fixture("statusline-input"))
+        #expect(result.status == 0)
+        let text = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+        let pid = try #require(pid_t(text))
+        let deadline = Date().addingTimeInterval(2)
+        while kill(pid, 0) == 0, Date() < deadline { usleep(50_000) }
+        let isAlive = kill(pid, 0) == 0
+        if isAlive { killpg(getpgid(pid), SIGKILL) }   // never leave the sleeper behind
+        #expect(!isAlive, "grandchild \(pid) outlived the timeout")
     }
 }

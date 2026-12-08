@@ -47,8 +47,8 @@ struct ClaudeSettingsPatcherTests {
         #expect(statusLine["type"] as? String == "command")
         #expect(statusLine["command"] as? String == "'\(bin)' statusline")
         #expect(statusLine["padding"] as? Int == 0)
-        #expect(ClaudeSettingsPatcher.isWrapperStatusLine(patched["statusLine"], hookBinary: bin))
-        #expect(!ClaudeSettingsPatcher.isWrapperStatusLine(initial["statusLine"], hookBinary: bin))
+        #expect(ClaudeSettingsPatcher.isWrapperStatusLine(patched["statusLine"]))
+        #expect(!ClaudeSettingsPatcher.isWrapperStatusLine(initial["statusLine"]))
     }
 
     @Test func installIsIdempotent() {
@@ -59,7 +59,7 @@ struct ClaudeSettingsPatcherTests {
 
     @Test func uninstallRestoresOriginal() {
         let patched = ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)
-        let restored = ClaudeSettingsPatcher.uninstall(from: patched, hookBinary: bin, originalStatusLine: originalStatusLine)
+        let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: originalStatusLine)
         #expect(equal(restored, initial))
     }
 
@@ -67,7 +67,7 @@ struct ClaudeSettingsPatcherTests {
         let bare: [String: Any] = ["model": "opus"]
         let patched = ClaudeSettingsPatcher.install(into: bare, hookBinary: bin)
         #expect(patched["statusLine"] != nil)
-        let restored = ClaudeSettingsPatcher.uninstall(from: patched, hookBinary: bin, originalStatusLine: nil)
+        let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: nil)
         #expect(equal(restored, bare))
     }
 
@@ -75,7 +75,7 @@ struct ClaudeSettingsPatcherTests {
         var patched = ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)
         let userChoice: [String: Any] = ["type": "command", "command": "echo mine"]
         patched["statusLine"] = userChoice
-        let restored = ClaudeSettingsPatcher.uninstall(from: patched, hookBinary: bin, originalStatusLine: originalStatusLine)
+        let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: originalStatusLine)
         #expect(equal(restored["statusLine"], userChoice))
         #expect(commands(restored, "PreToolUse") == ["/usr/local/bin/guard.sh"])
     }
@@ -87,7 +87,7 @@ struct ClaudeSettingsPatcherTests {
                 ["type": "command", "command": "'\(bin)' hook Stop", "timeout": 5],
             ],
         ]]]]
-        let restored = ClaudeSettingsPatcher.uninstall(from: mixed, hookBinary: bin, originalStatusLine: nil)
+        let restored = ClaudeSettingsPatcher.uninstall(from: mixed, originalStatusLine: nil)
         #expect(commands(restored, "Stop") == ["say done"])
     }
 
@@ -95,5 +95,50 @@ struct ClaudeSettingsPatcherTests {
         let odd = "/tmp/it's here/edge-dashboard-hook"
         let patched = ClaudeSettingsPatcher.install(into: [:], hookBinary: odd)
         #expect(commands(patched, "Stop") == [#"'/tmp/it'\''s here/edge-dashboard-hook' hook Stop"#])
+    }
+
+    // MARK: path-independent recognition (fix C1)
+
+    private let otherBin = "/Users/example/old place/edge-dashboard-hook"
+
+    @Test func recognisesDashboardCommandsRegardlessOfPath() {
+        #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' statusline"))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(otherBin)' hook Stop"))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand("/opt/bin/edge-dashboard-hook statusline"))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(#""/a b/edge-dashboard-hook" hook PreToolUse"#))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(#"/a\ b/edge-dashboard-hook  statusline"#))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' install"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("'\(bin)'"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("/usr/local/bin/my-edge-dashboard-hook statusline"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("echo edge-dashboard-hook statusline"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("~/.claude/statusline.sh"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(""))
+    }
+
+    @Test func installFromAnotherPathReplacesStaleEntriesAndKeepsWrapperPadding() throws {
+        let fromA = ClaudeSettingsPatcher.install(into: initial, hookBinary: otherBin)
+        let fromB = ClaudeSettingsPatcher.install(into: fromA, hookBinary: bin)
+        for event in events {
+            let ours = commands(fromB, event).filter(ClaudeSettingsPatcher.isDashboardCommand)
+            #expect(ours == ["'\(bin)' hook \(event)"], "\(event)")
+        }
+        #expect(commands(fromB, "PreToolUse").first == "/usr/local/bin/guard.sh")
+        let statusLine = try #require(fromB["statusLine"] as? [String: Any])
+        #expect(statusLine["command"] as? String == "'\(bin)' statusline")
+        #expect(statusLine["padding"] as? Int == 0)
+        #expect(equal(fromB, ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)))
+    }
+
+    @Test func uninstallRemovesEntriesInstalledFromAnyPath() {
+        let fromA = ClaudeSettingsPatcher.install(into: initial, hookBinary: otherBin)
+        let restored = ClaudeSettingsPatcher.uninstall(from: fromA, originalStatusLine: originalStatusLine)
+        #expect(equal(restored, initial))
+    }
+
+    @Test func uninstallNeverRestoresAWrapperAsOriginal() {
+        let patched = ClaudeSettingsPatcher.install(into: ["model": "opus"], hookBinary: bin)
+        let staleOriginal: [String: Any] = ["type": "command", "command": "'\(otherBin)' statusline"]
+        let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: staleOriginal)
+        #expect(restored["statusLine"] == nil)
     }
 }

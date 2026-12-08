@@ -20,17 +20,25 @@ public enum StatusLineRelay {
         return true
     }
 
-    /// Stdout of the original status-line command; empty when none was saved or it failed or timed out.
-    public static func originalOutput(statusLineInput: Data, paths: SourcePaths) -> Data {
-        guard let command = originalCommand(paths: paths) else { return Data() }
-        return ShellCommandRunner.run(command, stdin: statusLineInput,
+    /// Stdout of the original status-line command; empty when none was saved, it failed or timed out,
+    /// or relaying would recurse (see `originalCommand`).
+    public static func originalOutput(statusLineInput: Data, paths: SourcePaths,
+                                      environment: [String: String] = ProcessInfo.processInfo.environment) -> Data {
+        guard let command = originalCommand(paths: paths, environment: environment) else { return Data() }
+        var childEnvironment = environment
+        childEnvironment[K.relayMarkerEnvironmentKey] = K.relayMarkerValue
+        return ShellCommandRunner.run(command, stdin: statusLineInput, environment: childEnvironment,
                                       timeout: K.statusLineTimeout, killGrace: K.statusLineKillGrace)
     }
 
-    static func originalCommand(paths: SourcePaths) -> String? {
-        guard let data = try? Data(contentsOf: paths.originalStatusLine),
+    /// Recursion guard: nil when we are already running inside a relayed original (environment marker)
+    /// or when the saved original is itself one of our wrappers, from any path.
+    static func originalCommand(paths: SourcePaths, environment: [String: String]) -> String? {
+        guard environment[K.relayMarkerEnvironmentKey] == nil,
+              let data = try? Data(contentsOf: paths.originalStatusLine),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let command = object[K.command] as? String, !command.isEmpty
+              let command = object[K.command] as? String, !command.isEmpty,
+              !ClaudeSettingsPatcher.isDashboardCommand(command)
         else { return nil }
         return command
     }
