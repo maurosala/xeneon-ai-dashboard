@@ -11,7 +11,7 @@ struct DashboardView: View {
     var anthropicUpdatedAt: Date?
     var isImporting = false
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
-    var baseFillOpacity = AppearanceSettings.standard.baseFillOpacity
+    var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
 
     var body: some View {
         GeometryReader { proxy in

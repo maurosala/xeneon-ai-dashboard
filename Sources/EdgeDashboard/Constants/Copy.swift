@@ -39,6 +39,8 @@ enum Copy {
     static let opacitySetting = "Opacità"
     static let blurSetting = "Sfocatura"
     static let animationSetting = "Animazioni"
+    static let opacityFloorNote =
+        "Senza sfocatura l'opacità resta almeno al \(PercentFormatter.whole(fraction: AppearanceDefaults.unblurredMinimumOpacity)), per leggibilità."
 
     static func backgroundStyle(_ style: BackgroundStyle) -> String {
         switch style {

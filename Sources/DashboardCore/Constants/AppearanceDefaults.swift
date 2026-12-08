@@ -9,6 +9,9 @@ public enum AppearanceDefaults {
     public static let animation: AnimationStyle = .live
     /// Base fill opacity of the solid background.
     public static let solidOpacity: Double = 1
+    /// Lowest base fill opacity when translucent without blur: below it, text over a bright desktop drops to
+    /// about 2:1 contrast. With blur the desktop is darkened and the chosen opacity is used as is.
+    public static let unblurredMinimumOpacity: Double = 0.60
 }
 
 /// UserDefaults keys of the appearance settings.

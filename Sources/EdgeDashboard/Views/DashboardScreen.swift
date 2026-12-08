@@ -14,7 +14,7 @@ struct DashboardScreen: View {
             DashboardView(
                 state: model.state, now: model.now,
                 anthropicUpdatedAt: usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
-                baseFillOpacity: appearance.settings.baseFillOpacity
+                baseFillOpacity: appearance.settings.effectiveBaseFillOpacity
             )
         }
     }

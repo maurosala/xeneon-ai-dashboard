@@ -27,9 +27,27 @@ import Testing
     let solid = AppearanceSettings(background: .solid, opacity: 0.4, isBlurred: true, animation: .live)
     let translucent = AppearanceSettings(background: .translucent, opacity: 0.4, isBlurred: true, animation: .live)
     #expect(!solid.isTranslucent)
-    #expect(solid.baseFillOpacity == 1)
+    #expect(solid.effectiveBaseFillOpacity == 1)
     #expect(translucent.isTranslucent)
-    #expect(translucent.baseFillOpacity == 0.4)
+    #expect(translucent.effectiveBaseFillOpacity == 0.4)
+}
+
+@Test func unblurredBaseFillHasReadabilityFloor() {
+    let floor = AppearanceDefaults.unblurredMinimumOpacity
+    #expect(floor == 0.60)
+    let low = AppearanceSettings(background: .translucent, opacity: 0.3, isBlurred: false, animation: .live)
+    let high = AppearanceSettings(background: .translucent, opacity: 0.9, isBlurred: false, animation: .live)
+    let blurred = AppearanceSettings(background: .translucent, opacity: 0.3, isBlurred: true, animation: .live)
+    let solid = AppearanceSettings(background: .solid, opacity: 0.3, isBlurred: false, animation: .live)
+    #expect(low.hasReadabilityFloor)
+    #expect(low.effectiveBaseFillOpacity == floor)
+    // The chosen value is kept: the floor only applies to what is drawn.
+    #expect(low.opacity == 0.3)
+    #expect(high.effectiveBaseFillOpacity == 0.9)
+    #expect(!blurred.hasReadabilityFloor)
+    #expect(blurred.effectiveBaseFillOpacity == 0.3)
+    #expect(!solid.hasReadabilityFloor)
+    #expect(solid.effectiveBaseFillOpacity == 1)
 }
 
 @Test func blurOnlyWhenTranslucent() {

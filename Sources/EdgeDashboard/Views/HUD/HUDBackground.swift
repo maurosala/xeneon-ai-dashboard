@@ -7,7 +7,7 @@ import DashboardCore
 struct HUDBackground: View {
     let size: CGSize
     let scale: CGFloat
-    var baseFillOpacity = AppearanceSettings.standard.baseFillOpacity
+    var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
     @Environment(\.hudPhase) private var phase
 
     var body: some View {

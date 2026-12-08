@@ -3,6 +3,7 @@ import DashboardCore
 
 /// The settings window: the dashboard appearance only (spec "Pannello Impostazioni"). Changes apply at once.
 /// Opacity and blur matter only with the translucent background, so they are disabled with the solid one.
+/// Without blur a note says the opacity has a readability floor (`AppearanceSettings.effectiveBaseFillOpacity`).
 struct SettingsView: View {
     @Bindable var store: AppearanceStore
 
@@ -22,6 +23,11 @@ struct SettingsView: View {
                     }
                 }
                 Toggle(Copy.blurSetting, isOn: $store.isBlurred)
+                if store.settings.hasReadabilityFloor {
+                    Text(Copy.opacityFloorNote)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             .disabled(!store.settings.isTranslucent)
             Picker(Copy.animationSetting, selection: $store.animation) {
