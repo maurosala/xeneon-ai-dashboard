@@ -83,6 +83,19 @@ L'interfaccia attuale è pulita ma generica. Mauro vuole un aspetto molto più m
 - **Obiettivo di consumo:** < 5% di CPU e GPU contenuta, misurati con l'app installata sull'Edge a 2560×720. Se non basta, si scende a 20 fps (costante).
 - **Anteprima PNG:** `--render-preview` resta e disegna un fotogramma fisso a fase 0, così gli screenshot nei docs restano riproducibili.
 
+### Pannello Impostazioni (richiesta di Mauro, aggiunta durante il design)
+
+Voce di menu **"Impostazioni…"** (⌘,), che apre una piccola finestra SwiftUI. I valori sono salvati in UserDefaults e si applicano subito, sia in modalità Edge sia in modalità Finestra.
+
+- **Sfondo:** `Pieno` | `Semitrasparente`. Default `Pieno`.
+  - Semitrasparente ricorda il profilo "Pro" del Terminale macOS: nero traslucido con sfocatura di ciò che c'è dietro.
+  - Per farlo, la finestra non è opaca: sotto il contenuto SwiftUI c'è una `NSVisualEffectView` (`.behindWindow`, materiale scuro), con sopra il fondo HUD all'opacità scelta.
+- **Opacità:** cursore da 30% a 100%, default 80%. Attivo solo con Semitrasparente.
+- **Sfocatura:** interruttore, default attivo. Spenta, resta solo il colore traslucido senza `NSVisualEffectView`.
+- **Animazioni:** `Vive` | `Statiche`. Default `Vive`. *Proposta mia:* Statiche spegne il movimento, come "Riduci movimento" di macOS.
+- Griglia, scansione e bagliori restano visibili sopra la trasparenza. Il testo resta leggibile perché ha sempre il suo bagliore.
+- Le voci rapide già nel menu (modalità, schermi accesi, limiti Anthropic) restano dove sono. Il pannello contiene solo l'aspetto.
+
 ### Adattività
 
 - Nei layout medio e stretto gli stessi elementi si scalano.
@@ -93,7 +106,8 @@ L'interfaccia attuale è pulita ma generica. Mauro vuole un aspetto molto più m
 
 - **Logica nuova in Core, testata:**
   - fase delle animazioni: dato un tempo, la posizione di ogni effetto;
-  - regola di pausa: finestra visibile × schermo acceso × riduci movimento;
+  - regola di pausa: finestra visibile × schermo acceso × riduci movimento × animazioni statiche;
+  - impostazioni di aspetto: valori di default, limiti dell'opacità (30–100%), lettura e scrittura;
   - testo della telemetria, costruito da `DashboardState`.
 - **Visivo:** PNG di anteprima a 2560×720, 1280×360, 1440×900 e 600×900, confrontati con il mockup B.
 - **Consumo:** misura di CPU a riposo con l'app installata, prima e dopo.
