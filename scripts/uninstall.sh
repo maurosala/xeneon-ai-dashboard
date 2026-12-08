@@ -32,9 +32,9 @@ fi
 if [ "$USE_LAUNCHCTL" -eq 1 ]; then
     info "Scaricamento del LaunchAgent"
     if [ "$DRY_RUN" -eq 1 ]; then
-        act launchctl bootout "gui/$UID/$LAUNCH_AGENT_LABEL"
+        act "$LAUNCHCTL" bootout "gui/$UID/$LAUNCH_AGENT_LABEL"
     else
-        launchctl bootout "gui/$UID/$LAUNCH_AGENT_LABEL" 2> /dev/null || true
+        "$LAUNCHCTL" bootout "gui/$UID/$LAUNCH_AGENT_LABEL" 2> /dev/null || true
     fi
 else
     info "launchctl saltato (--skip-launchctl)"

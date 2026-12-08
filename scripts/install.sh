@@ -50,14 +50,42 @@ else
 fi
 
 # 4. launchctl
+# bootout e' asincrono: si attende che launchd abbia davvero scaricato il servizio (al massimo
+# BOOTOUT_WAIT_TRIES x BOOTOUT_POLL_SECONDS, circa 5 s) prima del bootstrap, che si ritenta una volta.
+BOOTOUT_WAIT_TRIES=50
+BOOTOUT_POLL_SECONDS=0.1
+BOOTSTRAP_RETRY_SECONDS=1
+SERVICE_TARGET="gui/$UID/$LAUNCH_AGENT_LABEL"
+
+wait_for_bootout() {
+    local tries=0
+    while "$LAUNCHCTL" print "$SERVICE_TARGET" > /dev/null 2>&1; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge "$BOOTOUT_WAIT_TRIES" ]; then
+            info "il servizio risulta ancora caricato dopo il bootout: provo comunque"
+            return 0
+        fi
+        sleep "$BOOTOUT_POLL_SECONDS"
+    done
+}
+
+bootstrap_launch_agent() {
+    "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST" && return 0
+    info "bootstrap non riuscito, nuovo tentativo tra $BOOTSTRAP_RETRY_SECONDS s"
+    sleep "$BOOTSTRAP_RETRY_SECONDS"
+    "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST"
+}
+
 if [ "$USE_LAUNCHCTL" -eq 1 ]; then
     info "Caricamento del LaunchAgent"
     if [ "$DRY_RUN" -eq 1 ]; then
-        act launchctl bootout "gui/$UID/$LAUNCH_AGENT_LABEL"
+        act "$LAUNCHCTL" bootout "$SERVICE_TARGET"
+        act "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST"
     else
-        launchctl bootout "gui/$UID/$LAUNCH_AGENT_LABEL" 2> /dev/null || true
+        "$LAUNCHCTL" bootout "$SERVICE_TARGET" 2> /dev/null || true
+        wait_for_bootout
+        bootstrap_launch_agent
     fi
-    act launchctl bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST"
 else
     info "launchctl saltato (--skip-launchctl)"
 fi

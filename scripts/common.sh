@@ -20,6 +20,8 @@ SETTINGS_FILE="${EDGE_DASHBOARD_CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
 DATA_DIR="${EDGE_DASHBOARD_DATA_DIR:-$HOME/Library/Application Support/EdgeDashboard}"
 export EDGE_DASHBOARD_CLAUDE_SETTINGS="$SETTINGS_FILE"
 export EDGE_DASHBOARD_DATA_DIR="$DATA_DIR"
+# Solo per provare gli script: un launchctl finto al posto di quello di sistema.
+LAUNCHCTL="${EDGE_DASHBOARD_LAUNCHCTL:-launchctl}"
 
 INSTALLED_APP="$APPS_DIR/$APP_BUNDLE"
 INSTALLED_HOOK="$INSTALLED_APP/Contents/Resources/bin/$HOOK_NAME"
