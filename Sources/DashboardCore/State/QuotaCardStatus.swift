@@ -29,4 +29,11 @@ public enum QuotaCardStatus: Equatable, Sendable {
     public func keepsReading(hasReading: Bool) -> Bool {
         hasReading && (self == .notInstalled || self == .loginRequired)
     }
+
+    /// Whether a card under `integration` draws its readout: always without a status line, otherwise as
+    /// `keepsReading` says.
+    public static func showsReadout(integration: IntegrationStatus?, hasReading: Bool) -> Bool {
+        guard let status = integration.flatMap(make) else { return true }
+        return status.keepsReading(hasReading: hasReading)
+    }
 }

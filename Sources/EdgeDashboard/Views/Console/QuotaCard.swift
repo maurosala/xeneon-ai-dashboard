@@ -47,9 +47,9 @@ struct QuotaCard: View {
     private var status: QuotaCardStatus? { integration.flatMap(QuotaCardStatus.make) }
 
     /// The ring and rows: without a status line whenever there is a display (even with no reading yet, "—"); with
-    /// one only over a reading the status keeps (`QuotaCardStatus.keepsReading`).
+    /// one only over a reading the status keeps (`QuotaCardStatus.showsReadout`).
     private var showsReadout: Bool {
-        status?.keepsReading(hasReading: display?.hasReading ?? false) ?? true
+        QuotaCardStatus.showsReadout(integration: integration, hasReading: display?.hasReading ?? false)
     }
 
     private func statusText(_ text: String) -> some View {

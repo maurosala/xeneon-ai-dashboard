@@ -175,6 +175,18 @@ struct StaleDataIndicatorTests {
         #expect(StaleDataIndicator.providers(in: fresh, now: now) == nil)
     }
 
+    /// A status line that replaces the reading (`QuotaCardStatus.keepsReading` false) hides the old fetch, so the bar
+    /// does not call it stale for as long as that status lasts; a status that keeps the reading (Ruling R3) does.
+    @Test func overdueFetchUnderAReplacingStatusDoesNotTrigger() {
+        let old = reading(.codexAppServer, observedAgo: tooOld)
+        for status in [IntegrationStatus.quotaNotApplicable, .unsupportedVersion, .needsSetup] {
+            #expect(StaleDataIndicator.providers(in: state([.codex: old], [.codex: status]), now: now) == nil)
+        }
+        for status in [IntegrationStatus.notInstalled, .loginRequired, .ready] {
+            #expect(StaleDataIndicator.providers(in: state([.codex: old], [.codex: status]), now: now) == [.codex])
+        }
+    }
+
     @Test func transientErrorNamesItsProviderOnce() {
         let failing = state([.claude: reading(.anthropicAPI, observedAgo: tooOld)],
                             [.claude: .transientError("timeout"), .codex: .notInstalled],

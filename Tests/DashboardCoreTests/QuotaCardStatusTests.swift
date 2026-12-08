@@ -50,4 +50,13 @@ struct QuotaCardStatusTests {
     @Test func transientErrorKeepsReadingWithoutStatusLine() {
         #expect(QuotaCardStatus.make(status: .transientError("timeout")) == nil)
     }
+
+    @Test func showsReadoutWithoutStatusLineOrOverAKeptReading() {
+        for status in [nil, IntegrationStatus.ready, .disabled, .transientError("x")] {
+            #expect(QuotaCardStatus.showsReadout(integration: status, hasReading: false))
+        }
+        #expect(QuotaCardStatus.showsReadout(integration: .loginRequired, hasReading: true))
+        #expect(!QuotaCardStatus.showsReadout(integration: .loginRequired, hasReading: false))
+        #expect(!QuotaCardStatus.showsReadout(integration: .quotaNotApplicable, hasReading: true))
+    }
 }

@@ -9,12 +9,13 @@ public enum StaleDataIndicator {
     /// more than `AppConstants.staleLimitsAge` ago (the poller is failing; `QuotaSelection` makes a fetch primary
     /// only while its source is enabled). Passive snapshots
     /// (status line, rollout) that age while no session runs never count: the card's freshness line shows their age.
+    /// Nor does an old fetch the card does not draw, because its status line replaces it (`QuotaCardStatus`).
     /// Providers come in `Provider` order; `nil` when none is degraded.
     public static func providers(in state: DashboardState, now: Date) -> [Provider]? {
         let degraded = Provider.allCases.filter { provider in
             hasTransientError(state.integrations[provider])
                 || state.sessions.contains { $0.provider == provider && isStale($0.freshness) }
-                || isOverdueFetch(state.limits[provider], now: now)
+                || isOverdueFetch(state.limits[provider], integration: state.integrations[provider], now: now)
         }
         return degraded.isEmpty ? nil : degraded
     }
@@ -29,8 +30,11 @@ public enum StaleDataIndicator {
         return false
     }
 
-    private static func isOverdueFetch(_ display: ProviderLimitDisplay?, now: Date) -> Bool {
-        guard let display, display.source.isProviderFetch, let observedAt = display.observedAt else { return false }
+    private static func isOverdueFetch(
+        _ display: ProviderLimitDisplay?, integration: IntegrationStatus?, now: Date
+    ) -> Bool {
+        guard let display, display.source.isProviderFetch, let observedAt = display.observedAt,
+              QuotaCardStatus.showsReadout(integration: integration, hasReading: display.hasReading) else { return false }
         return now.timeIntervalSince(observedAt) > AppConstants.staleLimitsAge
     }
 }
