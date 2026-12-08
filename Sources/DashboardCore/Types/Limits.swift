@@ -20,11 +20,13 @@ public enum QuotaSource: String, Codable, CaseIterable, Sendable {
     case anthropicAPI
     /// The `rate_limits` of a Codex rollout (a passive snapshot).
     case codexRollout
+    /// The Codex app-server `account/rateLimits/read` (a provider fetch).
+    case codexAppServer
     /// Rows saved before sources existed.
     case unknown
 
-    /// Only the Anthropic API asks the provider; the other sources are snapshots taken from sessions.
-    public var isProviderFetch: Bool { self == .anthropicAPI }
+    /// The Anthropic API and the Codex app-server ask the provider; the other sources are snapshots taken from sessions.
+    public var isProviderFetch: Bool { self == .anthropicAPI || self == .codexAppServer }
 }
 
 public struct ProviderLimits: Codable, Equatable, Sendable {

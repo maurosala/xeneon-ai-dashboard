@@ -12,19 +12,19 @@ public struct DashboardStateBuilder: Sendable {
     }
 
     /// Reads every figure from the archive (uncached).
-    public func build(sessions: [SessionSnapshot], now: Date, apiEnabled: Bool = true) throws -> DashboardState {
+    public func build(sessions: [SessionSnapshot], now: Date, disabledSources: Set<QuotaSource> = []) throws -> DashboardState {
         var cache = ArchiveFiguresCache(store: store, calendar: calendar)
-        return Self.build(sessions: sessions, figures: try cache.figures(now: now), now: now, apiEnabled: apiEnabled)
+        return Self.build(sessions: sessions, figures: try cache.figures(now: now), now: now, disabledSources: disabledSources)
     }
 
     public static func build(
         sessions: [SessionSnapshot], figures: ArchiveFigures, now: Date, integrations: [Provider: IntegrationStatus] = [:],
-        apiEnabled: Bool = true
+        disabledSources: Set<QuotaSource> = []
     ) -> DashboardState {
         var limits: [Provider: ProviderLimitDisplay] = [:]
         for provider in Provider.allCases {
             limits[provider] = limitDisplay(
-                figures.limits[provider] ?? [], recent: figures.recentTokens[provider], apiEnabled: apiEnabled, now: now
+                figures.limits[provider] ?? [], recent: figures.recentTokens[provider], disabledSources: disabledSources, now: now
             )
         }
         return DashboardState(
@@ -54,16 +54,16 @@ public struct DashboardStateBuilder: Sendable {
 
     /// The primary reading alone fills both windows: a window it lacks is `unavailable`, never taken from another source.
     private static func limitDisplay(
-        _ readings: [ProviderLimits], recent: RecentTokens?, apiEnabled: Bool, now: Date
+        _ readings: [ProviderLimits], recent: RecentTokens?, disabledSources: Set<QuotaSource>, now: Date
     ) -> ProviderLimitDisplay {
-        let primary = QuotaSelection.primary(readings: readings, apiEnabled: apiEnabled, now: now)
+        let primary = QuotaSelection.primary(readings: readings, disabledSources: disabledSources, now: now)
         let observedAt = primary?.observedAt ?? now
         return ProviderLimitDisplay(
             fiveHour: display(for: primary?.fiveHour, observedAt: observedAt, recentEffectiveTokens: recent?.fiveHour ?? 0, now: now),
             weekly: display(for: primary?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now),
             source: primary?.quotaSource ?? .unknown,
             observedAt: primary?.observedAt,
-            isDivergent: QuotaSelection.divergence(readings: readings, apiEnabled: apiEnabled, now: now)
+            isDivergent: QuotaSelection.divergence(readings: readings, disabledSources: disabledSources, now: now)
         )
     }
 }

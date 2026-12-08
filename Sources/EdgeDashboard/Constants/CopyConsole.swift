@@ -45,6 +45,7 @@ extension Copy {
     static func quotaSource(_ source: QuotaSource) -> String {
         switch source {
         case .statusLine, .codexRollout: "rilevata dalle sessioni"
+        case .codexAppServer: "letta dall'app server Codex"
         case .anthropicAPI: "letta da Anthropic · endpoint non documentato"
         case .unknown: "origine non nota"
         }

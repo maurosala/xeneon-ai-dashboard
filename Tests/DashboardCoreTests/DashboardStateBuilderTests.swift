@@ -181,3 +181,22 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(snapshot.name == nil && snapshot.cwd == nil && snapshot.pid == nil)
     #expect(!snapshot.waitObservedOnly)
 }
+
+@Test func disabledSourcesThreadThroughTheBuilder() {
+    let reset = now.addingTimeInterval(3600)
+    let fetch = ProviderLimits(
+        provider: .codex, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now, source: .codexAppServer
+    )
+    let rollout = ProviderLimits(
+        provider: .codex, fiveHour: window(50, minutes: 300, resetsAt: reset), weekly: nil,
+        observedAt: now.addingTimeInterval(-60), source: .codexRollout
+    )
+    var figures = ArchiveFigures.none
+    figures.limits[.codex] = [fetch, rollout]
+    let all = DashboardStateBuilder.build(sessions: [], figures: figures, now: now)
+    #expect(all.limits[.codex]?.source == .codexAppServer)
+    let anthropicOff = DashboardStateBuilder.build(sessions: [], figures: figures, now: now, disabledSources: [.anthropicAPI])
+    #expect(anthropicOff.limits[.codex]?.source == .codexAppServer)
+    let codexOff = DashboardStateBuilder.build(sessions: [], figures: figures, now: now, disabledSources: [.codexAppServer])
+    #expect(codexOff.limits[.codex]?.source == .codexRollout)
+}

@@ -1,0 +1,106 @@
+import Foundation
+
+/// Decodes the app-server's messages. Tolerant: unknown keys and new values never throw; only a wrong shape does.
+enum CodexAppServerDecoder {
+    private typealias Keys = CodexAppServerKeys
+    private typealias Object = [String: Any]
+
+    // MARK: Framing
+
+    static func message(from line: Data) throws(CodexAppServerError) -> CodexAppServerMessage {
+        guard let object = try? JSONSerialization.jsonObject(with: line) as? Object else {
+            throw .unsupportedFormat("not a JSON object")
+        }
+        let id = try identifier(object[Keys.id])
+        if let method = object[Keys.method] as? String {
+            let params = try raw(object[Keys.params])
+            if let id { return .serverRequest(id: id, method: method, params: params) }
+            return .notification(method: method, params: params)
+        }
+        if let id, object.keys.contains(Keys.result) {
+            return .response(id: id, result: try raw(object[Keys.result]))
+        }
+        if let failure = object[Keys.error] as? Object {
+            guard let code = int(failure[Keys.code]), let message = failure[Keys.message] as? String else {
+                throw .unsupportedFormat("malformed error")
+            }
+            return .error(id: id, code: code, message: message)
+        }
+        throw .unsupportedFormat("no method, result or error")
+    }
+
+    private static func identifier(_ value: Any?) throws(CodexAppServerError) -> JSONRPCID? {
+        switch value {
+        case nil, is NSNull: return nil
+        case let string as String: return .string(string)
+        case let number as NSNumber where CFGetTypeID(number) != CFBooleanGetTypeID():
+            guard number.doubleValue == Double(number.int64Value) else { throw .unsupportedFormat("fractional id") }
+            return .number(number.int64Value)
+        default: throw .unsupportedFormat("bad id")
+        }
+    }
+
+    /// The member's JSON bytes; an absent member reads as `null`.
+    private static func raw(_ value: Any?) throws(CodexAppServerError) -> Data {
+        do {
+            return try JSONSerialization.data(withJSONObject: value ?? NSNull(), options: .fragmentsAllowed)
+        } catch {
+            throw .unsupportedFormat("unreadable member")
+        }
+    }
+
+    // MARK: Account
+
+    static func account(from result: Data) throws(CodexAppServerError) -> CodexAccountState {
+        let object = try root(result)
+        guard let account = object[Keys.account] as? Object else { return .signedOut }
+        guard let type = account[Keys.accountType] as? String else { throw .unsupportedFormat("account without type") }
+        switch type {
+        case Keys.chatgptType: return .chatgpt(plan: account[Keys.planType] as? String ?? Keys.unknownPlan)
+        case Keys.apiKeyType: return .apiKey
+        default: return .otherProvider(type)
+        }
+    }
+
+    // MARK: Rate limits
+
+    /// A `account/rateLimits/read` result or an `account/rateLimits/updated` params. The `codex` bucket of
+    /// `rateLimitsByLimitId` wins; without that map, the single `rateLimits` bucket.
+    static func rateLimits(from data: Data) throws(CodexAppServerError) -> CodexRateLimitsSnapshot {
+        let object = try root(data)
+        let byId = object[Keys.rateLimitsByLimitId] as? Object
+        guard let bucket = byId?[Keys.codexLimitId] as? Object ?? object[Keys.rateLimits] as? Object else {
+            throw .unsupportedFormat("no rate limits")
+        }
+        return CodexRateLimitsSnapshot(
+            primary: try window(bucket[Keys.primary]), secondary: try window(bucket[Keys.secondary]),
+            limitReached: bucket[Keys.rateLimitReachedType] is String
+        )
+    }
+
+    private static func window(_ value: Any?) throws(CodexAppServerError) -> CodexRateLimitWindow? {
+        guard let object = value as? Object else { return nil }
+        guard let used = (object[Keys.usedPercent] as? NSNumber)?.doubleValue, used.isFinite else {
+            throw .unsupportedFormat("window without usedPercent")
+        }
+        guard used >= 0 else { throw .unsupportedFormat("negative usedPercent") }
+        return CodexRateLimitWindow(
+            usedPercent: Int(used.rounded()),
+            windowMinutes: int(object[Keys.windowDurationMins]),
+            resetsAt: (object[Keys.resetsAt] as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue) }
+        )
+    }
+
+    // MARK: Helpers
+
+    private static func root(_ data: Data) throws(CodexAppServerError) -> Object {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? Object else {
+            throw .unsupportedFormat("not a JSON object")
+        }
+        return object
+    }
+
+    private static func int(_ value: Any?) -> Int? {
+        (value as? NSNumber).map(\.intValue)
+    }
+}

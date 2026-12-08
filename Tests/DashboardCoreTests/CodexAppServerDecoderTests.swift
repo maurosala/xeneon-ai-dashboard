@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+@testable import DashboardCore
+
+private func fixture(_ name: String) throws -> Data {
+    let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures/codex"))
+    return try Data(contentsOf: url)
+}
+
+/// The `result` (or `params`) member of a whole JSON-RPC fixture message.
+private func member(_ name: String, _ key: String) throws -> Data {
+    let object = try #require(try JSONSerialization.jsonObject(with: fixture(name)) as? [String: Any])
+    return try JSONSerialization.data(withJSONObject: try #require(object[key]), options: .fragmentsAllowed)
+}
+
+private let readFixture = "rate-limits-read-0.174.0-alpha.17"
+
+@Suite struct CodexAppServerDecoderTests {
+    @Test func frameClassifiesResponseErrorNotificationAndServerRequest() throws {
+        let response = try CodexAppServerDecoder.message(from: Data(#"{"id":1,"result":{}}"#.utf8))
+        #expect(response == .response(id: .number(1), result: Data("{}".utf8)))
+        let error = try CodexAppServerDecoder.message(from: Data(#"{"id":"a","error":{"code":-32600,"message":"x"}}"#.utf8))
+        #expect(error == .error(id: .string("a"), code: -32600, message: "x"))
+        let note = try CodexAppServerDecoder.message(from: Data(#"{"method":"account/updated","params":{}}"#.utf8))
+        #expect(note == .notification(method: "account/updated", params: Data("{}".utf8)))
+        let request = try CodexAppServerDecoder.message(from: Data(#"{"id":7,"method":"item/tool/requestUserInput","params":{}}"#.utf8))
+        #expect(request == .serverRequest(id: .number(7), method: "item/tool/requestUserInput", params: Data("{}".utf8)))
+        let nullResult = try CodexAppServerDecoder.message(from: Data(#"{"id":2,"result":null}"#.utf8))
+        #expect(nullResult == .response(id: .number(2), result: Data("null".utf8)))
+    }
+
+    @Test func frameRejectsNonObjectAndMissingMembers() {
+        for line in ["[]", "{}", #"{"id":1}"#, "nope"] {
+            #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.message(from: Data(line.utf8)) }
+        }
+    }
+
+    @Test func accountDecodesChatGPTPlan() throws {
+        let account = try CodexAppServerDecoder.account(from: member("account-read-chatgpt-0.174.0-alpha.17", "result"))
+        #expect(account == .chatgpt(plan: "team"))
+    }
+
+    @Test func accountSignedOutAndAPIKey() throws {
+        #expect(try CodexAppServerDecoder.account(from: member("account-read-signed-out", "result")) == .signedOut)
+        #expect(try CodexAppServerDecoder.account(from: member("account-read-api-key", "result")) == .apiKey)
+        let gcp = Data(#"{"account":{"type":"gcp"},"requiresOpenaiAuth":false}"#.utf8)
+        #expect(try CodexAppServerDecoder.account(from: gcp) == .otherProvider("gcp"))
+    }
+
+    @Test func rateLimitsReadPrefersCodexBucket() throws {
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: member(readFixture, "result"))
+        #expect(snapshot.primary == CodexRateLimitWindow(usedPercent: 0, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_796_785_065)))
+        #expect(snapshot.secondary?.usedPercent == 17)
+        #expect(snapshot.secondary?.windowMinutes == 10_080)
+        #expect(!snapshot.limitReached)
+        let observed = Date(timeIntervalSince1970: 1_800_000_000)
+        let limits = try #require(snapshot.providerLimits(observedAt: observed))
+        #expect(limits.fiveHour?.usedPercent == 0)
+        #expect(limits.weekly?.usedPercent == 17)
+        #expect(limits.source == .codexAppServer)
+        #expect(limits.provider == .codex)
+        #expect(limits.fiveHour?.resetsAt == Date(timeIntervalSince1970: 1_796_785_065))
+        #expect(limits.observedAt == observed)
+    }
+
+    @Test func rateLimitsPrefersCodexBucketOverSingleBucket() throws {
+        let json = #"""
+        {"rateLimits":{"primary":{"usedPercent":1,"windowDurationMins":300,"resetsAt":10}},
+         "rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":9,"windowDurationMins":300,"resetsAt":10}}}}
+        """#
+        #expect(try CodexAppServerDecoder.rateLimits(from: Data(json.utf8)).primary?.usedPercent == 9)
+    }
+
+    @Test func rateLimitsFallsBackToSingleBucketWhenMapAbsent() throws {
+        let json = #"""
+        {"rateLimits":{"primary":{"usedPercent":3,"windowDurationMins":300,"resetsAt":10},
+                       "secondary":{"usedPercent":8,"windowDurationMins":10080,"resetsAt":20}},
+         "rateLimitsByLimitId":null}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        #expect(snapshot.primary?.usedPercent == 3)
+        #expect(snapshot.secondary?.usedPercent == 8)
+    }
+
+    @Test func rateLimitsDropsUnknownDurationsAndIncompleteWindows() throws {
+        let json = #"""
+        {"rateLimits":{"primary":{"usedPercent":3,"windowDurationMins":60,"resetsAt":10},
+                       "secondary":{"usedPercent":8,"windowDurationMins":10080,"resetsAt":null}}}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        #expect(snapshot.providerLimits(observedAt: Date()) == nil)
+    }
+
+    @Test func rateLimitsRejectsNegativePercent() {
+        let json = #"{"rateLimits":{"primary":{"usedPercent":-1,"windowDurationMins":300,"resetsAt":10}}}"#
+        #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.rateLimits(from: Data(json.utf8)) }
+    }
+
+    @Test func sparseUpdateMergesIntoLastSnapshot() throws {
+        let read = try CodexAppServerDecoder.rateLimits(from: member(readFixture, "result"))
+        let update = try CodexAppServerDecoder.rateLimits(from: member("rate-limits-updated-sparse", "params"))
+        #expect(update.secondary == nil)
+        let merged = read.merging(update)
+        #expect(merged.primary?.usedPercent == 4)
+        #expect(merged.secondary?.usedPercent == 17)
+    }
+
+    @Test func limitReachedFollowsReachedType() throws {
+        let json = #"{"rateLimits":{"rateLimitReachedType":"primary","primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":10}}}"#
+        #expect(try CodexAppServerDecoder.rateLimits(from: Data(json.utf8)).limitReached)
+    }
+
+    @Test func unknownFieldsAreIgnored() throws {
+        let json = #"""
+        {"extra":1,"rateLimits":{"x":[1],"primary":{"usedPercent":2.5,"windowDurationMins":300,"resetsAt":10,"new":{}},
+                                 "secondary":null,"future":"v"}}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        #expect(snapshot.primary?.usedPercent == 3)
+        let account = Data(#"{"account":{"type":"chatgpt","planType":"pro","newField":1},"more":true}"#.utf8)
+        #expect(try CodexAppServerDecoder.account(from: account) == .chatgpt(plan: "pro"))
+    }
+}

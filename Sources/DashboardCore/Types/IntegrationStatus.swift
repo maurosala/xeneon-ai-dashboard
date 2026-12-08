@@ -5,6 +5,8 @@ public enum IntegrationStatus: Equatable, Sendable {
     case loginRequired
     case unsupportedVersion
     case notInstalled
+    /// An API-key, Bedrock or GCP account: it has no subscription quota to read.
+    case quotaNotApplicable
     /// The last read failed; the text is a short reason.
     case transientError(String)
     case disabled

@@ -38,7 +38,7 @@ public actor DashboardEngine {
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
     private var ingestionError: String?
-    private var anthropicAPIEnabled = true
+    private var disabledSources: Set<QuotaSource> = []
     private var passesInFlight = 0
     /// What the passes (and stored limits) changed since the figures were last read; nil when nothing did.
     private var pendingChanges: ArchiveChanges?
@@ -125,7 +125,7 @@ public actor DashboardEngine {
     /// Ruling R2: whether the Anthropic API reading takes precedence in `QuotaSelection` (the app's Anthropic toggle).
     /// Defaults to enabled; shown from the next state on.
     public func setAnthropicAPIEnabled(_ enabled: Bool) {
-        anthropicAPIEnabled = enabled
+        if enabled { disabledSources.remove(.anthropicAPI) } else { disabledSources.insert(.anthropicAPI) }
     }
 
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
@@ -136,7 +136,7 @@ public actor DashboardEngine {
         let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
             .merging(reportedIntegrations) { _, reported in reported }
         return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
-                                          apiEnabled: anthropicAPIEnabled)
+                                          disabledSources: disabledSources)
             .withIngestionError(ingestionError)
     }
 

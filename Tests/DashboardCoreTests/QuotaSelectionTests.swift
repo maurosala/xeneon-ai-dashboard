@@ -21,22 +21,22 @@ private func reading(
 @Test func apiReadingWinsWhenEnabled() {
     let api = reading(.anthropicAPI, five: 10, age: 600)
     let statusLine = reading(.statusLine, five: 50, age: 5)
-    #expect(QuotaSelection.primary(readings: [statusLine, api], apiEnabled: true, now: now) == api)
-    #expect(QuotaSelection.primary(readings: [statusLine, api], apiEnabled: false, now: now) == statusLine)
+    #expect(QuotaSelection.primary(readings: [statusLine, api], disabledSources: [], now: now) == api)
+    #expect(QuotaSelection.primary(readings: [statusLine, api], disabledSources: [.anthropicAPI], now: now) == statusLine)
 }
 
 @Test func newestPassiveSnapshotWinsWithoutAPI() {
     let older = reading(.statusLine, five: 10, age: 600)
     let newer = reading(.codexRollout, five: 20, age: 60)
     let legacy = reading(nil, five: 30, age: 3000)
-    #expect(QuotaSelection.primary(readings: [older, legacy, newer], apiEnabled: true, now: now) == newer)
-    #expect(QuotaSelection.primary(readings: [], apiEnabled: true, now: now) == nil)
+    #expect(QuotaSelection.primary(readings: [older, legacy, newer], disabledSources: [], now: now) == newer)
+    #expect(QuotaSelection.primary(readings: [], disabledSources: [], now: now) == nil)
 }
 
 @Test func sourcesAreNeverMerged() {
     let statusLine = reading(.statusLine, five: 40)
     let api = reading(.anthropicAPI, weekly: 25)
-    let primary = QuotaSelection.primary(readings: [statusLine, api], apiEnabled: true, now: now)
+    let primary = QuotaSelection.primary(readings: [statusLine, api], disabledSources: [], now: now)
     #expect(primary == api)
     let display = DashboardStateBuilder.build(
         sessions: [],
@@ -50,17 +50,17 @@ private func reading(
 }
 
 @Test func divergenceAboveFivePoints() {
-    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 46)], apiEnabled: true, now: now))
-    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 44)], apiEnabled: true, now: now))
-    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 45)], apiEnabled: true, now: now))
+    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 46)], disabledSources: [], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 44)], disabledSources: [], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 45)], disabledSources: [], now: now))
 }
 
 @Test func divergenceIgnoresStaleReadingsAndMissingWindows() {
     let stale = AppConstants.staleLimitsAge + 1
-    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10, age: stale), reading(.anthropicAPI, five: 90)], apiEnabled: true, now: now))
-    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10), reading(.anthropicAPI, weekly: 90)], apiEnabled: true, now: now))
-    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, weekly: 10), reading(.anthropicAPI, weekly: 90)], apiEnabled: true, now: now))
-    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10)], apiEnabled: true, now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10, age: stale), reading(.anthropicAPI, five: 90)], disabledSources: [], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10), reading(.anthropicAPI, weekly: 90)], disabledSources: [], now: now))
+    #expect(QuotaSelection.divergence(readings: [reading(.statusLine, weekly: 10), reading(.anthropicAPI, weekly: 90)], disabledSources: [], now: now))
+    #expect(!QuotaSelection.divergence(readings: [reading(.statusLine, five: 10)], disabledSources: [], now: now))
 }
 
 @Test func passedResetIsAwaitingUpdateNotZero() {
@@ -80,8 +80,8 @@ private func reading(
     #expect(LimitDisplay.unavailable(recentEffectiveTokens: 3).remainingPercent == nil)
 }
 
-@Test func quotaSourceFlagsOnlyTheAPIAsProviderFetch() {
-    #expect(QuotaSource.allCases.filter(\.isProviderFetch) == [.anthropicAPI])
+@Test func quotaSourceFlagsTheProviderFetches() {
+    #expect(QuotaSource.allCases.filter(\.isProviderFetch) == [.anthropicAPI, .codexAppServer])
 }
 
 @Test func parsersTagTheirSource() throws {
@@ -98,15 +98,30 @@ private func reading(
 @Test func apiReadingOlderThanStaleAgeLosesToFreshStatusLine() {
     let staleAPI = reading(.anthropicAPI, five: 10, age: AppConstants.staleLimitsAge + 1)
     let statusLine = reading(.statusLine, five: 50, age: 5)
-    #expect(QuotaSelection.primary(readings: [staleAPI, statusLine], apiEnabled: true, now: now) == statusLine)
+    #expect(QuotaSelection.primary(readings: [staleAPI, statusLine], disabledSources: [], now: now) == statusLine)
     // Still the newest when it is the only one, or when nothing is fresher.
-    #expect(QuotaSelection.primary(readings: [staleAPI], apiEnabled: true, now: now) == staleAPI)
+    #expect(QuotaSelection.primary(readings: [staleAPI], disabledSources: [], now: now) == staleAPI)
     let olderLine = reading(.statusLine, five: 50, age: AppConstants.staleLimitsAge + 600)
-    #expect(QuotaSelection.primary(readings: [olderLine, staleAPI], apiEnabled: true, now: now) == staleAPI)
+    #expect(QuotaSelection.primary(readings: [olderLine, staleAPI], disabledSources: [], now: now) == staleAPI)
 }
 
 @Test func divergenceIgnoresAPIReadingWhenDisabled() {
     let readings = [reading(.statusLine, five: 40), reading(.anthropicAPI, five: 60)]
-    #expect(QuotaSelection.divergence(readings: readings, apiEnabled: true, now: now))
-    #expect(!QuotaSelection.divergence(readings: readings, apiEnabled: false, now: now))
+    #expect(QuotaSelection.divergence(readings: readings, disabledSources: [], now: now))
+    #expect(!QuotaSelection.divergence(readings: readings, disabledSources: [.anthropicAPI], now: now))
+}
+
+@Test func codexAppServerReadingWinsOverRolloutWhileFresh() {
+    let fetch = reading(.codexAppServer, five: 10, age: 600, provider: .codex)
+    let rollout = reading(.codexRollout, five: 50, age: 5, provider: .codex)
+    #expect(QuotaSelection.primary(readings: [rollout, fetch], disabledSources: [], now: now) == fetch)
+    let staleFetch = reading(.codexAppServer, five: 10, age: AppConstants.staleLimitsAge + 1, provider: .codex)
+    #expect(QuotaSelection.primary(readings: [rollout, staleFetch], disabledSources: [], now: now) == rollout)
+}
+
+@Test func disabledAnthropicDoesNotDropCodexFetch() {
+    let fetch = reading(.codexAppServer, five: 10, age: 600, provider: .codex)
+    let rollout = reading(.codexRollout, five: 50, age: 5, provider: .codex)
+    #expect(QuotaSelection.primary(readings: [rollout, fetch], disabledSources: [.anthropicAPI], now: now) == fetch)
+    #expect(QuotaSelection.primary(readings: [rollout, fetch], disabledSources: [.codexAppServer], now: now) == rollout)
 }
