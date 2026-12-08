@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Edge Dashboard — stile HUD olografico</title>
+<style>
+  :root {
+    --bg: #02070d;
+    --ice: #8ff3ff;
+    --cyan: #2fd8ff;
+    --cyan-dim: rgba(47, 216, 255, .35);
+    --cyan-faint: rgba(47, 216, 255, .10);
+    --violet: #a98bff;
+    --hot: #ff9a3c;
+    --hot-glow: rgba(255, 140, 40, .55);
+    --text: #dff9ff;
+    --muted: rgba(190, 235, 255, .55);
+    --font: "DIN Alternate", "DIN Condensed", "Avenir Next Condensed", -apple-system, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: var(--text); font-family: -apple-system, sans-serif; padding: 28px; }
+  h1 { font-weight: 500; font-size: 22px; margin-bottom: 6px; }
+  .intro { color: #9aa; font-size: 14px; margin-bottom: 26px; max-width: 1100px; line-height: 1.5; }
+  .option { margin-bottom: 40px; }
+  .option h2 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .option p { color: #9aa; font-size: 13px; margin-bottom: 12px; max-width: 1200px; line-height: 1.45; }
+  .frame { width: 100%; aspect-ratio: 2560 / 720; position: relative; overflow: hidden; border: 1px solid #1b2730; }
+  .screen {
+    position: absolute; top: 0; left: 0; width: 2560px; height: 720px; transform-origin: 0 0;
+    background: radial-gradient(ellipse at 50% 120%, #06283a 0%, var(--bg) 60%);
+    font-family: var(--font); overflow: hidden;
+    display: grid; grid-template-columns: 560px 1fr 760px; gap: 44px; padding: 44px 48px;
+  }
+
+  /* ---------- background layers ---------- */
+  .grid {
+    position: absolute; inset: -40px; pointer-events: none;
+    background-image:
+      linear-gradient(var(--cyan-faint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--cyan-faint) 1px, transparent 1px);
+    background-size: 48px 48px; opacity: .45;
+    mask-image: radial-gradient(ellipse at 50% 60%, #000 30%, transparent 80%);
+  }
+  .scan {
+    position: absolute; left: 0; right: 0; height: 140px; top: -140px; pointer-events: none;
+    background: linear-gradient(transparent, rgba(47, 216, 255, .07), transparent);
+  }
+  .scanlines {
+    position: absolute; inset: 0; pointer-events: none; opacity: .18;
+    background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, .55) 2px 3px);
+  }
+
+  /* ---------- shared HUD pieces ---------- */
+  .col { position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; }
+  .label {
+    font-family: var(--mono); font-size: 17px; letter-spacing: .32em; color: var(--cyan);
+    text-transform: uppercase; display: flex; align-items: center; gap: 14px; margin-bottom: 26px;
+    text-shadow: 0 0 10px var(--cyan-dim);
+  }
+  .label::before { content: ""; width: 26px; height: 2px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .label .hot { color: var(--hot); text-shadow: 0 0 12px var(--hot-glow); }
+  .label .sep { color: var(--muted); }
+
+  .panel {
+    position: relative; border: 1px solid var(--cyan-dim);
+    background: linear-gradient(135deg, rgba(47, 216, 255, .08), rgba(47, 216, 255, .02));
+    box-shadow: inset 0 0 30px rgba(47, 216, 255, .06), 0 0 18px rgba(47, 216, 255, .06);
+  }
+  .panel::before, .panel::after {
+    content: ""; position: absolute; width: 16px; height: 16px; border: 2px solid var(--ice);
+    filter: drop-shadow(0 0 4px var(--cyan));
+  }
+  .panel::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+
+  /* ---------- limits ---------- */
+  .gauge { display: flex; align-items: center; gap: 30px; margin-bottom: 34px; }
+  .ring { width: 190px; height: 190px; position: relative; flex: none; }
+  .ring svg { position: absolute; inset: 0; overflow: visible; }
+  .ring .value {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 54px; letter-spacing: .02em; text-shadow: 0 0 16px currentColor;
+  }
+  .ring .value small { font-family: var(--mono); font-size: 13px; letter-spacing: .3em; color: var(--muted); text-shadow: none; margin-top: 2px; }
+  .gauge-info .name { font-size: 34px; letter-spacing: .12em; text-transform: uppercase; }
+  .gauge-info .meta { font-family: var(--mono); font-size: 16px; color: var(--muted); margin: 8px 0 14px; letter-spacing: .08em; }
+  .week { display: flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 15px; color: var(--muted); letter-spacing: .1em; }
+  .week-bar { width: 220px; height: 10px; position: relative;
+    background: repeating-linear-gradient(90deg, rgba(47,216,255,.18) 0 8px, transparent 8px 11px); }
+  .week-bar i { position: absolute; inset: 0 auto 0 0;
+    background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 11px);
+    filter: drop-shadow(0 0 5px currentColor); }
+  .claude { color: var(--ice); }
+  .codex { color: var(--violet); }
+
+  /* ---------- sessions ---------- */
+  .rows { display: flex; flex-direction: column; gap: 13px; }
+  .row {
+    height: 70px; display: flex; align-items: center; gap: 22px; padding: 0 26px;
+    font-size: 25px; letter-spacing: .04em;
+  }
+  .row .dot { width: 12px; height: 12px; transform: rotate(45deg); flex: none; }
+  .row .proj { font-size: 27px; letter-spacing: .06em; white-space: nowrap; }
+  .row .tag {
+    font-family: var(--mono); font-size: 13px; letter-spacing: .24em; text-transform: uppercase;
+    padding: 4px 10px; border: 1px solid currentColor; opacity: .85;
+  }
+  .row .act { color: var(--muted); font-family: var(--mono); font-size: 19px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .time { font-family: var(--mono); font-size: 20px; color: var(--muted); letter-spacing: .06em; }
+  .row.working .dot { background: var(--cyan); box-shadow: 0 0 12px var(--cyan); }
+  .row.idle { opacity: .5; }
+  .row.idle .dot { border: 2px solid var(--muted); }
+  .row.waiting {
+    border-color: var(--hot); color: #fff;
+    background: linear-gradient(90deg, rgba(255, 140, 40, .22), rgba(255, 140, 40, .04));
+    box-shadow: 0 0 26px rgba(255, 140, 40, .28), inset 0 0 26px rgba(255, 140, 40, .12);
+  }
+  .row.waiting::before, .row.waiting::after { border-color: #ffd2a0; filter: drop-shadow(0 0 5px var(--hot)); }
+  .row.waiting .dot { background: var(--hot); box-shadow: 0 0 16px var(--hot); }
+  .row.waiting .act { color: #ffe3c4; }
+  .row.waiting .time { color: var(--hot); text-shadow: 0 0 10px var(--hot-glow); }
+
+  /* ---------- stats ---------- */
+  .chart { position: relative; height: 410px; display: flex; align-items: flex-end; gap: 18px; padding: 0 6px 0 6px;
+    border-bottom: 1px solid var(--cyan-dim); }
+  .chart::before { /* horizontal guides */
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(transparent 0 81px, rgba(47,216,255,.10) 81px 82px);
+  }
+  .bar { flex: 1; display: flex; flex-direction: column-reverse; position: relative; }
+  .bar .c { background: linear-gradient(to top, rgba(143,243,255,.25), rgba(143,243,255,.85)); box-shadow: 0 0 10px rgba(143,243,255,.35); }
+  .bar .x { background: linear-gradient(to top, rgba(169,139,255,.35), rgba(169,139,255,.9)); box-shadow: 0 0 10px rgba(169,139,255,.35); margin-bottom: 3px; }
+  .bar.today .c { background: linear-gradient(to top, rgba(143,243,255,.5), #fff); }
+  .bar.today::after { content: "OGGI"; position: absolute; bottom: -30px; left: 50%; transform: translateX(-50%);
+    font-family: var(--mono); font-size: 12px; letter-spacing: .25em; color: var(--cyan); }
+  .legend { position: absolute; top: 44px; right: 48px; font-family: var(--mono); font-size: 14px; letter-spacing: .25em; color: var(--muted); display: flex; gap: 24px; }
+  .legend b { display: inline-block; width: 10px; height: 10px; transform: rotate(45deg); margin-right: 10px; }
+  .today-line { margin-top: 42px; display: flex; align-items: baseline; gap: 18px; font-family: var(--mono); color: var(--muted); letter-spacing: .2em; font-size: 15px; }
+  .today-line strong { font-family: var(--font); font-size: 48px; color: var(--ice); letter-spacing: .04em; text-shadow: 0 0 18px var(--cyan-dim); font-weight: 400; }
+  .top { margin-top: 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 6px; font-size: 21px; letter-spacing: .05em; }
+  .top span:nth-child(even) { font-family: var(--mono); color: var(--cyan); }
+
+  /* ---------- variant A: sobrio ---------- */
+  .v-a .scan { animation: scan 9s linear infinite; }
+  .v-a .row.waiting { animation: hotPulse 2.4s ease-in-out infinite; }
+
+  /* ---------- variant B: vivo ---------- */
+  .v-b .scan { animation: scan 6s linear infinite; }
+  .v-b .grid { animation: drift 30s linear infinite; }
+  .v-b .row.waiting { animation: hotPulse 1.8s ease-in-out infinite; }
+  .v-b .spin { transform-origin: 95px 95px; animation: spin 24s linear infinite; }
+  .v-b .spin.rev { animation-duration: 40s; animation-direction: reverse; }
+  .v-b .sweep { position: absolute; top: 0; bottom: 0; width: 3px; left: 0;
+    background: var(--ice); box-shadow: 0 0 22px 6px rgba(143,243,255,.45); animation: sweep 7s ease-in-out infinite; opacity: .7; }
+  .v-b .ticker, .v-c .ticker { position: absolute; left: 48px; right: 48px; bottom: 16px; height: 20px; overflow: hidden;
+    font-family: var(--mono); font-size: 13px; letter-spacing: .3em; color: rgba(47,216,255,.45); white-space: nowrap; }
+  .v-b .ticker span, .v-c .ticker span { display: inline-block; animation: tick 40s linear infinite; }
+
+  /* ---------- variant C: plancia ---------- */
+  .v-c { perspective: 1800px; }
+  .v-c .col.limits { transform: rotateY(9deg); transform-origin: left center; }
+  .v-c .col.stats { transform: rotateY(-9deg); transform-origin: right center; }
+  .v-c .scan { animation: scan 5s linear infinite; }
+  .v-c .grid { animation: drift 20s linear infinite; opacity: .6; }
+  .v-c .row.waiting { animation: hotPulse 1.6s ease-in-out infinite; }
+  .v-c .spin { transform-origin: 95px 95px; animation: spin 16s linear infinite; }
+  .v-c .spin.rev { animation-duration: 28s; animation-direction: reverse; }
+  .v-c .sweep { position: absolute; top: 0; bottom: 0; width: 3px; left: 0;
+    background: var(--ice); box-shadow: 0 0 22px 6px rgba(143,243,255,.45); animation: sweep 5s ease-in-out infinite; opacity: .8; }
+  .v-c .label { animation: flicker 7s steps(1) infinite; }
+  .v-c .particle { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--ice);
+    box-shadow: 0 0 8px var(--cyan); opacity: 0; animation: float 9s linear infinite; z-index: 0; }
+  .v-c .ring-back { position: absolute; width: 900px; height: 900px; left: 50%; top: 50%; margin: -450px;
+    border: 1px dashed rgba(47,216,255,.12); border-radius: 50%; animation: spin 90s linear infinite; pointer-events: none; }
+  .v-c .ring-back.two { width: 1300px; height: 1300px; margin: -650px; animation-direction: reverse; animation-duration: 140s; }
+
+  @keyframes scan { to { top: 760px; } }
+  @keyframes drift { to { transform: translate(48px, 48px); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes hotPulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(255,140,40,.22), inset 0 0 22px rgba(255,140,40,.10); }
+    50% { box-shadow: 0 0 40px rgba(255,140,40,.5), inset 0 0 34px rgba(255,140,40,.22); }
+  }
+  @keyframes sweep { 0% { left: 0; } 50% { left: calc(100% - 3px); } 100% { left: 0; } }
+  @keyframes tick { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @keyframes flicker { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .35; } 98% { opacity: .9; } 99% { opacity: .5; } }
+  @keyframes float { 0% { opacity: 0; transform: translateY(0); } 15% { opacity: .9; } 100% { opacity: 0; transform: translateY(-260px); } }
+</style>
+</head>
+<body>
+<h1>Edge Dashboard — stile HUD olografico</h1>
+<div class="intro">Stessi dati e stessa disposizione a tre colonne di oggi. Tutti gli schermi usano la stessa palette fredda (ciano/ghiaccio = Claude, viola = Codex) e riservano l'unico colore caldo, l'arancio, alle sessioni che aspettano te: si vedono anche con la coda dell'occhio. Cambia quanto si muove lo schermo.</div>
+
+<div class="option">
+  <h2>A · Sobrio</h2>
+  <p>Pannelli di vetro con angoli a staffa, griglia di fondo, scritte monospazio spaziate. Si muovono solo le righe "aspetta te" (pulsano) e una lenta banda di scansione ogni 9 s. Costo quasi nullo sempre acceso.</p>
+  <div class="frame"><div class="screen v-a"></div></div>
+</div>
+
+<div class="option">
+  <h2>B · Vivo</h2>
+  <p>Come A, più: anelli segmentati che ruotano lenti attorno alle percentuali, un raggio che spazza il grafico, griglia che scorre, riga di telemetria in basso. Effetto "sala controllo"; costo GPU basso ma continuo.</p>
+  <div class="frame"><div class="screen v-b"></div></div>
+</div>
+
+<div class="option">
+  <h2>C · Plancia</h2>
+  <p>Come B, più: colonne laterali inclinate come schermi di vetro sospesi, cerchi concentrici sullo sfondo, particelle che salgono, sfarfallio delle intestazioni. Il più scenografico; più movimento in visione periferica e il costo GPU più alto.</p>
+  <div class="frame"><div class="screen v-c"></div></div>
+</div>
+
+<script>
+const sessions = [
+  { s: "waiting", p: "worker.zero-parser", t: "Claude", a: "chiede permesso · Bash", m: "da 6m" },
+  { s: "waiting", p: "proqot.com", t: "Claude", a: "ha finito", m: "da 2m" },
+  { s: "working", p: "tacticalwasp.com", t: "Claude", a: "WebSearch", m: "1m" },
+  { s: "working", p: "pdf-order-reader", t: "Codex", a: "exec", m: "3m" },
+  { s: "working", p: "libro-prevenzione-bimbi", t: "Claude", a: "Edit capitolo-04.md", m: "14m" },
+  { s: "idle", p: "radews.com", t: "Codex", a: "ferma", m: "1h 5m" },
+];
+const bars = [[.22,.32],[.42,.10],[.55,.05],[.24,0],[.36,.08],[.10,0],[.05,0],[.62,.12],[.72,.06],[.48,.04],[.52,.09],[.68,.02],[.20,0],[.45,.10]];
+
+function ring(pct, color, week) {
+  const r = 78, c = 2 * Math.PI * r, ticks = [];
+  for (let i = 0; i < 60; i++) {
+    const a = i / 60 * 2 * Math.PI, l = i % 5 ? 6 : 12;
+    const x1 = 95 + Math.cos(a) * 92, y1 = 95 + Math.sin(a) * 92;
+    const x2 = 95 + Math.cos(a) * (92 + l), y2 = 95 + Math.sin(a) * (92 + l);
+    ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-opacity="${i % 5 ? .25 : .6}" stroke-width="1.5"/>`);
+  }
+  const segs = [];
+  for (let i = 0; i < 6; i++) segs.push(`<path d="${arc(95,95,64,i*60+6,i*60+40)}" stroke="${color}" stroke-opacity=".35" stroke-width="2" fill="none"/>`);
+  return `<svg viewBox="0 0 190 190">
+    <g class="spin">${ticks.join("")}</g>
+    <g class="spin rev">${segs.join("")}</g>
+    <circle cx="95" cy="95" r="${r}" stroke="${color}" stroke-opacity=".14" stroke-width="10" fill="none"/>
+    <circle cx="95" cy="95" r="${r}" stroke="${color}" stroke-width="10" fill="none" stroke-linecap="butt"
+      stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 95 95)" style="filter:drop-shadow(0 0 8px ${color})"/>
+  </svg>`;
+}
+function arc(cx, cy, r, a0, a1) {
+  const p = a => [cx + r * Math.cos((a - 90) * Math.PI / 180), cy + r * Math.sin((a - 90) * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;
+}
+function gauge(cls, name, pct, reset, week, color) {
+  return `<div class="gauge ${cls}">
+    <div class="ring">${ring(pct / 100, color)}<div class="value">${pct}%<small>5H</small></div></div>
+    <div class="gauge-info"><div class="name">${name}</div><div class="meta">RESET TRA ${reset}</div>
+      <div class="week">7G <div class="week-bar"><i style="width:${week}%"></i></div> ${week}%</div></div>
+  </div>`;
+}
+function screen(variant) {
+  const rows = sessions.map(x => `<div class="row panel ${x.s}">
+      <span class="dot"></span><span class="proj">${x.p}</span>
+      <span class="tag" style="color:${x.t === "Claude" ? "var(--ice)" : "var(--violet)"}">${x.t}</span>
+      <span class="act">${x.a}</span><span class="time">${x.m}</span></div>`).join("");
+  const chart = bars.map((b, i) => `<div class="bar${i === bars.length - 1 ? " today" : ""}">
+      <div class="c" style="height:${b[0] * 380}px"></div>${b[1] ? `<div class="x" style="height:${b[1] * 380}px"></div>` : ""}</div>`).join("");
+  let extra = "";
+  if (variant !== "v-a") extra += `<div class="ticker"><span>${"SYNC OK // CLAUDE 5H 62% // CODEX 5H 12% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // FONTE ANTHROPIC 15:47 // ".repeat(6)}</span></div>`;
+  if (variant === "v-c") {
+    extra += `<div class="ring-back"></div><div class="ring-back two"></div>`;
+    for (let i = 0; i < 26; i++) extra += `<div class="particle" style="left:${(i * 97) % 2560}px;top:${380 + (i * 53) % 340}px;animation-delay:${(i * .7) % 9}s"></div>`;
+  }
+  return `<div class="grid"></div><div class="scan"></div><div class="scanlines"></div>${extra}
+    <div class="col limits"><div class="label">Limiti abbonamento</div>
+      ${gauge("claude", "Claude", 62, "1H 48M", 34, "#8ff3ff")}
+      ${gauge("codex", "Codex", 12, "3H 10M", 9, "#a98bff")}
+    </div>
+    <div class="col sessions"><div class="label">Sessioni <span class="sep">//</span> <span class="hot">2 aspettano te</span> <span class="sep">·</span> 3 al lavoro</div>
+      <div class="rows">${rows}</div></div>
+    <div class="col stats"><div class="label">Token · 14 giorni</div>
+      <div class="chart">${variant !== "v-a" ? '<div class="sweep"></div>' : ""}${chart}</div>
+      <div class="today-line">OGGI <strong>4,1M</strong> TOP</div>
+      <div class="top"><span>worker.zero-parser</span><span>38%</span><span>proqot.com</span><span>22%</span><span>libro-prevenzione-bimbi</span><span>17%</span></div>
+    </div>
+    <div class="legend"><span><b style="background:var(--ice)"></b>CLAUDE</span><span><b style="background:var(--violet)"></b>CODEX</span></div>`;
+}
+document.querySelectorAll(".screen").forEach(el => {
+  const v = [...el.classList].find(c => c.startsWith("v-"));
+  el.innerHTML = screen(v);
+});
+function fit() {
+  document.querySelectorAll(".frame").forEach(f => {
+    f.querySelector(".screen").style.transform = `scale(${f.clientWidth / 2560})`;
+  });
+}
+addEventListener("resize", fit); fit();
+</script>
+</body>
+</html>
