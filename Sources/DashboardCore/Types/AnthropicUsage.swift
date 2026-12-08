@@ -19,10 +19,12 @@ public struct ClaudeCredential: Sendable, CustomStringConvertible, CustomDebugSt
 /// Result of one request to the Anthropic usage endpoint.
 public enum UsageFetchOutcome: Sendable, Equatable {
     case limits(ProviderLimits)
-    /// HTTP 401: the token is no longer valid.
+    /// HTTP 401/403: the token is no longer valid.
     case unauthorized
-    /// HTTP 429, 5xx or a network error: try again later, with backoff.
+    /// HTTP 429, with the `Retry-After` seconds when the server sent a usable value.
+    case rateLimited(retryAfter: TimeInterval?)
+    /// HTTP 5xx or a network error: try again later, with backoff.
     case retryLater
-    /// Anything else (unexpected status or body); the text must not contain the token.
-    case failed(String)
+    /// Anything else: unexpected status (a redirect included), body or host.
+    case failed
 }

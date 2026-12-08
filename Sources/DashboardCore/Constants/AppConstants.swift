@@ -27,10 +27,13 @@ public enum AppConstants {
 
     // Anthropic usage polling (seconds)
     public static let usagePollInterval: TimeInterval = 300
-    /// Backoff after 429/5xx/network errors doubles up to this cap.
+    /// Backoff after 429/5xx/network errors grows by this factor at each failure, up to the cap.
+    public static let usagePollBackoffFactor: TimeInterval = 2
     public static let usagePollMaxBackoff: TimeInterval = 1800
     public static let usageRequestTimeout: TimeInterval = 10
     public static let credentialReadTimeout: TimeInterval = 5
+    /// Time `security` gets to exit after SIGTERM before SIGKILL, when the credential read times out.
+    public static let credentialReadKillGrace: TimeInterval = 0.2
     public static let millisecondsPerSecond: Double = 1000
 
     // Limit windows (minutes)

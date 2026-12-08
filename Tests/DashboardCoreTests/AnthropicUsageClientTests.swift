@@ -3,16 +3,19 @@ import Synchronization
 import Testing
 @testable import DashboardCore
 
-/// Answers every request of a session with the configured reply and remembers the last request. No real network.
+/// Answers every request of a session with the configured reply and remembers the requests. No real network.
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     enum Reply {
-        case response(status: Int, body: Data)
+        case response(status: Int, body: Data, headers: [String: String] = [:], url: URL? = nil)
+        /// A 302 to `location`; when followed, the next request gets an empty 200.
+        case redirect(location: URL)
         case failure(URLError.Code)
     }
 
     struct State {
         var reply = Reply.response(status: 200, body: Data())
-        var lastRequest: URLRequest?
+        var requests: [URLRequest] = []
+        var lastRequest: URLRequest? { requests.last }
     }
 
     static let state = Mutex(State())
@@ -21,19 +24,31 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let reply = Self.state.withLock { state -> Reply in
-            state.lastRequest = request
-            return state.reply
+        let (reply, isFirst) = Self.state.withLock { state -> (Reply, Bool) in
+            state.requests.append(request)
+            return (state.reply, state.requests.count == 1)
         }
         switch reply {
-        case .response(let status, let body):
-            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        case .response(let status, let body, let headers, let url):
+            respond(status: status, body: body, headers: headers, url: url ?? request.url!)
+        case .redirect(let location) where isFirst:
+            let response = HTTPURLResponse(url: request.url!, statusCode: 302, httpVersion: nil,
+                                           headerFields: ["Location": location.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: location), redirectResponse: response)
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: body)
             client?.urlProtocolDidFinishLoading(self)
+        case .redirect:
+            respond(status: 200, body: Data(), headers: [:], url: request.url!)
         case .failure(let code):
             client?.urlProtocol(self, didFailWithError: URLError(code))
         }
+    }
+
+    private func respond(status: Int, body: Data, headers: [String: String], url: URL) {
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}
@@ -45,7 +60,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     private let now = Date(timeIntervalSince1970: 1_796_736_945)
 
     private func client(_ reply: StubURLProtocol.Reply) -> AnthropicUsageClient {
-        StubURLProtocol.state.withLock { $0 = StubURLProtocol.State(reply: reply, lastRequest: nil) }
+        StubURLProtocol.state.withLock { $0 = StubURLProtocol.State(reply: reply) }
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubURLProtocol.self]
         return AnthropicUsageClient(session: URLSession(configuration: configuration))
@@ -80,7 +95,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(await client(.response(status: status, body: Data())).fetch(token: Self.token, now: now) == .unauthorized)
     }
 
-    @Test(arguments: [429, 500, 503]) func tooManyAndServerErrorsRetryLater(status: Int) async {
+    @Test(arguments: [500, 503]) func serverErrorsRetryLater(status: Int) async {
         #expect(await client(.response(status: status, body: Data())).fetch(token: Self.token, now: now) == .retryLater)
     }
 
@@ -90,13 +105,44 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func unparsable200Failed() async {
         let outcome = await client(.response(status: 200, body: Data("{}".utf8))).fetch(token: Self.token, now: now)
-        #expect(outcome == .failed("risposta non riconosciuta"))
+        #expect(outcome == .failed)
         #expect(!"\(outcome)".contains(Self.token))
     }
 
-    @Test func otherStatusFailedWithCode() async {
-        let outcome = await client(.response(status: 404, body: Data())).fetch(token: Self.token, now: now)
-        #expect(outcome == .failed("HTTP 404"))
+    @Test func otherStatusFailed() async {
+        #expect(await client(.response(status: 404, body: Data())).fetch(token: Self.token, now: now) == .failed)
+    }
+
+    @Test func tooManyRequestsWithoutRetryAfterIsRateLimitedWithNoHint() async {
+        let outcome = await client(.response(status: 429, body: Data())).fetch(token: Self.token, now: now)
+        #expect(outcome == .rateLimited(retryAfter: nil))
+    }
+
+    @Test func tooManyRequestsHonoursRetryAfterSeconds() async {
+        let reply = StubURLProtocol.Reply.response(status: 429, body: Data(), headers: ["Retry-After": "900"])
+        #expect(await client(reply).fetch(token: Self.token, now: now) == .rateLimited(retryAfter: 900))
+    }
+
+    @Test(arguments: ["Wed, 21 Oct 2026 07:28:00 GMT", "-5", "inf", ""])
+    func unusableRetryAfterIsIgnored(value: String) async {
+        let reply = StubURLProtocol.Reply.response(status: 429, body: Data(), headers: ["Retry-After": value])
+        #expect(await client(reply).fetch(token: Self.token, now: now) == .rateLimited(retryAfter: nil))
+    }
+
+    /// M1: a redirect would carry the Authorization header to another URL, so it is never followed.
+    @Test func redirectIsNotFollowed() async throws {
+        let elsewhere = try #require(URL(string: "https://example.com/steal"))
+        let outcome = await client(.redirect(location: elsewhere)).fetch(token: Self.token, now: now)
+        #expect(outcome == .failed)
+        let requests = StubURLProtocol.state.withLock { $0.requests }
+        #expect(requests.count == 1)
+        #expect(requests.allSatisfy { $0.url?.host == AnthropicUsageKeys.host })
+    }
+
+    @Test func responseFromAnotherHostIsRejected() async throws {
+        let elsewhere = try #require(URL(string: "https://example.com/api/oauth/usage"))
+        let reply = StubURLProtocol.Reply.response(status: 200, body: try fixture(), url: elsewhere)
+        #expect(await client(reply).fetch(token: Self.token, now: now) == .failed)
     }
 }
 
@@ -108,5 +154,9 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(configuration.urlCredentialStorage == nil)
         #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
         #expect(configuration.timeoutIntervalForRequest == AppConstants.usageRequestTimeout)
+    }
+
+    @Test func defaultSessionRefusesRedirects() {
+        #expect(AnthropicUsageClient.makeSession().delegate is UsageRedirectBlocker)
     }
 }

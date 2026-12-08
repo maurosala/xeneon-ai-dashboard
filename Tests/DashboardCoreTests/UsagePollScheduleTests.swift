@@ -28,7 +28,7 @@ struct UsagePollScheduleTests {
             delays.append(schedule.nextDelay)
         }
         #expect(delays == [600, 1200, 1800, 1800])
-        schedule.record(.failed("x"), credential: credential)
+        schedule.record(.failed, credential: credential)
         #expect(schedule.nextDelay == 1800)
         schedule.record(.limits(limits), credential: credential)
         #expect(schedule.nextDelay == 300)
@@ -48,5 +48,29 @@ struct UsagePollScheduleTests {
         schedule.record(.unauthorized, credential: first)
         schedule.record(.limits(limits), credential: credential(expiresIn: 7200))
         #expect(schedule.shouldRequest(credential: first, now: now))
+    }
+
+    @Test func backoffUsesTheConfiguredFactor() {
+        var schedule = UsagePollSchedule()
+        schedule.record(.retryLater, credential: credential(expiresIn: 3600))
+        #expect(schedule.nextDelay == AppConstants.usagePollInterval * AppConstants.usagePollBackoffFactor)
+    }
+
+    /// M7: a 429's Retry-After sets the next delay, clamped to [poll interval, max backoff].
+    @Test func rateLimitedHonoursRetryAfterClamped() {
+        let credential = credential(expiresIn: 3600)
+        var schedule = UsagePollSchedule()
+        schedule.record(.rateLimited(retryAfter: 900), credential: credential)
+        #expect(schedule.nextDelay == 900)
+        schedule.record(.rateLimited(retryAfter: 10), credential: credential)
+        #expect(schedule.nextDelay == AppConstants.usagePollInterval)
+        schedule.record(.rateLimited(retryAfter: 86_400), credential: credential)
+        #expect(schedule.nextDelay == AppConstants.usagePollMaxBackoff)
+    }
+
+    @Test func rateLimitedWithoutHintBacksOff() {
+        var schedule = UsagePollSchedule()
+        schedule.record(.rateLimited(retryAfter: nil), credential: credential(expiresIn: 3600))
+        #expect(schedule.nextDelay == 600)
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 
 /// When to ask Anthropic for the limits: not without a valid credential, not again with a token that was rejected
 /// until Claude Code renews it, and slower after failures (doubling up to a cap, back to normal after a success).
+/// A 429 with `Retry-After` waits that long instead, kept within [poll interval, cap].
 public struct UsagePollSchedule: Sendable {
     private var delay = AppConstants.usagePollInterval
     /// `expiresAt` of the credential the endpoint answered 401/403 to.
@@ -23,8 +24,10 @@ public struct UsagePollSchedule: Sendable {
             rejectedExpiry = nil
         case .unauthorized:
             rejectedExpiry = credential.expiresAt
-        case .retryLater, .failed:
-            delay = min(delay * 2, AppConstants.usagePollMaxBackoff)
+        case .rateLimited(let retryAfter?):
+            delay = min(max(retryAfter, AppConstants.usagePollInterval), AppConstants.usagePollMaxBackoff)
+        case .rateLimited(nil), .retryLater, .failed:
+            delay = min(delay * AppConstants.usagePollBackoffFactor, AppConstants.usagePollMaxBackoff)
         }
     }
 }

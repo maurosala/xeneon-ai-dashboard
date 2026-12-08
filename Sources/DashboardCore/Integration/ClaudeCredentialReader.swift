@@ -15,7 +15,7 @@ public struct ClaudeCredentialReader: Sendable {
     public static let securityCommand: @Sendable () -> Data = {
         ShellCommandRunner.run(AnthropicUsageKeys.securityCommand, stdin: Data(), environment: [:],
                                timeout: AppConstants.credentialReadTimeout,
-                               killGrace: ClaudeIntegrationKeys.statusLineKillGrace)
+                               killGrace: AppConstants.credentialReadKillGrace)
     }
 
     public func read() -> ClaudeCredential? {
