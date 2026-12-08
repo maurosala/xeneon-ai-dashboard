@@ -94,13 +94,15 @@ Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
 - Impostazioni… (⌘,), vedi Aspetto
 - Esci
 
+Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra della dashboard o delle impostazioni e' in primo piano.
+
 ## Aspetto
 
 "Impostazioni…" nel menu apre una piccola finestra con l'aspetto della dashboard. Le scelte valgono subito, in modalita' Edge e Finestra, e restano salvate nelle preferenze dell'app.
 
 - **Sfondo**: `Pieno` (predefinito) o `Semitrasparente`. Semitrasparente lascia vedere cio' che c'e' dietro, come il profilo "Pro" del Terminale; griglia, scansione, testi e pannelli restano pieni.
 - **Opacita'**: da 30% a 100% (predefinito 80%), quanto e' scuro il fondo semitrasparente. Attiva solo con Semitrasparente.
-- **Sfocatura**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido. Attiva solo con Semitrasparente.
+- **Sfocatura**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido, che per leggibilita' non scende sotto il 60% di opacita' (la finestra lo ricorda con una nota). Attiva solo con Semitrasparente.
 - **Animazioni**: `Vive` (predefinito) o `Statiche`. Statiche ferma ogni movimento, come "Riduci movimento" di macOS, e la dashboard non consuma CPU per le animazioni.
 
 **Tutto schermo**: in modalita' Finestra la dashboard va a tutto schermo con il pulsante verde o con "Tutto schermo" (⌃⌘F) nel menu; la stessa voce la riporta in finestra. Il layout si adatta alla nuova misura. Con Semitrasparente, a tutto schermo dietro c'e' il nero della Scrivania dedicata. Se da tutto schermo si passa alla modalita' Edge, la finestra prima esce dal tutto schermo e poi va sull'Edge. La modalita' Edge resta una striscia senza bordi.
