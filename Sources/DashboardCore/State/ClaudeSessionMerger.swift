@@ -1,0 +1,38 @@
+import Foundation
+
+/// Merges the `claude agents` view with the hook-derived sessions (pure), for the same Claude `sessionId`:
+/// - agents win on state, liveness, name, pid and cwd;
+/// - hooks lend `lastAction`, and `project` when they have one (else the agents cwd's last component stays);
+/// - when both see the same kind of state, the earlier `since` (the hooks saw it start) wins and the wait is no
+///   longer "observed only".
+/// Hook sessions the agents never listed stay as they are (liveness `.unknown`); Codex sessions are untouched.
+/// At read time, a ready agents session becomes idle after `finishedWaitExpiry`, and dead ones past their retention
+/// are dropped.
+enum ClaudeSessionMerger {
+    static func merge(hook: [SessionSnapshot], agents: [SessionSnapshot], now: Date) -> [SessionSnapshot] {
+        let hookClaude = Dictionary(
+            hook.filter { $0.provider == .claude }.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first }
+        )
+        let listed = agents
+            .filter { !ClaudeAgentsReconciler.isExpired($0, at: now) }
+            .map { merged($0, hook: hookClaude[$0.sessionId], now: now) }
+        let listedIds = Set(listed.map(\.sessionId))
+        return listed + hook.filter { $0.provider != .claude || !listedIds.contains($0.sessionId) }
+    }
+
+    private static func merged(_ agents: SessionSnapshot, hook: SessionSnapshot?, now: Date) -> SessionSnapshot {
+        var session = agents
+        if let hook {
+            session.lastAction = session.lastAction ?? hook.lastAction
+            if !hook.project.isEmpty { session.project = hook.project }
+            if hook.state.hasSameKind(as: session.state), hook.state.since < session.state.since {
+                session.state = hook.state
+                session.waitObservedOnly = false
+            }
+        }
+        if case .ready(let since) = session.state, now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry {
+            session.state = .idle(since: since.addingTimeInterval(AppConstants.finishedWaitExpiry))
+        }
+        return session
+    }
+}

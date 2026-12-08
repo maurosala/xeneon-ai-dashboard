@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Runs a shell command with a hard deadline and returns whatever it wrote to stdout.
 /// The command gets its own process group; on timeout the whole group gets SIGTERM, then SIGKILL,
@@ -103,23 +102,5 @@ enum ShellCommandRunner {
                 remaining -= written
             }
         }
-    }
-}
-
-private final class OutputBuffer: Sendable {
-    private let storage = Mutex(Data())
-
-    var data: Data { storage.withLock { $0 } }
-
-    /// Reads until EOF or error, then closes `fd`.
-    func drain(_ fd: Int32, chunkSize: Int) {
-        var chunk = [UInt8](repeating: 0, count: chunkSize)
-        while true {
-            let count = read(fd, &chunk, chunkSize)
-            if count < 0, errno == EINTR { continue }
-            guard count > 0 else { break }
-            storage.withLock { $0.append(contentsOf: chunk[0..<count]) }
-        }
-        close(fd)
     }
 }

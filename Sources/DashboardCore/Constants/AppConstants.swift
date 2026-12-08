@@ -8,6 +8,8 @@ public enum AppConstants {
     public static let blockedWaitExpiry: TimeInterval = 12 * 3600
     public static let workingIdleExpiry: TimeInterval = 10 * 60
     public static let recentSessionWindow: TimeInterval = 24 * 3600
+    /// A session whose process is gone (`Liveness.noProcess`) drops out of the list this long after.
+    public static let deadSessionRetention: TimeInterval = 24 * 3600
 
     // Statistics
     public static let statsDays = 14
@@ -40,6 +42,12 @@ public enum AppConstants {
     public static let credentialReadKillGrace: TimeInterval = 0.2
     public static let millisecondsPerSecond: Double = 1000
 
+    // `claude agents --json --all` polling (seconds, bytes)
+    public static let agentsPollVisibleInterval: TimeInterval = 2
+    public static let agentsPollHiddenInterval: TimeInterval = 15
+    public static let claudeAgentsTimeout: TimeInterval = 5
+    public static let claudeAgentsOutputLimit = 1024 * 1024
+
     // Limit windows (minutes)
     public static let fiveHourMinutes = 300
     public static let weeklyMinutes = 10080
@@ -51,6 +59,10 @@ public enum AppConstants {
     public static let originalStatusLineFileName = "original-statusline.json"
     /// Saved `SessionStateMachine`, so sessions (above all those waiting for permission) survive a restart.
     public static let sessionStateFileName = "sessions.json"
+    /// Saved `claude agents` view (`ClaudeAgentsRecord`), next to `sessions.json`.
+    public static let claudeAgentsStateFileName = "claude-agents.json"
+    /// Version of the `claude-agents.json` format; a file with another version is ignored (start empty).
+    public static let claudeAgentsStateVersion = 1
 
     // Ingestion
     public static let jsonlExtension = "jsonl"

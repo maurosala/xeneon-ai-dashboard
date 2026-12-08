@@ -17,7 +17,9 @@ public struct DashboardStateBuilder: Sendable {
         return Self.build(sessions: sessions, figures: try cache.figures(now: now), now: now)
     }
 
-    public static func build(sessions: [SessionSnapshot], figures: ArchiveFigures, now: Date) -> DashboardState {
+    public static func build(
+        sessions: [SessionSnapshot], figures: ArchiveFigures, now: Date, integrations: [Provider: IntegrationStatus] = [:]
+    ) -> DashboardState {
         var limits: [Provider: ProviderLimitDisplay] = [:]
         for provider in Provider.allCases {
             limits[provider] = limitDisplay(figures.limits[provider], recent: figures.recentTokens[provider], now: now)
@@ -30,7 +32,8 @@ public struct DashboardStateBuilder: Sendable {
             readyCount: sessions.filter(\.state.isReady).count,
             daily: figures.daily,
             todayTotal: figures.daily.last?.byProvider.values.reduce(0, +) ?? 0,
-            topProjectsToday: figures.topProjectsToday
+            topProjectsToday: figures.topProjectsToday,
+            integrations: integrations
         )
     }
 

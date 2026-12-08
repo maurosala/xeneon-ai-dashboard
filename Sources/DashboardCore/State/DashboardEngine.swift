@@ -15,13 +15,24 @@ import Foundation
 ///   reloaded at init — otherwise a session waiting for permission at restart would never reappear (it emits
 ///   nothing until answered). Sessions that no longer show are pruned, so the file stays small.
 ///   A missing file is a first run; an unreadable one gives an empty machine (logged). Expiry still applies at read.
+/// - `claude agents`: `applyClaudeAgents(_:now:)` folds each read into the agents view (`ClaudeAgentsReconciler`),
+///   which is merged with the hook sessions at every state (`ClaudeSessionMerger`). The view is saved apart, to
+///   `paths.claudeAgentsState` (`ClaudeAgentsRecord`), whenever its sessions change; `sessions.json` keeps its format,
+///   so old files load as before and a missing agents file is an empty view.
+/// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents` and by
+///   `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
     private let store: UsageStore
     private let ingestion: IngestionService
     private var figures: ArchiveFiguresCache
     private let sessionStateURL: URL
+    private let claudeAgentsURL: URL
     private let log: @Sendable (String) -> Void
     private var sessions: SessionStateMachine
+    private var claudeAgents: ClaudeAgentsRecord
+    /// In memory only: a successful read that changed nothing is not saved.
+    private var claudeAgentsReceivedAt: Date?
+    private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
     private var ingestionError: String?
 
     public init(
@@ -34,8 +45,11 @@ public actor DashboardEngine {
         ingestion = IngestionService(paths: paths, store: store)
         figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
+        claudeAgentsURL = paths.claudeAgentsState
         self.log = log
-        sessions = Self.loadSessions(from: paths.sessionState, log: log)
+        sessions = JSONStateFile.load(SessionStateMachine.self, from: paths.sessionState, log: log) ?? SessionStateMachine()
+        claudeAgents = Self.loadClaudeAgents(from: paths.claudeAgentsState, log: log)
+        claudeAgentsReceivedAt = claudeAgents.lastReceivedAt
     }
 
     /// Opens (creating it if needed) the archive in `paths.dataDir`.
@@ -63,9 +77,49 @@ public actor DashboardEngine {
         return state(figures: try figures.figures(now: now, after: ArchiveChanges(hasNewLimits: true)), now: now)
     }
 
+    /// Folds one `claude agents` read into the agents view: a valid list reconciles it, a failure keeps it as stale.
+    /// The Claude integration status reports the outcome (`ready` or `transientError`).
+    public func applyClaudeAgents(_ result: Result<[ClaudeAgentEntry], Error>, now: Date) throws -> DashboardState {
+        var next = claudeAgents
+        switch result {
+        case .success(let entries):
+            next.sessions = ClaudeAgentsReconciler.reconcile(previous: claudeAgents.sessions, entries: entries, now: now)
+            claudeAgentsReceivedAt = now
+            reportedIntegrations[.claude] = .ready
+        case .failure(let error):
+            next.sessions = ClaudeAgentsReconciler.markStale(
+                previous: claudeAgents.sessions, at: claudeAgentsReceivedAt ?? now
+            )
+            reportedIntegrations[.claude] = .transientError(ErrorText.short(error))
+        }
+        if next.sessions != claudeAgents.sessions {
+            next.lastReceivedAt = claudeAgentsReceivedAt
+            claudeAgents = next
+            JSONStateFile.save(claudeAgents, to: claudeAgentsURL, log: log)
+        }
+        return try rebuild(now: now)
+    }
+
+    /// Reports a status found outside the engine (e.g. `notInstalled` when no `claude` binary is found).
+    /// Shown from the next state on.
+    public func setIntegrationStatus(_ status: IntegrationStatus, for provider: Provider) {
+        reportedIntegrations[provider] = status
+    }
+
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
-        DashboardStateBuilder.build(sessions: sessions.snapshots(at: now), figures: figures, now: now)
+        let hookSessions = sessions.snapshots(at: now)
+        let merged = ClaudeSessionMerger.merge(hook: hookSessions, agents: Array(claudeAgents.sessions.values), now: now)
+        let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
+            .merging(reportedIntegrations) { _, reported in reported }
+        return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations)
             .withIngestionError(ingestionError)
+    }
+
+    /// Any Codex limit, token or session known.
+    private static func hasCodexData(figures: ArchiveFigures, sessions: [SessionSnapshot]) -> Bool {
+        figures.limits[.codex] != nil
+            || figures.daily.contains { ($0.byProvider[.codex] ?? 0) > 0 }
+            || sessions.contains { $0.provider == .codex }
     }
 
     /// - Returns: what the pass stored in the archive.
@@ -81,32 +135,19 @@ public actor DashboardEngine {
             ingestionError = ErrorText.short(error)
         }
         sessions.prune(at: now)
-        if sessions != before { saveSessions() }
+        if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         return ingestion.lastChanges
     }
 
-    // MARK: Session state file
+    // MARK: Agents state file
 
-    private static func loadSessions(from url: URL, log: (String) -> Void) -> SessionStateMachine {
-        guard FileManager.default.fileExists(atPath: url.path) else { return SessionStateMachine() }
-        do {
-            return try JSONDecoder().decode(SessionStateMachine.self, from: Data(contentsOf: url))
-        } catch {
-            log("\(url.lastPathComponent): ignored, starting with no sessions: \(ErrorText.short(error))")
-            return SessionStateMachine()
+    private static func loadClaudeAgents(from url: URL, log: (String) -> Void) -> ClaudeAgentsRecord {
+        guard let record = JSONStateFile.load(ClaudeAgentsRecord.self, from: url, log: log) else { return ClaudeAgentsRecord() }
+        guard record.version == AppConstants.claudeAgentsStateVersion else {
+            log("\(url.lastPathComponent): version \(record.version) ignored, starting empty")
+            return ClaudeAgentsRecord()
         }
-    }
-
-    /// Atomic (write to a temporary file, then rename): a crash never leaves a half-written file.
-    private func saveSessions() {
-        do {
-            try FileManager.default.createDirectory(
-                at: sessionStateURL.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try JSONEncoder().encode(sessions).write(to: sessionStateURL, options: .atomic)
-        } catch {
-            log("\(sessionStateURL.lastPathComponent): not saved: \(ErrorText.short(error))")
-        }
+        return record
     }
 
     // MARK: Errors

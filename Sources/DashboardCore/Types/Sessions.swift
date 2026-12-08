@@ -8,6 +8,16 @@ public enum WaitReason: String, Codable, Sendable {
     case dialog
 }
 
+extension WaitReason {
+    /// The session asks for an authorization (permission, sandbox) rather than for an answer (question, dialog).
+    public var isApproval: Bool {
+        switch self {
+        case .permission, .sandbox: true
+        case .question, .dialog: false
+        }
+    }
+}
+
 public enum SessionState: Equatable, Sendable {
     /// Blocked on the user: a permission, an answer, a sandbox request or a dialog.
     case waiting(WaitReason, since: Date)
@@ -20,14 +30,14 @@ public enum SessionState: Equatable, Sendable {
 }
 
 /// Whether the process behind a session is known to be running.
-public enum Liveness: Equatable, Sendable {
+public enum Liveness: Equatable, Codable, Sendable {
     case processAlive(pid: Int32, startedAt: Date)
     case noProcess(since: Date)
     case unknown
 }
 
 /// Whether the data of a session is current or comes from a source that stopped answering.
-public enum SessionFreshness: Equatable, Sendable {
+public enum SessionFreshness: Equatable, Codable, Sendable {
     case fresh
     case stale(lastReceivedAt: Date)
 }
@@ -65,19 +75,21 @@ public struct SessionEvent: Equatable, Sendable {
     }
 }
 
-public struct SessionSnapshot: Equatable, Identifiable, Sendable {
+/// Codable (synthesized) so the engine can save the `claude agents` view (`ClaudeAgentsRecord`).
+public struct SessionSnapshot: Equatable, Identifiable, Codable, Sendable {
     public let provider: Provider
     public let sessionId: String
-    public let project: String
-    public let state: SessionState
-    public let lastAction: String?
-    public let liveness: Liveness
-    public let freshness: SessionFreshness
-    public let name: String?
-    public let cwd: String?
+    // Settable inside Core only: the `claude agents` reconciler and merger derive snapshots from others.
+    public internal(set) var project: String
+    public internal(set) var state: SessionState
+    public internal(set) var lastAction: String?
+    public internal(set) var liveness: Liveness
+    public internal(set) var freshness: SessionFreshness
+    public internal(set) var name: String?
+    public internal(set) var cwd: String?
     /// True when the session was first seen already waiting: how long it waited is unknown.
-    public let waitObservedOnly: Bool
-    public let pid: Int32?
+    public internal(set) var waitObservedOnly: Bool
+    public internal(set) var pid: Int32?
 
     public var id: String { "\(provider.rawValue):\(sessionId)" }
 

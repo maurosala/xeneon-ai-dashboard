@@ -8,6 +8,8 @@ public struct DashboardState: Equatable, Sendable {
     public let todayTotal: Int
     public let topProjectsToday: [ProjectShare]
     public let ingestionError: String?
+    /// Whether each provider can be read; see `IntegrationStatus.defaults`.
+    public let integrations: [Provider: IntegrationStatus]
 
     public init(
         limits: [Provider: ProviderLimitDisplay],
@@ -18,7 +20,8 @@ public struct DashboardState: Equatable, Sendable {
         daily: [DailyTokens],
         todayTotal: Int,
         topProjectsToday: [ProjectShare],
-        ingestionError: String? = nil
+        ingestionError: String? = nil,
+        integrations: [Provider: IntegrationStatus] = [:]
     ) {
         self.limits = limits
         self.sessions = sessions
@@ -29,6 +32,7 @@ public struct DashboardState: Equatable, Sendable {
         self.todayTotal = todayTotal
         self.topProjectsToday = topProjectsToday
         self.ingestionError = ingestionError
+        self.integrations = integrations
     }
 }
 
@@ -56,7 +60,8 @@ extension DashboardState {
     public func withIngestionError(_ error: String?) -> DashboardState {
         DashboardState(
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
-            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error,
+            integrations: integrations
         )
     }
 }
