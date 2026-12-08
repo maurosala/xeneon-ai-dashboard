@@ -50,6 +50,8 @@ public struct SessionEvent: Equatable, Sendable {
         case heartbeat
         case notification(WaitReason)
         case stopped
+        /// The user cancelled the turn (Codex `Interrupt`): the session is idle, not ready.
+        case interrupted
         case started
         case ended
     }

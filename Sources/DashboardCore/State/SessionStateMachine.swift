@@ -100,6 +100,8 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         case .stopped:
             if case .ready = state { return state }
             return .ready(since: event.timestamp)
+        case .interrupted:
+            return .idle(since: event.timestamp)
         case .ended:
             return state   // handled by `apply`: the entry is removed
         }

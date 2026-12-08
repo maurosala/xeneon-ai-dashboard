@@ -8,10 +8,21 @@ signal(SIGPIPE, SIG_IGN)
 
 let paths = SourcePaths.resolved()
 let arguments = Array(CommandLine.arguments.dropFirst())
-let usage = "usage: edge-dashboard-hook hook <Event> | statusline | install | uninstall"
+let usage = HookCommandCopy.usage
 
 func readStandardInput() -> Data {
     (try? FileHandle.standardInput.readToEnd()) ?? Data()
+}
+
+/// One byte over the limit tells the recorder the input was too long. The rest is read and dropped, so the
+/// calling agent never gets a broken pipe.
+func readHookInput() -> Data {
+    let input = FileHandle.standardInput
+    let data = (try? input.read(upToCount: AppConstants.hookStdinLimit + 1)) ?? Data()
+    if data.count > AppConstants.hookStdinLimit {
+        while let chunk = try? input.read(upToCount: AppConstants.hookStdinLimit), !chunk.isEmpty {}
+    }
+    return data
 }
 
 func warn(_ message: String) {
@@ -39,9 +50,12 @@ func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32
 
 switch arguments.first {
 case ClaudeIntegrationKeys.hookSubcommand:
-    let input = readStandardInput()
-    if arguments.count > 1 {
-        do { try HookEventRecorder.record(event: arguments[1], stdin: input, paths: paths) } catch { warn("\(error)") }
+    if let invocation = HookInvocation.parse(arguments) {
+        let input = readHookInput()
+        do {
+            try HookEventRecorder.record(provider: invocation.provider, event: invocation.event, stdin: input, paths: paths)
+        } catch { warn("\(error)") }
+        try? FileHandle.standardOutput.write(contentsOf: invocation.responseBody)
     } else {
         warn(usage)
     }

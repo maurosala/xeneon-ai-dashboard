@@ -57,6 +57,9 @@ public enum AppConstants {
     public static let claudeAgentsTimeout: TimeInterval = 5
     public static let claudeAgentsOutputLimit = 1024 * 1024
 
+    /// Longest hook stdin the relay reads; a longer one is recorded with an empty payload.
+    public static let hookStdinLimit = 1024 * 1024
+
     // `codex app-server` connection (seconds, bytes)
     public static let codexRequestTimeout: TimeInterval = 15
     /// Longest stdout line taken from the server; a longer one is dropped as `lineTooLong`.

@@ -8,16 +8,22 @@ public enum HookEventRecorder {
 
     /// One `O_APPEND` write per line, so concurrent hooks from several sessions never interleave within a line.
     public static func record(event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
-        let line = try line(event: event, stdin: stdin, now: now)
+        try record(provider: .claude, event: event, stdin: stdin, paths: paths, now: now)
+    }
+
+    /// Codex lines carry `"provider":"codex"`; Claude lines keep their original shape (no `provider` key).
+    public static func record(provider: Provider, event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
+        let line = try line(provider: provider, event: event, stdin: stdin, now: now)
         try FileManager.default.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
         try append(line, to: paths.hookEvents)
     }
 
     /// Only `ClaudeIntegrationKeys.keptPayloadFields` of the stdin object are kept (Ruling R7): never the prompt
     /// or the tool input. Stdin that is not a JSON object keeps nothing (empty payload).
-    static func line(event: String, stdin: Data, now: Date) throws -> Data {
-        let payload = trimmedPayload(stdin)
-        let object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
+    static func line(provider: Provider = .claude, event: String, stdin: Data, now: Date) throws -> Data {
+        let payload = stdin.count > AppConstants.hookStdinLimit ? [:] : trimmedPayload(stdin)
+        var object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
+        if provider != .claude { object[HookRelayKeys.lineProvider] = provider.rawValue }
         var data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
         data.append(K.lineSeparator)
         return data

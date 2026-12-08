@@ -113,6 +113,41 @@ final class HookCommandTests {
         #expect(raw["ts"] is Double)
     }
 
+    private func recordedLines() throws -> [[String: Any]] {
+        let text = try String(contentsOf: dataDir.appendingPathComponent("hook-events.jsonl"), encoding: .utf8)
+        return try text.split(separator: "\n").map { try #require(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) }
+    }
+
+    @Test func codexStopPrintsEmptyJSONAndExitsZero() throws {
+        let result = try run(["hook", "codex", "Stop"], stdin: Data(#"{"session_id":"s1","turn_id":"t"}"#.utf8))
+        #expect(result.status == 0)
+        #expect(result.text == "{}\n")
+        let line = try #require(try recordedLines().first)
+        #expect(line["provider"] as? String == "codex")
+        #expect(line["event"] as? String == "Stop")
+    }
+
+    @Test func codexPreToolUsePrintsNothing() throws {
+        let result = try run(["hook", "codex", "PreToolUse"], stdin: Data(#"{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"x"}}"#.utf8))
+        #expect(result.status == 0)
+        #expect(result.stdout.isEmpty)
+    }
+
+    @Test func oversizedStdinStillExitsZeroAndRecordsEmptyPayload() throws {
+        let big = Data(#"{"session_id":"s1","prompt":""#.utf8) + Data(repeating: 0x61, count: 2 * 1024 * 1024) + Data(#""}"#.utf8)
+        let result = try run(["hook", "codex", "Stop"], stdin: big)
+        #expect(result.status == 0)
+        let line = try #require(try recordedLines().first)
+        #expect((line["payload"] as? [String: Any])?.isEmpty == true)
+    }
+
+    @Test func legacyHookEventFormStillRecordsClaude() throws {
+        #expect(try run(["hook", "Stop"], stdin: Data(#"{"session_id":"s1"}"#.utf8)).stdout.isEmpty)
+        let line = try #require(try recordedLines().first)
+        #expect(line["provider"] == nil)
+        #expect(try HookEventParser.parse(line: String(decoding: JSONSerialization.data(withJSONObject: line), as: UTF8.self))?.provider == .claude)
+    }
+
     @Test func hookExitsZeroWhenDataDirUnwritable() throws {
         let blocker = root.appendingPathComponent("not-a-directory")
         try Data("x".utf8).write(to: blocker)

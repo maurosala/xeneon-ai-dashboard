@@ -86,7 +86,50 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
     hookLine(event, session: session, at: date, extra: #","agent_id":"\#(agent)""# + extra)
 }
 
+private func codexHookLine(_ event: String, at date: Date, extra: String = "") -> String {
+    #"{"ts":\#(date.timeIntervalSince1970),"event":"\#(event)","provider":"codex","payload":{"session_id":"\#(codexSessionId)","cwd":"/Users/mock/Documents/Codex/mock-project","hook_event_name":"\#(event)"\#(extra)}}"#
+}
+
 @Suite struct DashboardEngineTests {
+    @Test func codexHookAndRolloutMergeIntoOneSession() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let rollout = box.paths.codexSessions.appendingPathComponent("2026/12/08/rollout-x.jsonl")
+        try FileManager.default.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(try fixtureData("codex-rollout")).write(to: rollout)
+        // The rollout turn starts at 2026-12-08T07:41:41Z; the hook line comes right after it.
+        let rolloutStart = Date(timeIntervalSince1970: 1_796_715_701.75)
+        try box.appendHookEvents([codexHookLine("PreToolUse", at: rolloutStart.addingTimeInterval(2), extra: #","tool_name":"Bash""#)])
+        let engine = try box.makeEngine()
+
+        let state = try await engine.refresh(now: rolloutStart.addingTimeInterval(3))
+        #expect(state.sessions.map(\.id) == ["codex:\(codexSessionId)"])
+        #expect(state.sessions.first?.lastAction == "Bash")
+    }
+
+    @Test func rolloutHeartbeatsDoNotEndACodexPermissionWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let rollout = box.paths.codexSessions.appendingPathComponent("2026/12/08/rollout-x.jsonl")
+        try FileManager.default.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try box.appendHookEvents([])
+        // Task started at 07:41:41.753Z, token_count heartbeats at :47.465Z and :48.100Z.
+        let taskStart = Date(timeIntervalSince1970: 1_796_715_701.753)
+        let permissionAt = taskStart.addingTimeInterval(1)   // before the first heartbeat
+        let lines = try fixtureLines("codex-rollout").prefix(4)
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: rollout)
+        try box.appendHookEvents([codexHookLine("PermissionRequest", at: permissionAt)])
+        let engine = try box.makeEngine()
+
+        let waiting = try await engine.refresh(now: taskStart.addingTimeInterval(20))
+        #expect(waiting.sessions.map(\.state) == [.waiting(.permission, since: permissionAt)])
+
+        // The approved tool ran: working again.
+        try box.appendHookEvents([codexHookLine("PostToolUse", at: taskStart.addingTimeInterval(10), extra: #","tool_name":"Bash""#)])
+        let working = try await engine.refresh(now: taskStart.addingTimeInterval(20))
+        #expect(working.sessions.map(\.state) == [.working(since: taskStart.addingTimeInterval(10))])
+    }
+
     @Test func storeLimitsShowsOfficialPercentImmediately() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

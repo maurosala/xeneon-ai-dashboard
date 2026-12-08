@@ -108,6 +108,11 @@ struct SessionStateMachineTests {
         #expect(state == .working(since: t0))
     }
 
+    @Test func interruptedGoesIdleNotReady() {
+        let machine = machine(event(.promptSubmitted), event(.interrupted, at: 3))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(4)).first?.state == .idle(since: t0.addingTimeInterval(3)))
+    }
+
     @Test func heartbeatAfterStopDoesNotResurrectWork() {
         let machine = machine(event(.promptSubmitted), event(.stopped, at: 1), event(.heartbeat, at: 2))
         #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.state == .ready(since: t0.addingTimeInterval(1)))

@@ -69,4 +69,64 @@ struct HookEventParserTests {
         let event = try #require(HookEventParser.parse(line: #"{"ts":1,"event":"Stop","payload":{"session_id":"s"}}"#))
         #expect(event.project == "")
     }
+
+    // MARK: Codex
+
+    private func codexLines() throws -> [String] {
+        let url = try #require(Bundle.module.url(forResource: "hook-events", withExtension: "jsonl", subdirectory: "Fixtures/codex"))
+        return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+    }
+
+    @Test func codexMappingTable() throws {
+        let events = try codexLines().map { try #require(HookEventParser.parse(line: $0)) }
+        #expect(events.map(\.kind) == [
+            .started, .promptSubmitted, .toolStarted("Bash"), .notification(.permission), .toolStarted("Bash"),
+            .heartbeat, .heartbeat, .interrupted, .stopped, .ended,
+        ])
+        #expect(events.map(\.isFromSubagent) == [false, false, false, false, false, true, true, false, false, false])
+        #expect(events.allSatisfy { $0.provider == .codex && $0.project == "mock-project" })
+        #expect(events.allSatisfy { $0.sessionId == "00000000-0000-4000-8000-000000000001" })
+    }
+
+    @Test func everyCodexHookEventMapsToSomething() throws {
+        for event in CodexHookEvent.allCases {
+            let line = #"{"ts":1,"event":"\#(event.rawValue)","provider":"codex","payload":{"session_id":"s"}}"#
+            #expect(HookEventParser.parse(line: line) != nil, "\(event)")
+        }
+    }
+
+    @Test func unknownCodexEventsAreIgnored() {
+        #expect(HookEventParser.parse(line: #"{"ts":1,"event":"Notification","provider":"codex","payload":{"session_id":"s"}}"#) == nil)
+        #expect(HookEventParser.parse(line: #"{"ts":1,"event":"Stop","provider":"gemini","payload":{"session_id":"s"}}"#) == nil)
+    }
+
+    @Test func linesWithoutProviderStayClaude() throws {
+        let line = #"{"ts":1,"event":"Stop","payload":{"session_id":"s"}}"#
+        #expect(HookEventParser.parse(line: line)?.provider == .claude)
+        // A Codex-only event name is not a Claude event.
+        #expect(HookEventParser.parse(line: #"{"ts":1,"event":"PermissionRequest","payload":{"session_id":"s"}}"#) == nil)
+    }
+
+    @Test func codexPayloadNeverKeepsPromptOrToolInput() throws {
+        let stdin: [String: Any] = [
+            "session_id": "s", "cwd": "/a/p", "hook_event_name": "UserPromptSubmit", "turn_id": "t", "model": "m",
+            "prompt": "my private prompt", "tool_input": ["command": "echo secret"], "tool_response": "out",
+            "last_assistant_message": "answer", "transcript_path": "/x.jsonl", "source": "startup", "reason": "r",
+            "agent_type": "worker",
+        ]
+        let data = try HookEventRecorder.line(
+            provider: .codex, event: "UserPromptSubmit", stdin: JSONSerialization.data(withJSONObject: stdin), now: Date(timeIntervalSince1970: 5))
+        let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(raw["provider"] as? String == "codex")
+        let payload = try #require(raw["payload"] as? [String: Any])
+        #expect(Set(payload.keys) == ["session_id", "cwd", "hook_event_name", "turn_id", "source", "reason", "agent_type"])
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(!text.contains("secret") && !text.contains("private prompt") && !text.contains("answer"))
+    }
+
+    @Test func claudeLinesKeepTheirShapeWithoutProviderKey() throws {
+        let data = try HookEventRecorder.line(event: "Stop", stdin: Data(#"{"session_id":"s"}"#.utf8), now: Date(timeIntervalSince1970: 5))
+        let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(Set(raw.keys) == ["ts", "event", "payload"])
+    }
 }
