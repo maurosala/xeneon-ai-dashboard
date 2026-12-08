@@ -100,3 +100,12 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
     #expect(!line.contains("CLAUDE"))
     #expect(line.contains("CODEX"))
 }
+
+@Test func telemetryOmitsTheAnthropicReadWhenClaudeIsHidden() {
+    let read = romeTime(day: 8, hour: 15, minute: 47)
+    let hidden = TelemetryLine.text(state: .empty, visible: [.codex], anthropicUpdatedAt: read, now: read, calendar: rome)
+    let shown = TelemetryLine.text(state: .empty, visible: [.claude], anthropicUpdatedAt: read, now: read, calendar: rome)
+
+    #expect(!hidden.contains(TelemetryCopy.anthropic))
+    #expect(shown.hasSuffix("\(TelemetryCopy.anthropic) 15:47"))
+}

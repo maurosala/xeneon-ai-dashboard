@@ -3,7 +3,8 @@ import Foundation
 /// The ticker text: "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47".
 /// An Anthropic read from before today carries its day, like the menu: "ANTHROPIC IERI 23:59", "ANTHROPIC 30/11 14:07".
 public enum TelemetryLine {
-    /// `state` is the projected state (`VisibleProjection`); a provider hidden by `visible` gets no segment.
+    /// `state` is the projected state (`VisibleProjection`); a provider hidden by `visible` gets no segment (the
+    /// Anthropic read time belongs to Claude).
     public static func text(state: DashboardState, visible: Set<Provider> = Set(Provider.allCases),
                             anthropicUpdatedAt: Date?, now: Date,
                             calendar: Calendar = .autoupdatingCurrent) -> String {
@@ -19,7 +20,7 @@ public enum TelemetryLine {
             "\(state.workingCount) \(TelemetryCopy.working)",
             "\(TelemetryCopy.tokensToday) \(TokenFormatter.compact(state.todayTotal))",
         ]
-        if let updated = anthropicUpdatedAt {
+        if visible.contains(.claude), let updated = anthropicUpdatedAt {
             let stamp = UsageUpdateStampFormatter.stamp(for: updated, now: now, calendar: calendar)
             segments.append("\(TelemetryCopy.anthropic) \(time(stamp))")
         }
