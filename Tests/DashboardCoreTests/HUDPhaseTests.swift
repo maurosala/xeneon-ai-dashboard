@@ -34,22 +34,6 @@ import Testing
     #expect(HUDPhase(elapsed: -1).tickerFraction < 1)
 }
 
-@Test func motionCountsFromItsStartWhileAnimating() {
-    let start = Date(timeIntervalSince1970: 1_800_000_000)
-    let motion = HUDMotion(isAnimating: true, startedAt: start)
-    #expect(motion.phase(at: start) == .still)
-    #expect(motion.phase(at: start.addingTimeInterval(6)) == HUDPhase(elapsed: 6))
-}
-
-@Test func pausedMotionShowsItsRestingPhaseWhateverTheDate() {
-    let start = Date(timeIntervalSince1970: 1_800_000_000)
-    #expect(HUDMotion(isAnimating: false, startedAt: start).phase(at: start.addingTimeInterval(6)) == .still)
-    let peak = HUDPhase(elapsed: HUDTiming.pulsePeriod / 2)
-    let snapshot = HUDMotion(restingPhase: peak)
-    #expect(snapshot.phase(at: Date()) == peak)
-    #expect(abs(snapshot.phase(at: .distantFuture).pulse - 1) < 0.001)
-}
-
 @Test func motionElapsedNeverRunsBackwards() {
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let motion = HUDMotion(isAnimating: true, startedAt: start)

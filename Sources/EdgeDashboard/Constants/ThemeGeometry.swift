@@ -16,7 +16,6 @@ extension Theme {
         static let labelDashGap: CGFloat = 14
         static let labelDashGlow: CGFloat = 4
         static let labelTextGlow: CGFloat = 5
-        static let labelHotGlow: CGFloat = 6
 
         // Bottom strip, inside the bottom padding: telemetry ticker and status note (import / stale data).
         static let tickerHeight: CGFloat = 20

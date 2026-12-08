@@ -120,17 +120,6 @@ public final class UsageStore: @unchecked Sendable {
         return try current.isEmpty ? decodeLimits(UsageStoreSQL.selectLegacyLimits, provider) : current
     }
 
-    /// Writes the single merged row of the old `limits` table, as the previous version did (for migration tests).
-    func saveLegacyLimits(_ limits: ProviderLimits) throws {
-        let json = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self)
-        try queue.sync {
-            try connection.run(
-                UsageStoreSQL.upsertLegacyLimits,
-                [.text(limits.provider.rawValue), .text(json), .real(limits.observedAt.timeIntervalSince1970)]
-            )
-        }
-    }
-
     private func decodeLimits(_ sql: String, _ provider: Provider) throws -> [ProviderLimits] {
         let rows = try queue.sync { try connection.query(sql, [.text(provider.rawValue)]) { $0.text(0) } }
         return try rows.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }

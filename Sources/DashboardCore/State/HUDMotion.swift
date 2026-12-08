@@ -15,11 +15,6 @@ public struct HUDMotion: Equatable, Sendable {
         self.restingPhase = restingPhase
     }
 
-    /// The phase at `date`.
-    public func phase(at date: Date) -> HUDPhase {
-        isAnimating ? HUDPhase(elapsed: elapsed(at: date)) : restingPhase
-    }
-
     /// How far into the animations `date` is: an animation added later starts this far in, so every element stays
     /// in step with the others.
     public func elapsed(at date: Date) -> TimeInterval {

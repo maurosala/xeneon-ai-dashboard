@@ -191,14 +191,25 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
     #expect(try store.readings(for: .claude).contains(statusLine))
 }
 
+/// Writes the single merged row of the old `limits` table, as the previous version did.
+private func writeLegacyLimits(_ limits: ProviderLimits, to url: URL) throws {
+    let json = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self)
+    try SQLiteConnection(path: url.path).run(
+        "INSERT INTO limits(provider, json, observed_at) VALUES(?, ?, ?)",
+        [.text(limits.provider.rawValue), .text(json), .real(limits.observedAt.timeIntervalSince1970)]
+    )
+}
+
 @Test func legacyLimitsRowReadAsUnknownSource() throws {
-    let store = try UsageStore(inMemory: ())
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("legacy-\(UUID().uuidString).sqlite")
+    defer { for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + suffix) } }
+    let store = try UsageStore(databaseURL: url)
     let legacy = ProviderLimits(
         provider: .claude,
         fiveHour: LimitWindow(usedPercent: 30, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_800_000_000)),
         weekly: nil, observedAt: Date(timeIntervalSince1970: 1_799_990_000)
     )
-    try store.saveLegacyLimits(legacy)
+    try writeLegacyLimits(legacy, to: url)
     let readings = try store.readings(for: .claude)
     #expect(readings == [legacy])
     #expect(readings.first?.quotaSource == .unknown)

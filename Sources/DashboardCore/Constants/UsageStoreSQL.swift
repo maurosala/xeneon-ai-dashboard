@@ -63,9 +63,5 @@ enum UsageStoreSQL {
     static let selectReadings = "SELECT json FROM limit_readings WHERE provider = ? ORDER BY observed_at DESC"
 
     /// The table of the single merged row per provider, from before sources existed. Read-only now; never dropped.
-    static let upsertLegacyLimits = """
-    INSERT INTO limits(provider, json, observed_at) VALUES(?, ?, ?)
-    ON CONFLICT(provider) DO UPDATE SET json = excluded.json, observed_at = excluded.observed_at
-    """
     static let selectLegacyLimits = "SELECT json FROM limits WHERE provider = ?"
 }
