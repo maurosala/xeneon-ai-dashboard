@@ -18,6 +18,8 @@ scripts/build-app.sh
 
 Crea `dist/EdgeDashboard.app` (firma ad-hoc, cartella ignorata da git). La versione si cambia nel file `VERSION`.
 
+L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-icon.swift`; per rigenerarla dopo una modifica: `scripts/make-icon.sh`.
+
 ## Installare
 
 ```sh

@@ -10,6 +10,8 @@ HOOK_NAME="edge-dashboard-hook"
 LAUNCH_AGENT_LABEL="com.maurosala.edge-dashboard"
 DIST_DIR="$REPO_ROOT/dist"
 DIST_APP="$DIST_DIR/$APP_BUNDLE"
+ICON_NAME="AppIcon"
+ICON_FILE="$REPO_ROOT/resources/$ICON_NAME.icns"
 
 # Destinazioni, sovrascrivibili (per provare gli script senza toccare il sistema reale).
 APPS_DIR="${EDGE_DASHBOARD_APPS_DIR:-$HOME/Applications}"
