@@ -16,6 +16,7 @@ import Foundation
 ///   nothing until answered). Sessions that no longer show are pruned, so the file stays small.
 ///   A missing file is a first run; an unreadable one gives an empty machine (logged). Expiry still applies at read.
 public actor DashboardEngine {
+    private let store: UsageStore
     private let ingestion: IngestionService
     private var figures: ArchiveFiguresCache
     private let sessionStateURL: URL
@@ -29,6 +30,7 @@ public actor DashboardEngine {
         calendar: Calendar = .current,
         log: @escaping @Sendable (String) -> Void = DashboardEngine.logToStandardError
     ) {
+        self.store = store
         ingestion = IngestionService(paths: paths, store: store)
         figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
@@ -52,6 +54,13 @@ public actor DashboardEngine {
 
     public func rebuild(now: Date) throws -> DashboardState {
         state(figures: try figures.figures(now: now), now: now)
+    }
+
+    /// Stores limits that did not come from the sources (the Anthropic API), merged window by window with the
+    /// stored ones, and returns the state with them shown at once.
+    public func storeLimits(_ limits: ProviderLimits, now: Date) throws -> DashboardState {
+        try store.saveMergingLimits(limits)
+        return state(figures: try figures.figures(now: now, after: ArchiveChanges(hasNewLimits: true)), now: now)
     }
 
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {

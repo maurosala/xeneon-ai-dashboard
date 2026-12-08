@@ -87,6 +87,41 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
 }
 
 @Suite struct DashboardEngineTests {
+    @Test func storeLimitsShowsOfficialPercentImmediately() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let resetsAt = now.addingTimeInterval(3600)
+        let limits = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 18, windowMinutes: 300, resetsAt: resetsAt),
+            weekly: nil, observedAt: now
+        )
+
+        let state = try await engine.storeLimits(limits, now: now)
+        #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
+    }
+
+    @Test func olderStatusLineFileDoesNotEraseApiLimits() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let resetsAt = now.addingTimeInterval(3600)
+        let api = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 18, windowMinutes: 300, resetsAt: resetsAt),
+            weekly: nil, observedAt: now
+        )
+        _ = try await engine.storeLimits(api, now: now)
+
+        try FileManager.default.createDirectory(at: box.paths.dataDir, withIntermediateDirectories: true)
+        let older = Int(now.timeIntervalSince1970) - 600
+        try Data("""
+        {"observed_at":\(older),"rate_limits":{"five_hour":{"used_percentage":50,"resets_at":\(Int(resetsAt.timeIntervalSince1970))}}}
+        """.utf8).write(to: box.paths.claudeLimits)
+
+        let state = try await engine.refresh(now: now)
+        #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
+    }
+
     @Test func subagentActivityNeverEndsAPermissionWait() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

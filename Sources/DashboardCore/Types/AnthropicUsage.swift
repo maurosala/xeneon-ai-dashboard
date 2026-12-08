@@ -1,7 +1,7 @@
 import Foundation
 
 /// Claude Code's OAuth access token and its expiry. The token is a secret: `description` never prints it.
-public struct ClaudeCredential: Sendable, CustomStringConvertible {
+public struct ClaudeCredential: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let accessToken: String
     public let expiresAt: Date
 
@@ -11,10 +11,13 @@ public struct ClaudeCredential: Sendable, CustomStringConvertible {
     }
 
     public var description: String { "ClaudeCredential(expiresAt: \(expiresAt))" }
+    public var debugDescription: String { description }
+    /// Only the expiry: `dump` and `String(reflecting:)` never reach the token.
+    public var customMirror: Mirror { Mirror(self, children: ["expiresAt": expiresAt]) }
 }
 
 /// Result of one request to the Anthropic usage endpoint.
-public enum UsageFetchOutcome: Sendable {
+public enum UsageFetchOutcome: Sendable, Equatable {
     case limits(ProviderLimits)
     /// HTTP 401: the token is no longer valid.
     case unauthorized

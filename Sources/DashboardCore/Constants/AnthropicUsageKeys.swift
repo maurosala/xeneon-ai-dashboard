@@ -12,6 +12,17 @@ public enum AnthropicUsageKeys {
     public static let userAgentHeader = "User-Agent"
     public static let userAgentValue = "edge-dashboard"
 
+    // HTTP status codes the usage endpoint is mapped on
+    public static let statusOK = 200
+    public static let statusUnauthorized = 401
+    public static let statusForbidden = 403
+    public static let statusTooManyRequests = 429
+    public static let serverErrorStatuses = 500...599
+
+    // Outcome text (never contains the token)
+    public static let unrecognizedResponseMessage = "risposta non riconosciuta"
+    public static let httpStatusMessagePrefix = "HTTP "
+
     // Keychain credential written by Claude Code
     public static let keychainService = "Claude Code-credentials"
     public static let securityExecutable = "/usr/bin/security"

@@ -35,4 +35,12 @@ struct ClaudeCredentialReaderTests {
         #expect(!String(describing: credential).contains("t-1"))
         #expect(!"\(credential)".contains("t-1"))
     }
+
+    @Test func debugDescriptionAndReflectionHideToken() {
+        let credential = ClaudeCredential(accessToken: "t-secret", expiresAt: Date(timeIntervalSince1970: 1_796_763_000))
+        var dumped = ""
+        dump(credential, to: &dumped)
+        #expect(!dumped.contains("t-secret"))
+        #expect(!String(reflecting: credential).contains("t-secret"))
+    }
 }

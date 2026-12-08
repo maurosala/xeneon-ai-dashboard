@@ -170,7 +170,7 @@ public final class IngestionService {
 
         let data = try Data(contentsOf: url)
         if let limits = ClaudeLimitsParser.parse(data: data, observedAt: modifiedAt ?? Date()) {
-            try store.saveLimits(limits)
+            try store.saveMergingLimits(limits)
             changes.hasNewLimits = true
         }
         claudeLimitsModifiedAt = modifiedAt
