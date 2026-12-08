@@ -7,9 +7,10 @@ enum Copy {
     static let sessionsTitle = "Sessioni"
     static let statsTitle = "Token ultimi \(AppConstants.statsDays) giorni"
     static let today = "Oggi"
-    static let topProjects = "top:"
+    static let topProjects = "top"
     static let fiveHourWindow = "5h"
-    static let week = "settimana"
+    /// Beside the weekly bar of a limit gauge.
+    static let weekWindow = "7g"
     static let unavailable = "n/d"
     static let approxZero = approximate(PercentFormatter.whole(0))
     static let resetDone = "reset avvenuto"
@@ -18,8 +19,6 @@ enum Copy {
     static let separator = " · "
     /// Between a section title and its counts: "Sessioni // 2 aspettano te".
     static let labelSeparator = " // "
-    static let chartDayAxis = "Giorno"
-    static let chartTokensAxis = "Token"
 
     // App shell
     static let appName = "Edge Agent Dashboard"

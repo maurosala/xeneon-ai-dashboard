@@ -2,13 +2,13 @@ import SwiftUI
 
 extension View {
     /// Glass panel behind the view: tinted border, light gradient fill, soft glow and two luminous corner brackets
-    /// (top left, bottom right). Pass `Theme.Palette.waiting` for "aspetta te" rows: warm, brighter, full border.
-    func glassPanel(tint: Color = Theme.Palette.cyan, scale: CGFloat) -> some View {
-        modifier(GlassPanel(style: GlassStyle(tint: tint), scale: scale))
+    /// (top left, bottom right). `.hot` is for "aspetta te" rows only: warm, brighter, full border.
+    func glassPanel(_ tone: GlassTone = .cool, scale: CGFloat) -> some View {
+        modifier(GlassPanel(style: GlassStyle(tone: tone), scale: scale))
     }
 }
 
-/// Colors and opacities of one glass panel, derived from its tint.
+/// Colors and opacities of one glass panel, derived from its tone.
 struct GlassStyle {
     let tint: Color
     let bracket: Color
@@ -20,9 +20,10 @@ struct GlassStyle {
     let fillStart: UnitPoint
     let fillEnd: UnitPoint
 
-    init(tint: Color) {
-        self.tint = tint
-        if tint == Theme.Palette.waiting {
+    init(tone: GlassTone) {
+        switch tone {
+        case .hot:
+            tint = Theme.Palette.waiting
             bracket = Theme.Palette.hotBracket
             borderOpacity = Theme.Glass.hotBorderOpacity
             fillStartOpacity = Theme.Glass.hotFillStartOpacity
@@ -30,7 +31,8 @@ struct GlassStyle {
             glowOpacity = Theme.Glass.hotGlowOpacity
             fillStart = .leading
             fillEnd = .trailing
-        } else {
+        case .cool:
+            tint = Theme.Palette.cyan
             bracket = Theme.Palette.bracket
             borderOpacity = Theme.Glass.coolBorderOpacity
             fillStartOpacity = Theme.Glass.coolFillStartOpacity

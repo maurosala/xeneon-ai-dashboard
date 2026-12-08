@@ -1,11 +1,12 @@
 import SwiftUI
-import Charts
 import DashboardCore
 
-/// Token statistics: stacked bars for the last 14 days, today's total and top projects.
+/// Token statistics: the 14-day chart, today's total and the top projects of today.
 struct StatsColumn: View {
     let state: DashboardState
     let scale: CGFloat
+    /// The chart's moving beam; off in the narrow layout.
+    var showsSweep = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
@@ -14,68 +15,60 @@ struct StatsColumn: View {
                 Spacer(minLength: Theme.Size.labelGap * scale)
                 ProviderLegend(scale: scale)
             }
-            TokenBars(daily: state.daily)
+            TokenChart(daily: state.daily, showsSweep: showsSweep, scale: scale)
                 .frame(maxHeight: .infinity)
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Size.legendGap * scale) {
-                Text(Copy.today).foregroundStyle(Theme.Palette.textMuted)
-                Text(TokenFormatter.compact(state.todayTotal))
-                    .font(.dashboard(Theme.FontSize.todayValue, scale: scale, weight: .bold))
-                    .foregroundStyle(Theme.Palette.textPrimary)
-                Text(Copy.topProjects).foregroundStyle(Theme.Palette.textMuted)
-            }
-            VStack(alignment: .leading, spacing: Theme.Size.textLineGap * scale) {
+            VStack(alignment: .leading, spacing: Theme.Chart.topRowGap * scale) {
+                today
                 ForEach(state.topProjectsToday, id: \.project) { share in
                     HStack {
-                        Text(share.project).foregroundStyle(Theme.Palette.textPrimary)
+                        Text(share.project)
+                            .hudDisplay(Theme.FontSize.topProject, tracking: Theme.Tracking.topProject, scale: scale)
+                            .foregroundStyle(Theme.Palette.textPrimary)
                         Spacer(minLength: Theme.Size.legendGap * scale)
                         Text(PercentFormatter.whole(fraction: share.fraction))
-                            .foregroundStyle(Theme.Palette.textMuted)
-                            .monospacedDigit()
+                            .hudMono(Theme.FontSize.topProject, tracking: Theme.Tracking.topProject, scale: scale)
+                            .foregroundStyle(Theme.Palette.label)
                     }
                 }
             }
         }
-        .font(.dashboard(Theme.FontSize.body, scale: scale))
         .lineLimit(1)
     }
-}
 
-private struct TokenBars: View {
-    let daily: [DailyTokens]
-
-    var body: some View {
-        Chart {
-            ForEach(daily, id: \.day) { entry in
-                ForEach(Provider.allCases, id: \.self) { provider in
-                    BarMark(
-                        x: .value(Copy.chartDayAxis, entry.day, unit: .day),
-                        y: .value(Copy.chartTokensAxis, entry.byProvider[provider] ?? 0)
-                    )
-                    .foregroundStyle(Theme.Palette.provider(provider))
-                }
-            }
+    /// "OGGI 4,1M TOP"
+    private var today: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Chart.todayGap * scale) {
+            Text(Copy.today)
+            Text(TokenFormatter.compact(state.todayTotal))
+                .hudDisplay(Theme.FontSize.todayValue, tracking: Theme.Tracking.todayValue, scale: scale)
+                .foregroundStyle(Theme.Palette.ice)
+                .shadow(color: Theme.Palette.labelGlow, radius: Theme.Chart.todayValueGlow * scale)
+            Text(Copy.topProjects)
         }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
+        .hudMono(Theme.FontSize.todayLabel, tracking: Theme.Tracking.todayLabel, scale: scale)
+        .textCase(.uppercase)
+        .foregroundStyle(Theme.Palette.textMuted)
     }
 }
 
+/// "◆ CLAUDE  ◆ CODEX"
 private struct ProviderLegend: View {
     let scale: CGFloat
 
     var body: some View {
-        HStack(spacing: Theme.Size.rowItemGap * scale) {
+        HStack(spacing: Theme.Chart.legendItemGap * scale) {
             ForEach(Provider.allCases, id: \.self) { provider in
-                HStack(spacing: Theme.Size.legendGap * scale) {
-                    Circle()
+                HStack(spacing: Theme.Chart.legendDiamondGap * scale) {
+                    Diamond()
                         .fill(Theme.Palette.provider(provider))
-                        .frame(width: Theme.Size.legendDot * scale, height: Theme.Size.legendDot * scale)
-                    Text(Copy.providerName(provider)).foregroundStyle(Theme.Palette.textMuted)
+                        .frame(width: Theme.Chart.legendDiamond * scale, height: Theme.Chart.legendDiamond * scale)
+                    Text(Copy.providerName(provider))
                 }
             }
         }
-        .font(.dashboard(Theme.FontSize.label, scale: scale))
+        .hudMono(Theme.FontSize.legend, tracking: Theme.Tracking.legend, scale: scale)
+        .textCase(.uppercase)
+        .foregroundStyle(Theme.Palette.textMuted)
         .fixedSize()
     }
 }

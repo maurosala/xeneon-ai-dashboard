@@ -2,7 +2,7 @@
 
 App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su qualsiasi schermo), lo stato di Claude Code e Codex: limiti dell'abbonamento, sessioni in attesa o al lavoro, token degli ultimi 14 giorni.
 
-![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.png)
+![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
 
 ## Requisiti
 
@@ -105,7 +105,7 @@ I limiti di Claude hanno due fonti: la status line (salvata in `claude-limits.js
 ## Risoluzione problemi
 
 - L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
-- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime PNG (2560x720, 1280x360, 1440x900, 600x900, 500x600 = dimensione minima della finestra, dati non disponibili).
+- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime JPEG (2560x720, 1280x360, 1440x900, 600x900, 500x600 = dimensione minima della finestra, dati non disponibili, 2560x720 al picco della pulsazione delle sessioni in attesa).
 - Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (reinstalla dopo aver spostato l'app).
 
 ## Limiti noti

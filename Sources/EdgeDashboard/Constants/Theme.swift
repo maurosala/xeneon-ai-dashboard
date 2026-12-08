@@ -15,8 +15,14 @@ enum Theme {
         /// The only warm color: reserved for "aspetta te".
         static let hot = Color(hex: 0xFF9A3C)
         static let hotGlow = Color(hex: 0xFF8C28).opacity(Opacity.hotGlow)
+        /// Pulsing glow around a waiting row (the mockup's rgba(255, 140, 40, …)).
+        static let hotPulse = Color(hex: 0xFF8C28)
         /// Corner brackets of a waiting panel.
         static let hotBracket = Color(hex: 0xFFD2A0)
+        /// Action text of a waiting row.
+        static let hotText = Color(hex: 0xFFE3C4)
+        /// Project name of a waiting row.
+        static let hotTitle = Color.white
         static let scanlineShade = Color.black
 
         // Text
@@ -31,17 +37,21 @@ enum Theme {
         static let gridLine = cyan.opacity(Opacity.gridLine)
         static let bracket = ice
         static let scanBand = cyan.opacity(Opacity.scanBand)
+        /// Empty segments of the weekly bar.
+        static let weekTrack = cyan.opacity(Opacity.weekTrack)
+        static let chartGuide = cyan.opacity(Opacity.chartGuide)
+        static let chartBaseline = cyan.opacity(Opacity.chartBaseline)
+        /// Top of today's Claude bar.
+        static let todayBarTop = Color.white
+        static let sweep = ice
 
         // Meaning
         static let claude = ice
         static let codex = violet
         static let working = cyan
         static let waiting = hot
-        /// Idle marker; Task 3 draws the whole idle row at `Opacity.idleRow`.
+        /// Outline of the idle diamond; the whole idle row is drawn at `Opacity.idleRow`.
         static let idle = textMuted
-        /// Unfilled part of rings and bars.
-        static let track = cyan.opacity(Opacity.track)
-        static let tagText = textMuted
 
         static func provider(_ provider: Provider) -> Color {
             switch provider {
@@ -64,8 +74,22 @@ enum Theme {
         static let scanlineShade = 0.55
         /// The scanlines layer as a whole.
         static let scanlines = 0.18
+        /// Unfilled part of a ring, on top of the provider color.
         static let track = 0.14
         static let idleRow = 0.5
+        static let tag = 0.85
+        static let weekTrack = 0.18
+        static let chartGuide = 0.10
+        static let chartBaseline = 0.35
+        static let barGlow = 0.35
+        /// Bar gradients, bottom to top.
+        static let claudeBarBottom = 0.25
+        static let claudeBarTop = 0.85
+        static let codexBarBottom = 0.35
+        static let codexBarTop = 0.9
+        static let todayBarBottom = 0.5
+        static let sweep = 0.7
+        static let sweepGlow = 0.45
     }
 
     enum FontName {
@@ -75,12 +99,25 @@ enum Theme {
 
     enum FontSize {
         static let label: CGFloat = 15
-        static let body: CGFloat = 20
-        static let title: CGFloat = 22
-        static let tag: CGFloat = 15
-        static let ringValue: CGFloat = 30
-        static let todayValue: CGFloat = 30
         static let ticker: CGFloat = 13
+        // Limit gauges
+        /// Percentage in a regular ring; a compact ring shrinks it with the ring.
+        static let ringValue: CGFloat = 54
+        static let ringUnit: CGFloat = 13
+        static let gaugeName: CGFloat = 34
+        static let gaugeMeta: CGFloat = 16
+        static let gaugeWeek: CGFloat = 15
+        // Session rows
+        static let project: CGFloat = 27
+        static let tag: CGFloat = 13
+        static let action: CGFloat = 19
+        static let time: CGFloat = 20
+        // Statistics
+        static let legend: CGFloat = 14
+        static let chartDay: CGFloat = 12
+        static let todayLabel: CGFloat = 15
+        static let todayValue: CGFloat = 48
+        static let topProject: CGFloat = 21
     }
 
     /// Letter spacing of uppercase mono text, as a fraction of its size (em).
@@ -88,6 +125,19 @@ enum Theme {
         static let label: CGFloat = 0.32
         static let tag: CGFloat = 0.24
         static let ticker: CGFloat = 0.3
+        static let ringValue: CGFloat = 0.02
+        static let ringUnit: CGFloat = 0.3
+        static let gaugeName: CGFloat = 0.12
+        static let gaugeMeta: CGFloat = 0.08
+        static let gaugeWeek: CGFloat = 0.1
+        static let project: CGFloat = 0.06
+        static let action: CGFloat = 0.04
+        static let time: CGFloat = 0.06
+        static let legend: CGFloat = 0.25
+        static let chartDay: CGFloat = 0.25
+        static let todayLabel: CGFloat = 0.2
+        static let todayValue: CGFloat = 0.04
+        static let topProject: CGFloat = 0.05
     }
 
     /// Column proportions of the layouts (fractions of the content width or height).
@@ -106,9 +156,6 @@ enum Theme {
         static let warning = "exclamationmark.triangle"
     }
 
-    /// Rings start filling from 12 o'clock.
-    static let ringStartDegrees: Double = -90
-
     /// Letter spacing in points for `em` at a base font size and layout scale.
     static func tracking(_ em: CGFloat, size: CGFloat, scale: CGFloat) -> CGFloat {
         em * size * scale
@@ -116,11 +163,6 @@ enum Theme {
 }
 
 extension Font {
-    /// System font at a base size multiplied by the layout scale.
-    static func dashboard(_ size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size * scale, weight: weight)
-    }
-
     /// DIN Alternate Bold, for names and large numbers.
     static func hudDisplay(size: CGFloat, scale: CGFloat) -> Font {
         .custom(Theme.FontName.display, fixedSize: size * scale)

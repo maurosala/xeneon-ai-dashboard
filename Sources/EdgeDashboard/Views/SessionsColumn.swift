@@ -47,7 +47,7 @@ struct SessionsColumn: View {
 
     private func footnote(_ text: String) -> some View {
         Text(text)
-            .font(.dashboard(Theme.FontSize.body, scale: scale))
+            .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
             .foregroundStyle(Theme.Palette.textMuted)
             .frame(height: overflowHeight)
     }

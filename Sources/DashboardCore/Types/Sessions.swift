@@ -79,6 +79,10 @@ extension SessionState {
         if case .working = self { true } else { false }
     }
 
+    public var isIdle: Bool {
+        if case .idle = self { true } else { false }
+    }
+
     /// Waiting for a permission or an answer: the session is blocked on the user (not merely finished).
     public var isBlockedOnUser: Bool {
         if case .waiting(let reason, _) = self { reason != .finished } else { false }

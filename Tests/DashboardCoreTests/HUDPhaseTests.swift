@@ -11,6 +11,8 @@ import Testing
     #expect(p.gridOffsetFraction == 0)
     #expect(p.scanFraction == 0)
     #expect(p.tickerFraction == 0)
+    #expect(p.isAtRest)
+    #expect(!HUDPhase(elapsed: 0.9).isAtRest)
 }
 
 @Test func rotationsFollowTheirPeriods() {

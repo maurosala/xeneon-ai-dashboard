@@ -55,7 +55,7 @@ struct SingleColumnLayout: View {
             }
             LimitsColumn(limits: state.limits, now: now, scale: scale, axis: .horizontal)
             SessionsColumn(state: state, filter: .notWaiting, now: now, scale: scale)
-            StatsColumn(state: state, scale: scale)
+            StatsColumn(state: state, scale: scale, showsSweep: false)
                 .frame(height: Theme.Size.narrowStatsHeight * scale)
         }
     }

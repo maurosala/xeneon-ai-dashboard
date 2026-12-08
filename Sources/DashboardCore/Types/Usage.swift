@@ -56,3 +56,14 @@ public struct ProjectShare: Equatable, Sendable {
         self.fraction = fraction
     }
 }
+
+/// One day of the token chart: each provider's height as a share of the tallest day's total (0...1).
+public struct TokenBarHeights: Equatable, Sendable {
+    public let claude: Double
+    public let codex: Double
+
+    public init(claude: Double, codex: Double) {
+        self.claude = claude
+        self.codex = codex
+    }
+}

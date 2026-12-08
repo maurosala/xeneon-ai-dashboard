@@ -10,6 +10,8 @@ private let since = Date(timeIntervalSince1970: 1_000)
     #expect(SessionState.idle(since: since).since == since)
     #expect(SessionState.waiting(.finished, since: since).isWaiting)
     #expect(!SessionState.working(since: since).isWaiting)
+    #expect(SessionState.idle(since: since).isIdle)
+    #expect(!SessionState.working(since: since).isIdle)
 }
 
 @Test func sessionFilterSplitsWaitingFromTheRest() {

@@ -1,7 +1,8 @@
 import SwiftUI
 import DashboardCore
 
-/// One session: status dot, project, provider tag, last action / wait reason, duration.
+/// One session on a glass panel: status diamond, project, provider tag, last action / wait reason, duration.
+/// Waiting rows are warm with a pulsing glow (the one warm signal); idle rows are dimmed as a whole.
 struct SessionRow: View {
     let session: SessionSnapshot
     let now: Date
@@ -17,43 +18,36 @@ struct SessionRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Size.rowItemGap * scale) {
-            dot
+            StatusDiamond(state: session.state, scale: scale)
             Text(session.project)
-                .font(.dashboard(Theme.FontSize.body, scale: scale, weight: .semibold))
-                .foregroundStyle(Theme.Palette.textPrimary)
+                .hudDisplay(Theme.FontSize.project, tracking: Theme.Tracking.project, scale: scale)
+                .foregroundStyle(isWaiting ? Theme.Palette.hotTitle : Theme.Palette.textPrimary)
                 .frame(maxWidth: projectMaxWidth, alignment: .leading)
                 .fixedSize(horizontal: true, vertical: false)
                 .layoutPriority(1)
             ProviderTag(provider: session.provider, scale: scale)
             Text(detail)
-                .foregroundStyle(Theme.Palette.textMuted)
+                .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
+                .foregroundStyle(isWaiting ? Theme.Palette.hotText : Theme.Palette.textMuted)
                 .frame(minWidth: Theme.Size.detailMinWidth * scale, maxWidth: .infinity, alignment: .leading)
-            Text(duration)
-                .font(.dashboard(Theme.FontSize.body, scale: scale, weight: isWaiting ? .semibold : .regular).monospacedDigit())
-                .foregroundStyle(isWaiting ? Theme.Palette.waiting : Theme.Palette.textMuted)
-                .fixedSize()
+            duration
         }
-        .font(.dashboard(Theme.FontSize.body, scale: scale))
         .lineLimit(1)
         .padding(.horizontal, Theme.Size.rowPadding * scale)
         .frame(maxHeight: .infinity)
-        .glassPanel(tint: isWaiting ? Theme.Palette.waiting : Theme.Palette.cyan, scale: scale)
+        .glassPanel(isWaiting ? .hot : .cool, scale: scale)
+        .background { if isWaiting { WaitingPulse(scale: scale) } }
+        .opacity(session.state.isIdle ? Theme.Opacity.idleRow : 1)
     }
 
-    private var dot: some View {
-        let color = dotColor
-        return Circle()
-            .fill(color)
-            .frame(width: Theme.Size.dot * scale, height: Theme.Size.dot * scale)
-            .shadow(color: isWaiting ? color : .clear, radius: Theme.Size.waitingGlow * scale)
-    }
-
-    private var dotColor: Color {
-        switch session.state {
-        case .waiting: Theme.Palette.waiting
-        case .working: Theme.Palette.working
-        case .idle: Theme.Palette.idle
-        }
+    private var duration: some View {
+        let elapsed = DurationFormatter.short(now.timeIntervalSince(session.state.since))
+        return Text(isWaiting ? Copy.waitingFor(elapsed) : elapsed)
+            .hudMono(Theme.FontSize.time, tracking: Theme.Tracking.time, scale: scale)
+            .monospacedDigit()
+            .foregroundStyle(isWaiting ? Theme.Palette.waiting : Theme.Palette.textMuted)
+            .shadow(color: isWaiting ? Theme.Palette.hotGlow : .clear, radius: Theme.Row.timeGlow * scale)
+            .fixedSize()
     }
 
     private var detail: String {
@@ -63,24 +57,47 @@ struct SessionRow: View {
         case .idle: session.lastAction ?? Copy.idle
         }
     }
+}
 
-    private var duration: String {
-        let elapsed = DurationFormatter.short(now.timeIntervalSince(session.state.since))
-        return isWaiting ? Copy.waitingFor(elapsed) : elapsed
+/// Session status: a glowing warm diamond (waiting), a glowing cyan one (working), a muted outline (idle).
+private struct StatusDiamond: View {
+    let state: SessionState
+    let scale: CGFloat
+
+    var body: some View {
+        shape.frame(width: Theme.Row.diamond * scale, height: Theme.Row.diamond * scale)
+    }
+
+    @ViewBuilder
+    private var shape: some View {
+        switch state {
+        case .waiting:
+            Diamond().fill(Theme.Palette.waiting)
+                .shadow(color: Theme.Palette.waiting, radius: Theme.Row.waitingGlow * scale)
+        case .working:
+            Diamond().fill(Theme.Palette.working)
+                .shadow(color: Theme.Palette.working, radius: Theme.Row.workingGlow * scale)
+        case .idle:
+            Diamond().strokeBorder(Theme.Palette.idle, lineWidth: Theme.Row.idleDiamondBorder * scale)
+        }
     }
 }
 
+/// Provider name as an outlined mono tag in the provider color.
 private struct ProviderTag: View {
     let provider: Provider
     let scale: CGFloat
 
     var body: some View {
+        let color = Theme.Palette.provider(provider)
         Text(Copy.providerName(provider))
-            .font(.dashboard(Theme.FontSize.tag, scale: scale))
-            .foregroundStyle(Theme.Palette.tagText)
-            .padding(.horizontal, Theme.Size.tagPaddingH * scale)
-            .padding(.vertical, Theme.Size.tagPaddingV * scale)
-            .background(Theme.Palette.track, in: RoundedRectangle(cornerRadius: Theme.Size.tagCorner * scale))
+            .hudMono(Theme.FontSize.tag, tracking: Theme.Tracking.tag, scale: scale)
+            .textCase(.uppercase)
+            .foregroundStyle(color)
+            .padding(.horizontal, Theme.Row.tagPaddingH * scale)
+            .padding(.vertical, Theme.Row.tagPaddingV * scale)
+            .overlay { Rectangle().strokeBorder(color, lineWidth: Theme.Row.tagBorder * scale) }
+            .opacity(Theme.Opacity.tag)
             .fixedSize()
     }
 }

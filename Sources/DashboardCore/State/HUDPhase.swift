@@ -10,6 +10,9 @@ public struct HUDPhase: Equatable, Sendable {
 
     public static let still = HUDPhase(elapsed: 0)
 
+    /// The still frame: the clock is paused (or a preview). Effects that only make sense in motion hide.
+    public var isAtRest: Bool { elapsed == 0 }
+
     public var tickRotationDegrees: Double { cycle(HUDTiming.tickRingPeriod) * Self.fullTurnDegrees }
     public var segmentRotationDegrees: Double { -cycle(HUDTiming.segmentRingPeriod) * Self.fullTurnDegrees }
     /// 0 at rest, 1 at mid period.

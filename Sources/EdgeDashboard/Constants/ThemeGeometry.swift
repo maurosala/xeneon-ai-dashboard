@@ -8,12 +8,7 @@ extension Theme {
         static let columnGap: CGFloat = 30
         static let sectionGap: CGFloat = 30
         static let labelGap: CGFloat = 16
-        static let ringDiameter: CGFloat = 130
-        static let ringLineWidth: CGFloat = 14
-        static let ringTextGap: CGFloat = 26
         static let textLineGap: CGFloat = 6
-        static let weeklyBarWidth: CGFloat = 205
-        static let weeklyBarHeight: CGFloat = 12
         static let rowHeight: CGFloat = 64
         static let rowSpacing: CGFloat = 12
         static let rowPadding: CGFloat = 22
@@ -22,14 +17,7 @@ extension Theme {
         static let projectMaxWidth: CGFloat = 520
         /// Room always left to the action text (enough for a few letters and the ellipsis).
         static let detailMinWidth: CGFloat = 80
-        static let dot: CGFloat = 15
-        static let waitingGlow: CGFloat = 10
-        static let tagPaddingH: CGFloat = 11
-        static let tagPaddingV: CGFloat = 3
-        static let tagCorner: CGFloat = 8
         static let overflowHeight: CGFloat = 26
-        static let barCorner: CGFloat = 4
-        static let legendDot: CGFloat = 12
         static let legendGap: CGFloat = 8
         /// Statistics block height in the single-column layout.
         static let narrowStatsHeight: CGFloat = 340
@@ -56,7 +44,7 @@ extension Theme {
         static let bracketLineWidth: CGFloat = 2
         static let bracketGlow: CGFloat = 3
 
-        // Cool panel (cyan or any tint but waiting)
+        // Cool panel (every panel but waiting rows)
         static let coolBorderOpacity = 0.35
         static let coolFillStartOpacity = 0.08
         static let coolFillEndOpacity = 0.02
@@ -86,9 +74,12 @@ extension Theme {
         static let scanlineThickness: CGFloat = 1
     }
 
-    /// Limit gauge geometry, in the mockup's 190-point ring box (Task 3 scales it to the gauge size).
+    /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to `GaugeMetrics.ringBox`.
     enum Ring {
         static let box: CGFloat = 190
+        /// Progress starts at 12 o'clock.
+        static let startDegrees: Double = -90
+        static let fullTurnDegrees: Double = 360
         static let progressRadius: CGFloat = 78
         static let progressWidth: CGFloat = 10
         static let progressGlow: CGFloat = 4
@@ -109,5 +100,9 @@ extension Theme {
         static let segmentSweepDegrees: Double = 34
         static let segmentOpacity = 0.35
         static let valueGlow: CGFloat = 8
+        /// A long value ("~100%") shrinks down to this to stay inside the inner segments.
+        static let valueMinimumScale: CGFloat = 0.6
+        /// Diameter including the long ticks, which reach past `box`: the ring's layout size, so nothing clips.
+        static let extent: CGFloat = 2 * (tickInnerRadius + longTickLength)
     }
 }

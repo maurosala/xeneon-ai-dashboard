@@ -225,7 +225,7 @@
   - "OGGI 4,1M TOP" in mono and DIN, and the top projects with mono percentages;
   - the legend rendered as diamonds.
 - Modify `Sources/EdgeDashboard/Views/PreviewData.swift` only if needed.
-- Regenerate `docs/screenshots/*.png` with `--render-preview`. Also save one extra PNG with the phase at the pulse peak (`HUDPhase(elapsed: 0.9)`) as `docs/screenshots/dashboard-2560x720-pulse.png`, through a preview-only option or a second phase in the preview list.
+- Regenerate `docs/screenshots/*.jpg` with `--render-preview`. Also save one extra PNG with the phase at the pulse peak (`HUDPhase(elapsed: 0.9)`) as `docs/screenshots/dashboard-2560x720-pulse.jpg`, through a preview-only option or a second phase in the preview list.
 
 **Interfaces:**
 - Consumes Task 2's primitives and `@Environment(\.hudPhase)`.

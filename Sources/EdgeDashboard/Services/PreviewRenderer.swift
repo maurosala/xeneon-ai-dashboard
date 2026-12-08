@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import DashboardCore
 
-/// `EdgeDashboard --render-preview <dir>`: writes PNG snapshots of the dashboard and exits.
+/// `EdgeDashboard --render-preview <dir>`: writes JPEG snapshots of the dashboard and exits.
 @MainActor
 enum PreviewRenderer {
     enum RenderError: Error {
@@ -30,22 +30,28 @@ enum PreviewRenderer {
         }
         let degraded = PreviewSettings.unavailableSize
         try render(.sampleDegraded, size: degraded, to: directory.appending(path: fileName(degraded, suffix: PreviewSettings.unavailableSuffix)))
+        let pulse = PreviewSettings.pulseSize
+        try render(
+            .sample, size: pulse, phase: PreviewSettings.pulsePhase,
+            to: directory.appending(path: fileName(pulse, suffix: PreviewSettings.pulseSuffix))
+        )
     }
 
-    private static func render(_ state: DashboardState, size: CGSize, to url: URL) throws {
-        // No clock: the still frame (phase 0), so the snapshots are reproducible.
+    /// No clock: a fixed phase (the still frame by default), so the snapshots are reproducible.
+    private static func render(_ state: DashboardState, size: CGSize, phase: HUDPhase = .still, to url: URL) throws {
         let view = DashboardView(
             state: state, now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
         )
-            .environment(\.hudPhase, .still)
+            .environment(\.hudPhase, phase)
             .frame(width: size.width, height: size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale
         guard let image = renderer.cgImage else { throw RenderError.renderFailed(url.lastPathComponent) }
-        guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        let properties: [NSBitmapImageRep.PropertyKey: Any] = [.compressionFactor: PreviewSettings.jpegQuality]
+        guard let data = NSBitmapImageRep(cgImage: image).representation(using: PreviewSettings.fileType, properties: properties) else {
             throw RenderError.encodingFailed(url.lastPathComponent)
         }
-        try png.write(to: url)
+        try data.write(to: url)
         print(url.path)
     }
 
