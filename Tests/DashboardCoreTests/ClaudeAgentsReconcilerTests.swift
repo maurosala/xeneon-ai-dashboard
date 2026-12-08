@@ -109,18 +109,45 @@ struct ClaudeAgentsReconcilerTests {
     @Test func errorKeepsLastListAsStale() {
         let lastRead = now
         let first = reconcile([interactive("a", .busy), interactive("b", .waiting, waitingFor: .inputNeeded)])
-        let stale = ClaudeAgentsReconciler.markStale(previous: first, at: lastRead)
+        let stale = ClaudeAgentsReconciler.markStale(previous: first, lastReceivedAt: lastRead, now: now)
 
         #expect(Set(stale.keys) == ["a", "b"])
         #expect(stale.values.allSatisfy { $0.freshness == .stale(lastReceivedAt: lastRead) })
         #expect(stale["a"]?.state == first["a"]?.state)
         #expect(stale["a"]?.liveness == first["a"]?.liveness)
 
-        let staleAgain = ClaudeAgentsReconciler.markStale(previous: stale, at: now.addingTimeInterval(30))
+        let staleAgain = ClaudeAgentsReconciler.markStale(
+            previous: stale, lastReceivedAt: now.addingTimeInterval(30), now: now.addingTimeInterval(30)
+        )
         #expect(staleAgain["a"]?.freshness == .stale(lastReceivedAt: lastRead))
 
         let recovered = reconcile([interactive("a", .busy)], previous: staleAgain, at: now.addingTimeInterval(60))
         #expect(recovered["a"]?.freshness == .fresh)
+    }
+
+    @Test func staleSnapshotsDropOutAfterRetentionFromTheLastValidRead() throws {
+        let first = reconcile([interactive("w", .waiting, waitingFor: .permissionPrompt), interactive("b", .busy)])
+        let retention = AppConstants.deadSessionRetention
+        let justBefore = ClaudeAgentsReconciler.markStale(
+            previous: first, lastReceivedAt: now, now: now.addingTimeInterval(retention - 1)
+        )
+        #expect(Set(justBefore.keys) == ["w", "b"])
+
+        let after = ClaudeAgentsReconciler.markStale(previous: justBefore, lastReceivedAt: now, now: now.addingTimeInterval(retention))
+        #expect(after.isEmpty)
+        #expect(ClaudeAgentsReconciler.isExpired(try #require(justBefore["w"]), at: now.addingTimeInterval(retention)))
+    }
+
+    @Test func expiredStaleSnapshotIsNotRevivedByTheNextValidRead() {
+        let first = reconcile([interactive("gone", .waiting, waitingFor: .permissionPrompt), interactive("back", .busy)])
+        let stale = ClaudeAgentsReconciler.markStale(previous: first, lastReceivedAt: now, now: now)
+        let later = now.addingTimeInterval(AppConstants.deadSessionRetention + 60)
+
+        let recovered = reconcile([interactive("back", .idle)], previous: stale, at: later)
+
+        #expect(recovered["gone"] == nil)
+        #expect(recovered["back"]?.state == .idle(since: later))
+        #expect(recovered["back"]?.freshness == .fresh)
     }
 
     @Test func firstSeenWaitingIsMarkedObservedOnly() {

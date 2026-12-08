@@ -427,6 +427,42 @@ private struct AgentsReadFailure: Error {}
         #expect(back.sessions.first?.freshness == .fresh)
     }
 
+    @Test func missingBinaryPastRetentionEmptiesTheViewAndItsFile() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let engine = box.makeEngine(store: store)
+        _ = try await engine.applyClaudeAgents(.read(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)])), now: now)
+        _ = try await engine.applyClaudeAgents(.binaryMissing, now: now.addingTimeInterval(2))
+
+        let expired = try await engine.applyClaudeAgents(
+            .binaryMissing, now: now.addingTimeInterval(AppConstants.deadSessionRetention)
+        )
+
+        #expect(expired.sessions.isEmpty)
+        #expect(expired.waitingCount == 0)
+        let restarted = try await box.makeEngine(store: store).rebuild(now: now.addingTimeInterval(2))
+        #expect(restarted.sessions.isEmpty)
+    }
+
+    @Test func newerHookStateWinsOverAStaleAgentsWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        _ = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(5), extra: #","tool_name":"Bash""#),
+        ])
+
+        let state = try await engine.refresh(now: now.addingTimeInterval(6))
+
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .working(since: now.addingTimeInterval(5)))
+        #expect(session.freshness == .stale(lastReceivedAt: now))
+        #expect(state.waitingCount == 0)
+    }
+
     @Test func integrationDefaultsAndOverrides() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

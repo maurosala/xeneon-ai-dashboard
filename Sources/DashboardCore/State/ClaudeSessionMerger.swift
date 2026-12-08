@@ -4,6 +4,8 @@ import Foundation
 /// - agents win on liveness, name, pid and cwd, always;
 /// - agents win on state, except (Ruling R5) when agents say `.unknown` (the hook state stands) or `.idle` while the
 ///   hooks say `.ready` (the ready answer stands: agents report a finished turn as idle);
+/// - a stale agents snapshot (the last read failed) no longer overrides a hook state that changed after the last valid
+///   read: the hooks kept working and know better;
 /// - hooks lend `lastAction`, and `project` when they have one (else the agents cwd's last component stays);
 /// - when both see the same kind of state, the earlier `since` (the hooks saw it start) wins and the wait is no
 ///   longer "observed only".
@@ -27,7 +29,7 @@ enum ClaudeSessionMerger {
         if let hook {
             session.lastAction = session.lastAction ?? hook.lastAction
             if !hook.project.isEmpty { session.project = hook.project }
-            if hookStateWins(hook.state, over: session.state) {
+            if hookStateWins(hook.state, over: session) {
                 session.state = hook.state
                 session.waitObservedOnly = false
             }
@@ -38,10 +40,11 @@ enum ClaudeSessionMerger {
         return session
     }
 
-    private static func hookStateWins(_ hook: SessionState, over agents: SessionState) -> Bool {
-        switch (hook, agents) {
-        case (_, .unknown), (.ready, .idle): true
-        default: hook.hasSameKind(as: agents) && hook.since < agents.since
+    private static func hookStateWins(_ hook: SessionState, over agents: SessionSnapshot) -> Bool {
+        if case .stale(let lastReceivedAt) = agents.freshness, hook.since > lastReceivedAt { return true }
+        switch (hook, agents.state) {
+        case (_, .unknown), (.ready, .idle): return true
+        default: return hook.hasSameKind(as: agents.state) && hook.since < agents.state.since
         }
     }
 }

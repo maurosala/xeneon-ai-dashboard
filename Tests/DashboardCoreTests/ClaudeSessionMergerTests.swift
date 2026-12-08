@@ -70,6 +70,36 @@ struct ClaudeSessionMergerTests {
         #expect(session.state == .idle(since: now))
     }
 
+    @Test func staleAgentsWaitYieldsToANewerHookState() throws {
+        let lastRead = now.addingTimeInterval(-600)
+        var stale = agents(.waiting(.permission, since: now.addingTimeInterval(-900)))
+        stale.freshness = .stale(lastReceivedAt: lastRead)
+        stale.waitObservedOnly = true
+
+        let session = try merge(hook: hook(.working(since: lastRead.addingTimeInterval(1))), agents: stale)
+
+        #expect(session.state == .working(since: lastRead.addingTimeInterval(1)))
+        #expect(!session.waitObservedOnly)
+        expectAgentsIdentity(session)
+    }
+
+    @Test func staleAgentsStateStandsOverAnOlderHookState() throws {
+        let lastRead = now.addingTimeInterval(-600)
+        var stale = agents(.working(since: now.addingTimeInterval(-900)))
+        stale.freshness = .stale(lastReceivedAt: lastRead)
+
+        let session = try merge(hook: hook(.idle(since: lastRead.addingTimeInterval(-1))), agents: stale)
+
+        #expect(session.state == .working(since: now.addingTimeInterval(-900)))
+    }
+
+    @Test func staleAgentsSnapshotPastRetentionDropsOut() {
+        var stale = agents(.waiting(.permission, since: now.addingTimeInterval(-1)))
+        stale.freshness = .stale(lastReceivedAt: now.addingTimeInterval(-AppConstants.deadSessionRetention))
+
+        #expect(ClaudeSessionMerger.merge(hook: [], agents: [stale], now: now).isEmpty)
+    }
+
     @Test func agentsUnknownWithoutHookStaysUnknown() {
         let merged = ClaudeSessionMerger.merge(hook: [], agents: [agents(.unknown(since: now))], now: now)
 

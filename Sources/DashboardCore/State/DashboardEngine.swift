@@ -84,7 +84,8 @@ public actor DashboardEngine {
     }
 
     /// Folds one poll into the agents view: only a valid list reconciles it; a failed read or a missing binary keeps
-    /// it, marked stale. The Claude integration status reports the outcome (`ClaudeAgentsPollOutcome.integrationStatus`).
+    /// it, marked stale, until `deadSessionRetention` after the last valid read. Either way expired entries leave the
+    /// saved file too. The Claude integration status reports the outcome (`ClaudeAgentsPollOutcome.integrationStatus`).
     public func applyClaudeAgents(_ outcome: ClaudeAgentsPollOutcome, now: Date) throws -> DashboardState {
         var next = claudeAgents
         if case .read(.success(let entries)) = outcome {
@@ -92,7 +93,7 @@ public actor DashboardEngine {
             claudeAgentsReceivedAt = now
         } else {
             next.sessions = ClaudeAgentsReconciler.markStale(
-                previous: claudeAgents.sessions, at: claudeAgentsReceivedAt ?? now
+                previous: claudeAgents.sessions, lastReceivedAt: claudeAgentsReceivedAt ?? now, now: now
             )
         }
         reportedIntegrations[.claude] = outcome.integrationStatus
