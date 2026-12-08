@@ -1,0 +1,163 @@
+import Foundation
+
+/// Asks Anthropic for the Claude limits every few minutes (spec: anthropic-usage-limits). Everything with side
+/// effects is injected, so the loop is tested with fakes; the app passes the Keychain read, the HTTP client, the
+/// store and `Task.sleep`.
+///
+/// - One poll at a time: `pollNow`, `wake`, `setEnabled(true)` cancel the running loop and start a new one that
+///   first awaits the old one, so reads and requests never overlap.
+/// - A cancelled poll records nothing: no schedule change, no store, no status.
+/// - The credential (and its token) lives only in the local variables of one poll.
+/// - Disabled: the loop does not run, so no Keychain read and no request.
+/// - After `start`, `wake` or enabling, the first network error is retried once after
+///   `AppConstants.usageFirstErrorRetryDelay` before the normal backoff; a wake first waits `usageWakePollDelay`.
+public actor UsagePollLoop {
+    public typealias Read = @Sendable () async -> ClaudeCredential?
+    public typealias Fetch = @Sendable (_ token: String, _ now: Date) async -> UsageFetchOutcome
+    /// Stores the limits; true when they were stored.
+    public typealias Apply = @Sendable (ProviderLimits) async -> Bool
+    /// Throws when cancelled.
+    public typealias Sleep = @Sendable (TimeInterval) async throws -> Void
+    public typealias Now = @Sendable () -> Date
+    public typealias StatusSink = @Sendable (UsagePollStatus) async -> Void
+
+    private let read: Read
+    private let fetch: Fetch
+    private let apply: Apply
+    private let sleep: Sleep
+    private let now: Now
+    private let onStatus: StatusSink
+
+    private var isEnabled: Bool
+    private var isStarted = false
+    private var schedule = UsagePollSchedule()
+    /// Cancelled, never dropped: the next loop awaits it, so a poll cut short never overlaps a new one.
+    private var loopTask: Task<Void, Never>?
+    private var isQuickRetryArmed = false
+    private var nextDelayOverride: TimeInterval?
+
+    public init(isEnabled: Bool = true, read: @escaping Read, fetch: @escaping Fetch, apply: @escaping Apply,
+                sleep: @escaping Sleep, now: @escaping Now, onStatus: @escaping StatusSink) {
+        self.isEnabled = isEnabled
+        self.read = read
+        self.fetch = fetch
+        self.apply = apply
+        self.sleep = sleep
+        self.now = now
+        self.onStatus = onStatus
+    }
+
+    /// Polls right away when enabled, then on the schedule.
+    public func start() {
+        guard !isStarted else { return }
+        isStarted = true
+        if isEnabled { restart(after: 0, armsQuickRetry: true) }
+    }
+
+    public func stop() {
+        isStarted = false
+        loopTask?.cancel()
+    }
+
+    /// Cancels the current wait and polls right away. Does nothing while stopped or disabled.
+    public func pollNow() {
+        guard isStarted, isEnabled else { return }
+        restart(after: 0, armsQuickRetry: false)
+    }
+
+    /// After a wake from sleep: polls once the network had `usageWakePollDelay` to come back.
+    public func wake() {
+        guard isStarted, isEnabled else { return }
+        restart(after: AppConstants.usageWakePollDelay, armsQuickRetry: true)
+    }
+
+    /// Off: stops the loop and reports `.disabled`. On: reports `.waiting` and polls right away.
+    public func setEnabled(_ enabled: Bool) async {
+        guard enabled != isEnabled else { return }
+        isEnabled = enabled
+        guard enabled else {
+            loopTask?.cancel()
+            await onStatus(.disabled)
+            return
+        }
+        await onStatus(.waiting)
+        // Re-checked: the state may have changed while the status was delivered.
+        if isStarted, isEnabled { restart(after: 0, armsQuickRetry: true) }
+    }
+
+    // MARK: Private
+
+    private func restart(after delay: TimeInterval, armsQuickRetry: Bool) {
+        if armsQuickRetry { isQuickRetryArmed = true }
+        let previous = loopTask
+        previous?.cancel()
+        loopTask = Task { [weak self] in
+            await previous?.value
+            await self?.run(after: delay)
+        }
+    }
+
+    private func run(after initialDelay: TimeInterval) async {
+        do {
+            if initialDelay > 0 { try await sleep(initialDelay) }
+            while !Task.isCancelled {
+                await pollOnce()
+                guard !Task.isCancelled else { return }
+                try await sleep(takeNextDelay())
+            }
+        } catch {
+            // `sleep` throws only when the loop is cancelled (stop, toggle off, pollNow, wake): nothing to do.
+            return
+        }
+    }
+
+    private func pollOnce() async {
+        let credential = await read()
+        guard !Task.isCancelled else { return }
+        let requestTime = now()
+        guard let credential else {
+            await publish(.tokenMissing)
+            return
+        }
+        guard credential.expiresAt > requestTime else {
+            await publish(.tokenExpired)
+            return
+        }
+        // The only other reason not to ask: the endpoint rejected this very token (same expiry).
+        guard schedule.shouldRequest(credential: credential, now: requestTime) else {
+            await publish(.unauthorized)
+            return
+        }
+        let outcome = await fetch(credential.accessToken, requestTime)
+        guard !Task.isCancelled else { return }
+        record(outcome, credential: credential)
+        switch outcome {
+        case .limits(let limits):
+            // A store that failed is not an update: the status keeps saying when the last one was.
+            if await apply(limits) { await publish(.updated(at: now())) }
+        case .unauthorized: await publish(.unauthorized)
+        case .rateLimited, .retryLater: await publish(.offline)
+        case .failed: await publish(.unrecognized)
+        }
+    }
+
+    /// The first network error after start/wake/enable gets one quick retry and does not count for the backoff.
+    private func record(_ outcome: UsageFetchOutcome, credential: ClaudeCredential) {
+        defer { isQuickRetryArmed = false }
+        if isQuickRetryArmed, outcome == .retryLater {
+            nextDelayOverride = AppConstants.usageFirstErrorRetryDelay
+        } else {
+            schedule.record(outcome, credential: credential)
+        }
+    }
+
+    private func takeNextDelay() -> TimeInterval {
+        defer { nextDelayOverride = nil }
+        return nextDelayOverride ?? schedule.nextDelay
+    }
+
+    private func publish(_ status: UsagePollStatus) async {
+        guard !Task.isCancelled else { return }
+        await onStatus(status)
+    }
+}

@@ -30,6 +30,10 @@ public enum AppConstants {
     /// Backoff after 429/5xx/network errors grows by this factor at each failure, up to the cap.
     public static let usagePollBackoffFactor: TimeInterval = 2
     public static let usagePollMaxBackoff: TimeInterval = 1800
+    /// After a wake from sleep the poll waits this long, so the network has time to come back.
+    public static let usageWakePollDelay: TimeInterval = 5
+    /// The first network error after start or wake is retried once after this long, before the normal backoff.
+    public static let usageFirstErrorRetryDelay: TimeInterval = 30
     public static let usageRequestTimeout: TimeInterval = 10
     public static let credentialReadTimeout: TimeInterval = 5
     /// Time `security` gets to exit after SIGTERM before SIGKILL, when the credential read times out.
