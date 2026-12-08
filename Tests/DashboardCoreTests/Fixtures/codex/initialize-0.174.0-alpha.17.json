@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "result": {
+    "userAgent": "edge_dashboard/0.174.0-alpha.17 (Mac OS 27.2.1; arm64)",
+    "codexHome": "<home>/.codex",
+    "platformFamily": "unix",
+    "platformOs": "macos"
+  }
+}
