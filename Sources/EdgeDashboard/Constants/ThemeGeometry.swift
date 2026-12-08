@@ -82,7 +82,6 @@ extension Theme {
         static let box: CGFloat = 190
         /// Progress starts at 12 o'clock.
         static let startDegrees: Double = -90
-        static let fullTurnDegrees: Double = 360
         static let progressRadius: CGFloat = 78
         static let progressWidth: CGFloat = 10
         static let progressGlow: CGFloat = 4

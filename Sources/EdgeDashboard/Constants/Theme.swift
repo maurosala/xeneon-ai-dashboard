@@ -39,7 +39,8 @@ enum Theme {
         static let scanBand = cyan.opacity(Opacity.scanBand)
         /// Empty segments of the weekly bar.
         static let weekTrack = cyan.opacity(Opacity.weekTrack)
-        static let chartGuide = cyan.opacity(Opacity.chartGuide)
+        /// Horizontal guides of the token chart: the background grid's line color, so they read as part of it.
+        static let chartGuide = gridLine
         static let chartBaseline = cyan.opacity(Opacity.chartBaseline)
         /// Top of today's Claude bar.
         static let todayBarTop = Color.white
@@ -79,7 +80,6 @@ enum Theme {
         static let idleRow = 0.5
         static let tag = 0.85
         static let weekTrack = 0.18
-        static let chartGuide = 0.10
         static let chartBaseline = 0.35
         static let barGlow = 0.35
         /// Bar gradients, bottom to top.

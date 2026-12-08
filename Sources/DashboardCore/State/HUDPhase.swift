@@ -2,7 +2,8 @@ import Foundation
 
 /// Every animated quantity of the HUD as a pure function of elapsed time.
 public struct HUDPhase: Equatable, Sendable {
-    private static let fullTurnDegrees: Double = 360
+    /// One full turn, for the rotations here and the ring geometry of the app.
+    public static let fullTurnDegrees: Double = 360
 
     public let elapsed: TimeInterval
 

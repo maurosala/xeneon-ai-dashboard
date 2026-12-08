@@ -1,4 +1,5 @@
 import SwiftUI
+import DashboardCore
 
 /// The ring's crown of `Theme.Ring.tickCount` radial ticks; `long` picks every `longTickEvery`-th tick (long and
 /// brighter) or the others. Drawn in a square of `Theme.Ring.extent` mockup points, scaled to the rect.
@@ -28,7 +29,7 @@ struct RingSegments: Shape {
     func path(in rect: CGRect) -> Path {
         let unit = rect.width / Theme.Ring.extent
         let center = CGPoint(x: rect.midX, y: rect.midY)
-        let step = Angle.degrees(Theme.Ring.fullTurnDegrees / Double(Theme.Ring.segmentCount))
+        let step = Angle.degrees(HUDPhase.fullTurnDegrees / Double(Theme.Ring.segmentCount))
         var path = Path()
         for index in 0..<Theme.Ring.segmentCount {
             let start = step * Double(index) + .degrees(Theme.Ring.startDegrees + Theme.Ring.segmentStartDegrees)
