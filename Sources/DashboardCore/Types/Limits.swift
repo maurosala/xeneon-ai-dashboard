@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LimitWindow: Equatable, Sendable {
+public struct LimitWindow: Codable, Equatable, Sendable {
     public let usedPercent: Double
     public let windowMinutes: Int
     public let resetsAt: Date
@@ -12,7 +12,7 @@ public struct LimitWindow: Equatable, Sendable {
     }
 }
 
-public struct ProviderLimits: Equatable, Sendable {
+public struct ProviderLimits: Codable, Equatable, Sendable {
     public let provider: Provider
     public let fiveHour: LimitWindow?
     public let weekly: LimitWindow?
