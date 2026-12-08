@@ -89,7 +89,7 @@
 1. **Waiting must stay the strongest signal.** With every animation running, an "aspetta te" row has to be the most salient element. Nothing else uses warm colors, and no other element pulses. Checked by the reviewer against the 2560×720 PNG plus one mid-pulse frame (Task 3).
 2. **CPU while always on.** Target under 5% at idle on the Edge. Animations stop when the window is occluded, the screens sleep or reduce-motion is on. The pause rule has Core tests (Task 1); measured on the installed build by the controller.
 3. **Readability when translucent.** A bright wallpaper behind the window at 30% opacity must not make text unreadable. The minimum is clamped to 30%, and the text keeps its glow. Checked with a manual screenshot over a white background (Task 4).
-4. **Mode switches keep the appearance.** Switching between Edge and window must keep translucency and blur, and must not reset `isOpaque` or the background color. Manual check in Task 4.
+4. **Mode switches keep the appearance.** Switching between Edge and window, and entering or exiting full screen, must keep translucency and blur, and must not reset `isOpaque` or the background color. Switching to Edge while full screen must land on the Edge strip, not in a full-screen Space. Manual check in Task 4.
 5. **Layouts.** At 600×900 and at the minimum window size, the rotating rings must not clip and the ticker must be hidden. Checked on the preview PNGs (Task 3).
 
 ---
@@ -253,6 +253,11 @@
   - **Solid:** `isOpaque = true`, background `Theme` background, no effect view.
   - **Translucent:** `isOpaque = false`, `backgroundColor = .clear`. The content view becomes a container with an `NSVisualEffectView` (`blendingMode = .behindWindow`, `material = .hudWindow`, `state = .active`) when blurred, and the `NSHostingView` on top. The HUD background fill uses `settings.opacity`.
   - `placeOnEdge` and `placeAsWindow` must not reset these properties.
+- Full screen in window mode (Mauro's request, see the spec's "Dashboard a tutto schermo"):
+  - set the window-mode `collectionBehavior` to `.fullScreenPrimary` (constant in `ShellSettings`), so the green button works;
+  - add a "Tutto schermo" item (⌃⌘F) in `MenuBarContent` that calls `toggleFullScreen` on the dashboard window, available only in window mode;
+  - switching to Edge mode while full screen first exits full screen, waiting for `didExitFullScreenNotification`, then places the window on the Edge;
+  - the appearance (translucency, blur) survives entering and exiting full screen.
 - `DashboardView` and `HUDBackground` read the opacity, through the environment or a parameter, and draw their base fill at that opacity. The grid, scan and content stay at full strength.
 - `AnimationGate` takes the style from `AppearanceStore`.
 

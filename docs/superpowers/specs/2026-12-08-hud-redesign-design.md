@@ -96,6 +96,14 @@ Voce di menu **"Impostazioni…"** (⌘,), che apre una piccola finestra SwiftUI
 - Griglia, scansione e bagliori restano visibili sopra la trasparenza. Il testo resta leggibile perché ha sempre il suo bagliore.
 - Le voci rapide già nel menu (modalità, schermi accesi, limiti Anthropic) restano dove sono. Il pannello contiene solo l'aspetto.
 
+### Dashboard a tutto schermo (richiesta di Mauro)
+
+- In modalità Finestra la dashboard può andare a tutto schermo con il pulsante verde, oppure con la voce di menu **"Tutto schermo"** (⌃⌘F) nella barra.
+- A tutto schermo il layout si adatta alle nuove misure, come quando si ridimensiona la finestra.
+- Con Semitrasparente, a tutto schermo dietro c'è il nero della Scrivania dedicata, perché lì non c'è un desktop da sfocare. Il nero va bene così, non serve trattarlo a parte.
+- Se, a tutto schermo, si passa alla modalità Edge, prima si esce dal tutto schermo e poi la finestra va sull'Edge.
+- La modalità Edge non cambia: resta una striscia senza bordi.
+
 ### Adattività
 
 - Nei layout medio e stretto gli stessi elementi si scalano.
