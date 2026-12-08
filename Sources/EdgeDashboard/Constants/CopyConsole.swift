@@ -60,6 +60,17 @@ extension Copy {
         }
     }
 
+    /// The line of a card whose provider gives no reading (`QuotaCardStatus`, Global Constraints).
+    static func quotaStatus(_ status: QuotaCardStatus, provider: Provider) -> String {
+        switch status {
+        case .needsSetup: needsSetup(provider)
+        case .notInstalled: "\(providerName(provider)) non trovato"
+        case .loginRequired: "Accedi a \(providerName(provider)) per leggere le quote"
+        case .unsupportedVersion: "Versione di \(providerName(provider)) non supportata"
+        case .quotaNotApplicable: "Account API: nessuna quota di abbonamento"
+        }
+    }
+
     static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
     static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
 

@@ -94,6 +94,11 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.applyClaudeAgents(outcome, now: now) }
     }
 
+    /// Folds a Codex app-server read (reading and integration status) into the state, in order with refreshes.
+    func applyCodexQuota(_ outcome: CodexQuotaOutcome) async {
+        await update { engine, now in try await engine.applyCodexQuota(outcome, now: now) }
+    }
+
     /// Ruling R2: whether the Anthropic API reading may take precedence (`QuotaSelection`). Shown at once.
     func setAnthropicAPIEnabled(_ enabled: Bool) {
         pendingAnthropicAPIEnabled = enabled

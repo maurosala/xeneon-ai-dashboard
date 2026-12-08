@@ -41,6 +41,12 @@ enum CodexAppServerKeys {
     static let code = "code"
     static let message = "message"
 
+    // MARK: Request params
+    /// `account/read`: always `false`, so the server never refreshes the sign-in token for the dashboard.
+    static let refreshToken = "refreshToken"
+    /// `account/rateLimits/read`: always `true`, the dashboard shows no reset credits.
+    static let excludeResetCreditDetails = "excludeResetCreditDetails"
+
     // MARK: Account keys
     static let account = "account"
     static let accountType = "type"

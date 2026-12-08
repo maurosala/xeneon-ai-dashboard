@@ -22,7 +22,7 @@ enum PreviewSettings {
     static let narrow = CGSize(width: 600, height: 900)
 
     /// Every layout with the sample data following the most urgent request (group open, so ended and failed rows
-    /// show), plus: the degraded data; the peak of the waiting pulse (half of `HUDTiming.pulsePeriod`); the detail of
+    /// show), plus: the degraded data; Codex signed out of its app-server (status line under its reading); the peak of the waiting pulse (half of `HUDTiming.pulsePeriod`); the detail of
     /// a pinned request (group closed, showing its header); the medium panel over the sessions on the statistics
     /// (STATISTICHE lit); the single-column detail of a working session.
     static let variants: [PreviewVariant] = [
@@ -32,6 +32,7 @@ enum PreviewSettings {
         PreviewVariant(size: narrow),
         PreviewVariant(size: ShellSettings.windowMinContentSize),
         PreviewVariant(size: wide, suffix: "-unavailable", state: .sampleDegraded),
+        PreviewVariant(size: wide, suffix: "-codex-login", state: .sampleCodexLogin),
         PreviewVariant(size: wide, suffix: "-pulse", phase: HUDPhase(elapsed: HUDTiming.pulsePeriod / 2)),
         PreviewVariant(
             size: wide, suffix: "-detail-request", detailMode: .pinned(sessionID: PreviewData.questionID),

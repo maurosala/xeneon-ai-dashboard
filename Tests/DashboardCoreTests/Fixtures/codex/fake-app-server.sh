@@ -15,6 +15,19 @@
 #   exitMidRequest exit with status 3 on the first request
 #   silent         never answer requests
 #   spawnChild     after the handshake start `sleep 30 &` and send `fake/pid` with this shell's pid (the group id)
+#
+# The quota modes answer `account/read` and `account/rateLimits/read` with the committed fixtures next to this
+# script (their `result`, under the request's id); other requests get the `echo` answer.
+#   ok             a ChatGPT account and its rate limits
+#   signedOut      no account (`account: null`)
+#   apiKey         an API-key account
+#   exitAfterInit  like ok for the first rate-limits read, then exit with status 3 at the next request
+#   sparseUpdate   like ok, and right after the rate-limits reply an `account/rateLimits/updated` with only `primary`
+#   badEnvelope    a ChatGPT account, but a rate-limits result of an unknown shape (no `rateLimits` member)
+#   garbage        a ChatGPT account, then a line that is not JSON instead of the rate-limits reply
+#   signIn         signed out at the first `account/read`, then `account/updated`; signed in (ChatGPT) afterwards
+#
+# At stdin's end the script logs "END" and exits.
 
 log() {
     if [ -n "$FAKE_LOG" ]; then printf '%s\n' "$1" >> "$FAKE_LOG"; fi
@@ -35,6 +48,57 @@ request_method() {
 
 reply() {
     send "{\"id\":$1,\"result\":{\"method\":\"$2\"}}"
+}
+
+fixtures=$(dirname "$0")
+
+# A committed fixture on one line (runs of spaces collapsed; the fixtures keep none inside strings that matter).
+fixture_line() {
+    tr -d '\n' < "$fixtures/$1" | sed 's/  */ /g'
+}
+
+# The fixture's response, re-addressed to request id $1.
+fixture_reply() {
+    send "$(fixture_line "$2" | sed 's/^{ "id": [0-9]*,/{"id":'"$1"',/')"
+}
+
+limits_reads=0
+account_reads=0
+
+account_fixture() {
+    case "$FAKE_MODE" in
+        signedOut) echo account-read-signed-out.json ;;
+        apiKey) echo account-read-api-key.json ;;
+        signIn) if [ "$account_reads" -eq 1 ]; then echo account-read-signed-out.json; else echo account-read-chatgpt-0.174.0-alpha.17.json; fi ;;
+        *) echo account-read-chatgpt-0.174.0-alpha.17.json ;;
+    esac
+}
+
+on_account_read() {
+    account_reads=$((account_reads + 1))
+    fixture_reply "$1" "$(account_fixture)"
+    if [ "$FAKE_MODE" = signIn ] && [ "$account_reads" -eq 1 ]; then
+        send '{"method":"account/updated","params":{"authMode":"chatgpt","planType":"team"}}'
+    fi
+}
+
+on_limits_read() {
+    limits_reads=$((limits_reads + 1))
+    case "$FAKE_MODE" in
+        badEnvelope) send "{\"id\":$1,\"result\":{\"rateLimitsV3\":{}}}" ;;
+        garbage) send 'not json' ;;
+        *)
+            fixture_reply "$1" rate-limits-read-0.174.0-alpha.17.json
+            if [ "$FAKE_MODE" = sparseUpdate ]; then send "$(fixture_line rate-limits-updated-sparse.json)"; fi
+            ;;
+    esac
+}
+
+is_quota_mode() {
+    case "$FAKE_MODE" in
+        ok|signedOut|apiKey|exitAfterInit|sparseUpdate|badEnvelope|garbage|signIn) return 0 ;;
+        *) return 1 ;;
+    esac
 }
 
 on_initialize() {
@@ -68,6 +132,13 @@ held_id=""
 held_method=""
 
 on_request() {
+    if [ "$FAKE_MODE" = exitAfterInit ] && [ "$limits_reads" -ge 1 ]; then exit 3; fi
+    if is_quota_mode; then
+        case "$2" in
+            account/read) on_account_read "$1"; return ;;
+            account/rateLimits/read) on_limits_read "$1"; return ;;
+        esac
+    fi
     case "$FAKE_MODE" in
         exitMidRequest) exit 3 ;;
         silent) ;;
@@ -95,3 +166,4 @@ while IFS= read -r line; do
         *) if [ -n "$id" ]; then on_request "$id" "$method"; fi ;;
     esac
 done
+log "END"

@@ -3,7 +3,8 @@ import DashboardCore
 
 /// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings and console
 /// preferences, screen changes, the display-awake assertion, the animation gate (whose visibility, sleep and
-/// accessibility inputs also drive the `claude agents` poller and the window appearance), file watching and refreshes.
+/// accessibility inputs also drive the `claude agents` and Codex quota pollers and the window appearance), file watching
+/// and refreshes.
 /// State shown by the menu bar is observable.
 @MainActor
 @Observable
@@ -22,11 +23,13 @@ final class AppController {
     /// The settings window edits it; changes reach the dashboard at once.
     let preferences = ConsolePreferencesStore()
     @ObservationIgnored private let agentsPoller: ClaudeAgentsPoller
+    @ObservationIgnored private let codexPoller: CodexQuotaPoller
 
     init() {
         let model = viewModel
         usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) ?? false }
         agentsPoller = ClaudeAgentsPoller { [weak model] outcome in await model?.applyClaudeAgents(outcome) }
+        codexPoller = CodexQuotaPoller { [weak model] outcome in await model?.applyCodexQuota(outcome) }
     }
 
     @ObservationIgnored private var placement = WindowPlacement(mode: .window)
@@ -64,8 +67,12 @@ final class AppController {
             guard let self else { return }
             applyAppearance(appearance.settings)
         }
-        animationGate.onPresenceChange = { [weak self] in self?.agentsPoller.update($0) }
+        animationGate.onPresenceChange = { [weak self] in
+            self?.agentsPoller.update($0)
+            self?.codexPoller.update($0)
+        }
         agentsPoller.start(presence: animationGate.presence)
+        codexPoller.start(presence: animationGate.presence)
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -83,6 +90,7 @@ final class AppController {
         screenObserver = nil
         safetyTask?.cancel()
         agentsPoller.stop()
+        codexPoller.stop()
         usagePoller.stop()
         animationGate.stop()
         fileWatcher?.stop()

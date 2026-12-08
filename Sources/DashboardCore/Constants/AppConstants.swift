@@ -68,6 +68,11 @@ public enum AppConstants {
     /// The serial queue that writes to the server's stdin, off the connection actor.
     static let codexStdinQueueLabel = "com.maurosala.edge-dashboard.codex-stdin"
 
+    // Codex quota polling through the app-server (seconds); failures back off by `usagePollBackoffFactor` up to
+    // `usagePollMaxBackoff`
+    public static let codexQuotaVisibleInterval: TimeInterval = 60
+    public static let codexQuotaHiddenInterval: TimeInterval = 300
+
     // Limit windows (minutes)
     public static let fiveHourMinutes = 300
     public static let weeklyMinutes = 10080

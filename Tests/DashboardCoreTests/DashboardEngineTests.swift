@@ -546,6 +546,28 @@ private struct AgentsReadFailure: Error {}
         #expect(updated.integrations[.codex] == .ready)
     }
 
+    @Test func applyCodexQuotaStoresReadingAndStatus() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let reading = ProviderLimits(
+            provider: .codex, fiveHour: LimitWindow(usedPercent: 10, windowMinutes: 300, resetsAt: now.addingTimeInterval(600)),
+            weekly: nil, observedAt: now, source: .codexAppServer
+        )
+
+        let state = try await engine.applyCodexQuota(.limits(reading), now: now)
+        #expect(state.limits[.codex]?.source == .codexAppServer)
+        #expect(state.limits[.codex]?.fiveHour == .official(10, resetsAt: now.addingTimeInterval(600)))
+        #expect(state.integrations[.codex] == .ready)
+
+        // A failure keeps the last reading and reports the error; a signed-out account asks to sign in.
+        let failed = try await engine.applyCodexQuota(.failure(.timedOut), now: now.addingTimeInterval(60))
+        #expect(failed.limits[.codex]?.source == .codexAppServer)
+        #expect(failed.integrations[.codex] == .transientError(CodexAppServerError.timedOut.description))
+        let signedOut = try await engine.applyCodexQuota(.account(.signedOut), now: now.addingTimeInterval(120))
+        #expect(signedOut.integrations[.codex] == .loginRequired)
+    }
+
     @Test func agentsViewSurvivesARestart() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

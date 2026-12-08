@@ -23,8 +23,8 @@ import Foundation
 ///   which is merged with the hook sessions at every state (`ClaudeSessionMerger`). The view is saved apart, to
 ///   `paths.claudeAgentsState` (`ClaudeAgentsRecord`), whenever its sessions change; `sessions.json` keeps its format,
 ///   so old files load as before and a missing agents file is an empty view.
-/// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents` and by
-///   `setIntegrationStatus(_:for:)`.
+/// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents`, by
+///   the last Codex app-server read (`applyCodexQuota(_:now:)`) and by `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
     private let store: UsageStore
     private let ingestion: IngestionWorker
@@ -113,6 +113,15 @@ public actor DashboardEngine {
             claudeAgents = next
             JSONStateFile.save(claudeAgents, to: claudeAgentsURL, log: log)
         }
+        return try rebuild(now: now)
+    }
+
+    /// Folds one Codex app-server read: a reading is stored like any other (`storeLimits`); every outcome sets the
+    /// Codex integration status (`CodexQuotaOutcome.integrationStatus`). A failure stores nothing, so the last
+    /// reading stays and ages under the stale rules.
+    public func applyCodexQuota(_ outcome: CodexQuotaOutcome, now: Date) throws -> DashboardState {
+        reportedIntegrations[.codex] = outcome.integrationStatus
+        if case .limits(let limits) = outcome { return try storeLimits(limits, now: now) }
         return try rebuild(now: now)
     }
 

@@ -1,0 +1,213 @@
+import Foundation
+
+/// Reads the Codex quotas from a `codex app-server` it starts and owns (`CodexAppServerConnection`), and hands each
+/// outcome to `apply` (the app: `DashboardEngine.applyCodexQuota`).
+///
+/// - `readNow()`: connect if needed (the binary from `locate`; none gives `.binaryMissing`); `account/read`
+///   `{"refreshToken":false}` on each new connection, and again at each read while the account has no subscription
+///   quota (so a later sign-in is noticed); a non-ChatGPT account gives `.account` and stops there; otherwise
+///   `account/rateLimits/read` `{"excludeResetCreditDetails":true}` gives `.limits`, or `.failure`.
+/// - Notifications: `account/rateLimits/updated` merges into the last snapshot (absent or null windows keep their
+///   value) and applies `.limits`; `account/updated` reads the account again.
+/// - Serialized: every piece of work (read, notification, suspend) runs alone, in arrival order (`enqueue`), so at
+///   most one connection starts at a time, no request goes out before `start()` returned and one read is in flight.
+///   A `readNow()` that arrives while a read is queued or running joins it: no second read, no second connection.
+/// - Failures: a broken exchange (launch, handshake, exit, timeout, unreadable line) drops the connection, so the next
+///   read starts a new server; an RPC error or an undecodable result keeps it. `.unsupportedFormat` (an unsupported
+///   version) only ever comes from decoding a request's result; the connection's own `.unsupportedFormat` (a bad line
+///   anywhere on the stream fails the pending request) becomes `.unreadableStream`, transient.
+/// - `failures` counts consecutive `.failure`s, for the backoff; any other outcome resets it, `.binaryMissing`
+///   included (a definite answer, cheap to ask again).
+/// - A failure never applies `.limits`: the engine keeps the last reading, which ages under the stale rules.
+/// - The server is never asked to refresh the sign-in token, and nothing it sends is logged.
+public actor CodexQuotaService {
+    public typealias Apply = @Sendable (CodexQuotaOutcome) async -> Void
+    private typealias Keys = CodexAppServerKeys
+
+    private static let accountParams = Data(#"{"\#(Keys.refreshToken)":false}"#.utf8)
+    private static let rateLimitsParams = Data(#"{"\#(Keys.excludeResetCreditDetails)":true}"#.utf8)
+
+    private let locate: @Sendable () -> URL?
+    private let connect: @Sendable (URL) -> CodexAppServerConnection
+    private let now: @Sendable () -> Date
+    private let apply: Apply
+
+    /// Consecutive failed reads.
+    public private(set) var failures = 0
+    private var connection: CodexAppServerConnection?
+    private var listener: Task<Void, Never>?
+    /// The account read on the current connection; `nil` until read, and after `account/updated`.
+    private var account: CodexAccountState?
+    /// The last reading (full or merged): the base of sparse updates.
+    private var snapshot: CodexRateLimitsSnapshot?
+    /// The last piece of serialized work; the next one starts after it.
+    private var tail: Task<Void, Never>?
+    /// The read a `readNow()` joins while it is queued or running.
+    private var pendingRead: Task<Void, Never>?
+
+    public init(
+        locate: @escaping @Sendable () -> URL? = { CodexBinaryLocator.locate() },
+        connect: @escaping @Sendable (URL) -> CodexAppServerConnection = { CodexAppServerConnection(executable: $0) },
+        now: @escaping @Sendable () -> Date = { Date() },
+        apply: @escaping Apply
+    ) {
+        self.locate = locate
+        self.connect = connect
+        self.now = now
+        self.apply = apply
+    }
+
+    /// One read; returns once its outcome was applied.
+    public func readNow() async {
+        if let pendingRead { return await pendingRead.value }
+        let read = enqueue { service in
+            await service.read()
+            await service.readFinished()
+        }
+        pendingRead = read
+        await read.value
+    }
+
+    /// Closes the server (displays asleep, app quitting), after the work already queued. The next read starts a new one.
+    public func suspend() async {
+        await enqueue { await $0.disconnect() }.value
+    }
+
+    // MARK: Serialized work
+
+    private func enqueue(_ work: @escaping @Sendable (CodexQuotaService) async -> Void) -> Task<Void, Never> {
+        let previous = tail
+        let task = Task {
+            await previous?.value
+            await work(self)
+        }
+        tail = task
+        return task
+    }
+
+    private func readFinished() {
+        pendingRead = nil
+    }
+
+    private func read() async {
+        await report(await fetch())
+    }
+
+    private func fetch() async -> CodexQuotaOutcome {
+        do throws(CodexAppServerError) {
+            guard let server = try await connected() else { return .binaryMissing }
+            if !hasSubscriptionAccount {
+                let result = try await call(Keys.accountReadMethod, params: Self.accountParams, on: server)
+                let state = try CodexAppServerDecoder.account(from: result)
+                account = state
+                guard case .chatgpt = state else { return .account(state) }
+            }
+            let result = try await call(Keys.rateLimitsReadMethod, params: Self.rateLimitsParams, on: server)
+            let reading = try CodexAppServerDecoder.rateLimits(from: result)
+            snapshot = reading
+            guard let limits = reading.providerLimits(observedAt: now()) else {
+                throw .unsupportedFormat("no five-hour or weekly window")
+            }
+            return .limits(limits)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    private func report(_ outcome: CodexQuotaOutcome) async {
+        if case .failure = outcome { failures += 1 } else { failures = 0 }
+        await apply(outcome)
+    }
+
+    private var hasSubscriptionAccount: Bool {
+        if case .chatgpt = account { return true }
+        return false
+    }
+
+    // MARK: Connection
+
+    /// The running connection, or a new one past its handshake; `nil` when no binary is found.
+    private func connected() async throws(CodexAppServerError) -> CodexAppServerConnection? {
+        if let connection { return connection }
+        guard let binary = locate() else { return nil }
+        let server = connect(binary)
+        do throws(CodexAppServerError) {
+            try await server.start()
+        } catch {
+            // `start()` already ended the failed connection.
+            throw Self.exchangeFailure(error)
+        }
+        connection = server
+        account = nil
+        listen(to: server)
+        return server
+    }
+
+    /// The `result` of `method`. A broken exchange drops the connection; an RPC error (a proper answer) keeps it.
+    private func call(
+        _ method: String, params: Data, on server: CodexAppServerConnection
+    ) async throws(CodexAppServerError) -> Data {
+        do throws(CodexAppServerError) {
+            return try await server.request(method, params: params)
+        } catch {
+            if case .rpc = error { throw error }
+            await disconnect(server)
+            throw Self.exchangeFailure(error)
+        }
+    }
+
+    /// Decision on `.unsupportedFormat` from the connection: a line that broke the exchange, not this request's
+    /// result, so it is transient (`.unreadableStream`), never an unsupported version.
+    private static func exchangeFailure(_ error: CodexAppServerError) -> CodexAppServerError {
+        if case .unsupportedFormat(let reason) = error { return .unreadableStream(reason) }
+        return error
+    }
+
+    /// Closes `server` if it is still the current connection (any current one when `nil`).
+    private func disconnect(_ server: CodexAppServerConnection? = nil) async {
+        guard let current = connection, server.map({ $0 === current }) ?? true else { return }
+        connection = nil
+        account = nil
+        listener?.cancel()
+        listener = nil
+        await current.close()
+    }
+
+    // MARK: Notifications
+
+    private func listen(to server: CodexAppServerConnection) {
+        listener = Task { [weak self] in
+            for await message in server.notifications {
+                guard case .notification(let method, let params) = message else { continue }
+                await self?.received(method, params: params, from: server)
+            }
+        }
+    }
+
+    private func received(_ method: String, params: Data, from server: CodexAppServerConnection) {
+        switch method {
+        case Keys.rateLimitsUpdatedMethod: _ = enqueue { await $0.merge(params, from: server) }
+        case Keys.accountUpdatedMethod: _ = enqueue { await $0.accountChanged(on: server) }
+        default: break
+        }
+    }
+
+    /// A sparse update over the last reading. One from an old connection, for an account without subscription
+    /// quotas, without any `codex` window or that does not decode changes nothing: it is no read's result, and the
+    /// next read reports the real state.
+    private func merge(_ params: Data, from server: CodexAppServerConnection) async {
+        guard server === connection, hasSubscriptionAccount,
+              let update = try? CodexAppServerDecoder.rateLimits(from: params),
+              update.primary != nil || update.secondary != nil else { return }
+        let merged = snapshot?.merging(update) ?? update
+        snapshot = merged
+        guard let limits = merged.providerLimits(observedAt: now()) else { return }
+        await report(.limits(limits))
+    }
+
+    private func accountChanged(on server: CodexAppServerConnection) async {
+        guard server === connection else { return }
+        account = nil
+        await read()
+    }
+}

@@ -49,6 +49,8 @@ enum PreviewData {
     )
 
     static let integrations: [Provider: IntegrationStatus] = [.claude: .ready, .codex: .ready, .antigravity: .needsSetup]
+    /// Codex signed out of its app-server: its card keeps the last reading with "Accedi a Codex per leggere le quote".
+    static let codexLoginIntegrations = integrations.merging([.codex: .loginRequired]) { $1 }
     /// `claude agents` timing out: the sessions keep their last list, the top bar names Claude.
     static let degradedIntegrations = integrations.merging([.claude: .transientError("timeout")]) { $1 }
 
@@ -99,6 +101,9 @@ enum PreviewData {
 
 extension DashboardState {
     static let sample = PreviewData.state(limits: PreviewData.officialLimits, integrations: PreviewData.integrations)
+    static let sampleCodexLogin = PreviewData.state(
+        limits: PreviewData.officialLimits, integrations: PreviewData.codexLoginIntegrations
+    )
     static let sampleDegraded = PreviewData.state(
         limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations,
         sessions: PreviewData.staleSessions

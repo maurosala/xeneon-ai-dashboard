@@ -32,4 +32,11 @@ enum QuotaText {
         guard let observedAt = display.observedAt else { return (Copy.noReading, nil) }
         return (Copy.quotaSource(display.source), QuotaFreshnessFormatter.text(observedAt: observedAt, now: now))
     }
+
+    /// The card's status line ("Accedi a Codex per leggere le quote"); `nil` when its integration has none.
+    static func status(_ integration: IntegrationStatus?, provider: Provider, hasReading: Bool) -> String? {
+        integration
+            .flatMap { QuotaCardStatus.make(status: $0, hasReading: hasReading) }
+            .map { Copy.quotaStatus($0, provider: provider) }
+    }
 }
