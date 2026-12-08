@@ -35,6 +35,20 @@ extension DashboardState {
         limits: [:], sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0, topProjectsToday: []
     )
 
+    public var idleCount: Int {
+        sessions.filter { if case .idle = $0.state { true } else { false } }.count
+    }
+
+    /// Counts in the header of a list showing `filter`: each describes rows the list shows. The list without waiting
+    /// sessions (single-column layout) also shows idle ones, so it counts them apart from the working ones.
+    public func headerCounts(for filter: SessionFilter) -> [SessionCount] {
+        switch filter {
+        case .all: [SessionCount(.waiting, waitingCount), SessionCount(.working, workingCount)]
+        case .waiting: [SessionCount(.waiting, waitingCount)]
+        case .notWaiting: [SessionCount(.working, workingCount)] + (idleCount > 0 ? [SessionCount(.idle, idleCount)] : [])
+        }
+    }
+
     /// The same state with a different ingestion error.
     public func withIngestionError(_ error: String?) -> DashboardState {
         DashboardState(

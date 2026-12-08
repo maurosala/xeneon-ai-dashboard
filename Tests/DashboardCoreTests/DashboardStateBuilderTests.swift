@@ -107,3 +107,20 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(state.todayTotal == 10)
     #expect(state.topProjectsToday.first?.project == "x")
 }
+
+@Test func headerCountsDescribeTheRowsEachListShows() throws {
+    let sessions = [
+        session("1", .waiting(.permission, since: now)),
+        session("2", .working(since: now)),
+        session("3", .idle(since: now)),
+        session("4", .idle(since: now)),
+    ]
+    let figures = ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:])
+    let state = DashboardStateBuilder.build(sessions: sessions, figures: figures, now: now)
+    #expect(state.headerCounts(for: .all) == [SessionCount(.waiting, 1), SessionCount(.working, 1)])
+    #expect(state.headerCounts(for: .waiting) == [SessionCount(.waiting, 1)])
+    #expect(state.headerCounts(for: .notWaiting) == [SessionCount(.working, 1), SessionCount(.idle, 2)])
+
+    let noIdle = DashboardStateBuilder.build(sessions: Array(sessions.prefix(2)), figures: figures, now: now)
+    #expect(noIdle.headerCounts(for: .notWaiting) == [SessionCount(.working, 1)])
+}

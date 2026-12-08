@@ -14,13 +14,27 @@ public enum DisplayRules {
         return saved ?? .edge
     }
 
+    /// Placement at launch. Without the Edge, a preference for it (saved `.edge`, or none: the Edge is the default)
+    /// starts as a window that still waits for the Edge during the launch grace period (Ruling R13).
+    public static func initialPlacement(saved: WindowMode?, isEdgeConnected: Bool) -> WindowPlacement {
+        let mode = initialWindowMode(saved: saved, isEdgeConnected: isEdgeConnected)
+        let prefersEdge = (saved ?? .edge) == .edge
+        return WindowPlacement(mode: mode, isAwaitingEdgeAtLaunch: mode == .window && prefersEdge)
+    }
+
     /// After a screen change: `.edge` falls back to `.window` when the Edge vanishes and returns when it comes back.
-    /// A `.window` the user chose (not displaced) never jumps to the Edge on its own.
-    public static func placementAfterScreenChange(_ placement: WindowPlacement, isEdgeConnected: Bool) -> WindowPlacement {
+    /// A window waiting for the Edge since launch moves to it only within `AppConstants.launchEdgeGracePeriod` of
+    /// launch (Ruling R13). Otherwise a `.window` never jumps to the Edge on its own (spec §6).
+    public static func placementAfterScreenChange(
+        _ placement: WindowPlacement, isEdgeConnected: Bool, timeSinceLaunch: TimeInterval = .infinity
+    ) -> WindowPlacement {
         switch placement.mode {
         case .edge where !isEdgeConnected:
             return WindowPlacement(mode: .window, isDisplacedFromEdge: true)
-        case .window where placement.isDisplacedFromEdge && isEdgeConnected:
+        case .window where isEdgeConnected && placement.isDisplacedFromEdge:
+            return WindowPlacement(mode: .edge)
+        case .window where isEdgeConnected && placement.isAwaitingEdgeAtLaunch
+            && timeSinceLaunch <= AppConstants.launchEdgeGracePeriod:
             return WindowPlacement(mode: .edge)
         default:
             return placement

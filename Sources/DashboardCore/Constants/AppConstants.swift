@@ -62,6 +62,9 @@ public enum AppConstants {
     public static let edgeDisplayName = "XENEON EDGE"
     public static let edgePixelWidth = 2560
     public static let edgePixelHeight = 720
+    /// Ruling R13: an Edge that appears this soon after launch (seconds) still gets the window (late enumeration
+    /// at login); later, spec §6 applies and the window never jumps on its own.
+    public static let launchEdgeGracePeriod: TimeInterval = 120
 
     // Compact formatting (Italian conventions)
     public static let decimalSeparator = ","

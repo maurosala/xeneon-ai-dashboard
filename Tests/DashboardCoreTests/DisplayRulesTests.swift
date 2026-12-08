@@ -51,4 +51,30 @@ import Testing
         #expect(DisplayRules.placementAfterScreenChange(window, isEdgeConnected: true) == window)
         #expect(DisplayRules.placementAfterScreenChange(window, isEdgeConnected: false) == window)
     }
+
+    @Test func edgeAppearingWithinTheLaunchGraceGetsTheWindow() {
+        for saved in [nil, WindowMode.edge] {
+            let initial = DisplayRules.initialPlacement(saved: saved, isEdgeConnected: false)
+            #expect(initial == WindowPlacement(mode: .window, isAwaitingEdgeAtLaunch: true))
+            #expect(DisplayRules.placementAfterScreenChange(initial, isEdgeConnected: true, timeSinceLaunch: 30) == WindowPlacement(mode: .edge))
+            #expect(DisplayRules.placementAfterScreenChange(
+                initial, isEdgeConnected: true, timeSinceLaunch: AppConstants.launchEdgeGracePeriod) == WindowPlacement(mode: .edge))
+        }
+        #expect(AppConstants.launchEdgeGracePeriod == 120)
+    }
+
+    @Test func edgeAppearingAfterTheLaunchGraceDoesNotMoveTheWindow() {
+        let initial = DisplayRules.initialPlacement(saved: .edge, isEdgeConnected: false)
+        let late = AppConstants.launchEdgeGracePeriod + 1
+        #expect(DisplayRules.placementAfterScreenChange(initial, isEdgeConnected: true, timeSinceLaunch: late) == initial)
+        // Other screen changes during the grace keep waiting.
+        #expect(DisplayRules.placementAfterScreenChange(initial, isEdgeConnected: false, timeSinceLaunch: 10) == initial)
+    }
+
+    @Test func savedWindowOrConnectedEdgeDoNotWaitAtLaunch() {
+        #expect(DisplayRules.initialPlacement(saved: .window, isEdgeConnected: false) == WindowPlacement(mode: .window))
+        #expect(DisplayRules.initialPlacement(saved: nil, isEdgeConnected: true) == WindowPlacement(mode: .edge))
+        let chosen = DisplayRules.initialPlacement(saved: .window, isEdgeConnected: false)
+        #expect(DisplayRules.placementAfterScreenChange(chosen, isEdgeConnected: true, timeSinceLaunch: 1) == chosen)
+    }
 }

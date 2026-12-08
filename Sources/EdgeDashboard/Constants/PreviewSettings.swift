@@ -13,6 +13,7 @@ enum PreviewSettings {
         CGSize(width: 1280, height: 360),
         CGSize(width: 1440, height: 900),
         CGSize(width: 600, height: 900),
+        ShellSettings.windowMinContentSize,
     ]
     /// Size used for the extra snapshot with unavailable / reset limits.
     static let unavailableSize = CGSize(width: 2560, height: 720)

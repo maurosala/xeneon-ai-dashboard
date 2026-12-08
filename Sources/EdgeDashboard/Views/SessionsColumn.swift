@@ -53,12 +53,15 @@ struct SessionsColumn: View {
     }
 
     private var headerParts: [SectionLabel.Part] {
-        let waiting = SectionLabel.Part(text: Copy.waitingCount(state.waitingCount), color: Theme.Palette.waiting)
-        let working = SectionLabel.Part(text: Copy.workingCount(state.workingCount))
-        switch filter {
-        case .all: return [SectionLabel.Part(text: Copy.sessionsTitle), waiting, working]
-        case .waiting: return [waiting]
-        case .notWaiting: return [working]
+        let counts = state.headerCounts(for: filter).map(Self.part)
+        return filter == .all ? [SectionLabel.Part(text: Copy.sessionsTitle)] + counts : counts
+    }
+
+    private static func part(_ count: SessionCount) -> SectionLabel.Part {
+        switch count.kind {
+        case .waiting: SectionLabel.Part(text: Copy.waitingCount(count.value), color: Theme.Palette.waiting)
+        case .working: SectionLabel.Part(text: Copy.workingCount(count.value))
+        case .idle: SectionLabel.Part(text: Copy.idleCount(count.value))
         }
     }
 }

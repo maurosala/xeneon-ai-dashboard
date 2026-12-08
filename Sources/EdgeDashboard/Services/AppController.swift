@@ -19,6 +19,7 @@ final class AppController {
     @ObservationIgnored private var fileWatcher: FileWatcher?
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
     @ObservationIgnored private var safetyTask: Task<Void, Never>?
+    @ObservationIgnored private var launchedAt = Date()
 
     /// Starts everything. Kept out of `init` so `--render-preview` (handled before launch) starts nothing.
     func start() {
@@ -28,10 +29,10 @@ final class AppController {
         setKeepsDisplaysAwake(true)
 
         windowController = EdgeWindowController(rootView: DashboardScreen(model: viewModel))
+        launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
-        let initial = DisplayRules.initialWindowMode(saved: savedWindowMode, isEdgeConnected: isEdgeConnected)
-        place(WindowPlacement(mode: initial), edgeScreen: edge)
+        place(DisplayRules.initialPlacement(saved: savedWindowMode, isEdgeConnected: isEdgeConnected), edgeScreen: edge)
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -77,19 +78,24 @@ final class AppController {
         defaults.string(forKey: ShellSettings.windowModeKey).flatMap(WindowMode.init(rawValue:))
     }
 
-    private func place(_ newPlacement: WindowPlacement, edgeScreen: NSScreen?) {
+    /// `activates`: bring the app to the front (launch, menu choice). Screen changes never do: they would steal
+    /// focus from whatever the user is typing in.
+    private func place(_ newPlacement: WindowPlacement, edgeScreen: NSScreen?, activates: Bool = true) {
         placement = newPlacement
         windowMode = newPlacement.mode
-        windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen)
+        windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen, activates: activates)
     }
 
-    /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves.
+    /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves;
+    /// a window waiting for the Edge since launch moves within the launch grace period (Ruling R13).
     private func screensChanged() {
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
-        let next = DisplayRules.placementAfterScreenChange(placement, isEdgeConnected: isEdgeConnected)
+        let next = DisplayRules.placementAfterScreenChange(
+            placement, isEdgeConnected: isEdgeConnected, timeSinceLaunch: Date().timeIntervalSince(launchedAt)
+        )
         // On the Edge, re-apply even when unchanged: its frame may have moved.
-        if next != placement || next.mode == .edge { place(next, edgeScreen: edge) }
+        if next != placement || next.mode == .edge { place(next, edgeScreen: edge, activates: false) }
     }
 
     private func startWatching(_ paths: SourcePaths) {

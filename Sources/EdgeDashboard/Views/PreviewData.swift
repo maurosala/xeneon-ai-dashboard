@@ -66,7 +66,7 @@ enum PreviewData {
             limits: limits,
             sessions: sessions,
             waitingCount: sessions.filter { $0.state.isWaiting }.count,
-            workingCount: sessions.filter { if case .working = $0.state { true } else { false } }.count,
+            workingCount: sessions.filter(\.state.isWorking).count,
             daily: daily,
             todayTotal: daily.last.map { $0.byProvider.values.reduce(0, +) } ?? 0,
             topProjectsToday: [

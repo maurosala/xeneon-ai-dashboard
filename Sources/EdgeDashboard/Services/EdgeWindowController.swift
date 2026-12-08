@@ -20,8 +20,9 @@ final class EdgeWindowController {
         window.contentView = NSHostingView(rootView: rootView)
     }
 
-    /// Restyles the window for `mode` and shows it. `.edge` needs the Edge screen; without it nothing changes.
-    func apply(_ mode: WindowMode, edgeScreen: NSScreen?) {
+    /// Restyles the window for `mode` and shows it, activating the app only when `activates`.
+    /// `.edge` needs the Edge screen; without it nothing changes.
+    func apply(_ mode: WindowMode, edgeScreen: NSScreen?, activates: Bool) {
         switch mode {
         case .edge:
             guard let edgeScreen else { return }
@@ -29,9 +30,10 @@ final class EdgeWindowController {
         case .window:
             placeAsWindow()
         }
-        show()
+        if activates { show() } else { window.orderFrontRegardless() }
     }
 
+    /// Activates the app and brings the window to the front.
     func show() {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -46,7 +48,7 @@ final class EdgeWindowController {
         // Covers the Edge's own menu bar strip (separate Spaces). Not verifiable without the device: check on the Edge.
         window.level = ShellSettings.edgeWindowLevel
         window.hasShadow = false
-        window.minSize = .zero
+        window.contentMinSize = .zero
         window.setFrame(screen.frame, display: true)
     }
 
@@ -55,7 +57,7 @@ final class EdgeWindowController {
         window.collectionBehavior = []
         window.level = ShellSettings.windowLevel
         window.hasShadow = true
-        window.minSize = ShellSettings.windowMinSize
+        window.contentMinSize = ShellSettings.windowMinContentSize
         // Empty name: first placement or coming back from the Edge → restore the remembered frame.
         if window.frameAutosaveName.isEmpty, !window.setFrameUsingName(ShellSettings.windowAutosaveName) {
             window.setContentSize(ShellSettings.windowDefaultSize)

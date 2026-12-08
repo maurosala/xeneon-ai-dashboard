@@ -23,10 +23,13 @@ public struct WindowPlacement: Equatable, Sendable {
     public let mode: WindowMode
     /// `true` only while in `.window` because the Edge vanished during `.edge`: the Edge coming back restores `.edge`.
     public let isDisplacedFromEdge: Bool
+    /// `true` when launched in `.window` only because the preferred Edge was not there yet (Ruling R13).
+    public let isAwaitingEdgeAtLaunch: Bool
 
-    public init(mode: WindowMode, isDisplacedFromEdge: Bool = false) {
+    public init(mode: WindowMode, isDisplacedFromEdge: Bool = false, isAwaitingEdgeAtLaunch: Bool = false) {
         self.mode = mode
         self.isDisplacedFromEdge = isDisplacedFromEdge
+        self.isAwaitingEdgeAtLaunch = isAwaitingEdgeAtLaunch
     }
 }
 

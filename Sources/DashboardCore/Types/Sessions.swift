@@ -99,3 +99,20 @@ public enum SessionFilter: Equatable, Sendable {
         }
     }
 }
+
+/// One count in the header of a session list.
+public struct SessionCount: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case waiting
+        case working
+        case idle
+    }
+
+    public let kind: Kind
+    public let value: Int
+
+    public init(_ kind: Kind, _ value: Int) {
+        self.kind = kind
+        self.value = value
+    }
+}

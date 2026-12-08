@@ -43,6 +43,7 @@ enum Copy {
     static func recentWeekTokens(_ tokens: String) -> String { "\(tokens) tok ultimi 7g" }
     static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
     static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
+    static func idleCount(_ count: Int) -> String { count == 1 ? "1 ferma" : "\(count) ferme" }
     static func waitingFor(_ duration: String) -> String { "da \(duration)" }
     static func moreSessions(_ count: Int) -> String { count == 1 ? "+1 altra" : "+\(count) altre" }
 
