@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+@testable import DashboardCore
+
+private let rome: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Europe/Rome")!
+    return calendar
+}()
+
+private let now = rome.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 15))!
+
+private func window(_ percent: Double, minutes: Int, resetsAt: Date) -> LimitWindow {
+    LimitWindow(usedPercent: percent, windowMinutes: minutes, resetsAt: resetsAt)
+}
+
+private func record(_ id: String, at timestamp: Date, output: Int, project: String = "p") -> UsageRecord {
+    UsageRecord(
+        id: id, provider: .claude, sessionId: "s", project: project, timestamp: timestamp,
+        tokens: TokenUsage(input: 0, cacheCreation: 0, cacheRead: 0, output: output, reasoning: 0)
+    )
+}
+
+private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
+    SessionSnapshot(provider: .claude, sessionId: id, project: "p", state: state, lastAction: nil)
+}
+
+@Test func officialLimitShownWhenFresh() {
+    let reset = now.addingTimeInterval(3600)
+    let display = DashboardStateBuilder.display(
+        for: window(42, minutes: 300, resetsAt: reset), recentEffectiveTokens: 5, now: now
+    )
+    #expect(display == .official(42, resetsAt: reset))
+}
+
+@Test func pastResetShowsResetSinceObserved() {
+    let reset = now.addingTimeInterval(-60)
+    let display = DashboardStateBuilder.display(
+        for: window(90, minutes: 300, resetsAt: reset), recentEffectiveTokens: 5, now: now
+    )
+    #expect(display == .resetSinceObserved(resetsAt: reset))
+}
+
+@Test func missingClaudeLimitsShowUnavailableWithRecentTokens() throws {
+    let store = try UsageStore(inMemory: ())
+    try store.insert([
+        record("a", at: now.addingTimeInterval(-3600), output: 10),
+        record("b", at: now.addingTimeInterval(-7200), output: 20),
+        record("c", at: now.addingTimeInterval(-3 * 3600), output: 30),
+        record("old", at: now.addingTimeInterval(-6 * 3600), output: 1000),
+    ])
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)
+    let claude = try #require(state.limits[.claude])
+    #expect(claude.fiveHour == .unavailable(recentEffectiveTokens: 60))
+    #expect(claude.weekly == .unavailable(recentEffectiveTokens: 1060))
+    #expect(state.limits[.codex] != nil)
+}
+
+@Test func buildUsesStoredLimits() throws {
+    let store = try UsageStore(inMemory: ())
+    let reset = now.addingTimeInterval(3600)
+    try store.saveLimits(ProviderLimits(
+        provider: .codex, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now
+    ))
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)
+    #expect(state.limits[.codex]?.fiveHour == .official(10, resetsAt: reset))
+    #expect(state.limits[.codex]?.weekly == .unavailable(recentEffectiveTokens: 0))
+}
+
+@Test func buildCountsWaitingAndWorking() throws {
+    let store = try UsageStore(inMemory: ())
+    let sessions = [
+        session("1", .waiting(.permission, since: now)),
+        session("2", .waiting(.finished, since: now)),
+        session("3", .working(since: now)),
+        session("4", .idle(since: now)),
+    ]
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: sessions, now: now)
+    #expect(state.waitingCount == 2)
+    #expect(state.workingCount == 1)
+    #expect(state.sessions == sessions)
+    #expect(state.ingestionError == nil)
+}
+
+@Test func buildHasFourteenDailyBucketsAndTodayTotal() throws {
+    let store = try UsageStore(inMemory: ())
+    try store.insert([
+        record("t1", at: now.addingTimeInterval(-3600), output: 7, project: "x"),
+        record("t2", at: now.addingTimeInterval(-1800), output: 3, project: "y"),
+        record("y1", at: now.addingTimeInterval(-24 * 3600), output: 100),
+    ])
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)
+    #expect(state.daily.count == AppConstants.statsDays)
+    #expect(state.todayTotal == 10)
+    #expect(state.topProjectsToday.first?.project == "x")
+}
