@@ -75,6 +75,15 @@ public struct SessionEvent: Equatable, Sendable {
     }
 }
 
+/// When the hooks last heard of each session, and when the ended ones ended (`SessionStateMachine.activity`), keyed
+/// by `SessionSnapshot.ID`. `ClaudeSessionMerger` uses it to tell whether the hooks know more than a stale
+/// `claude agents` view.
+struct HookActivity: Equatable, Sendable {
+    var lastEventAt: [SessionSnapshot.ID: Date] = [:]
+    /// Tombstones of ended sessions, kept `AppConstants.recentSessionWindow`; a later event of the session clears it.
+    var endedAt: [SessionSnapshot.ID: Date] = [:]
+}
+
 /// Codable (synthesized) so the engine can save the `claude agents` view (`ClaudeAgentsRecord`).
 public struct SessionSnapshot: Equatable, Identifiable, Codable, Sendable {
     public let provider: Provider

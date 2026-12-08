@@ -79,27 +79,69 @@ struct ClaudeSessionMergerTests {
         #expect(session.state == .idle(since: now))
     }
 
-    @Test func staleAgentsWaitYieldsToANewerHookState() throws {
-        let lastRead = now.addingTimeInterval(-600)
-        var stale = agents(.waiting(.permission, since: now.addingTimeInterval(-900)))
+    private func staleWait(lastRead: Date) -> SessionSnapshot {
+        var stale = agents(.waiting(.permission, since: lastRead.addingTimeInterval(-300)))
         stale.freshness = .stale(lastReceivedAt: lastRead)
         stale.waitObservedOnly = true
+        return stale
+    }
 
-        let session = try merge(hook: hook(.working(since: lastRead.addingTimeInterval(1))), agents: stale)
+    private func merge(hook: SessionSnapshot?, activity: HookActivity, agents: SessionSnapshot) throws -> SessionSnapshot {
+        let merged = ClaudeSessionMerger.merge(hook: hook.map { [$0] } ?? [], activity: activity, agents: [agents], now: now)
+        #expect(merged.count == 1)
+        return try #require(merged.first)
+    }
 
-        #expect(session.state == .working(since: lastRead.addingTimeInterval(1)))
+    /// The hook `working` started before the last read (its `since` never moves across tool events), but a tool event
+    /// came after it: the hooks know better than the stale wait.
+    @Test func staleAgentsWaitYieldsToALaterHookEvent() throws {
+        let lastRead = now.addingTimeInterval(-600)
+        let workingSince = lastRead.addingTimeInterval(-1200)
+        let activity = HookActivity(lastEventAt: ["claude:s": lastRead.addingTimeInterval(30)])
+
+        let session = try merge(hook: hook(.working(since: workingSince)), activity: activity, agents: staleWait(lastRead: lastRead))
+
+        #expect(session.state == .working(since: workingSince))
         #expect(!session.waitObservedOnly)
+        #expect(session.freshness == .fresh)
         expectAgentsIdentity(session)
     }
 
-    @Test func staleAgentsStateStandsOverAnOlderHookState() throws {
+    @Test func staleAgentsStateStandsWhenTheHooksWereSilentSinceTheLastRead() throws {
         let lastRead = now.addingTimeInterval(-600)
-        var stale = agents(.working(since: now.addingTimeInterval(-900)))
-        stale.freshness = .stale(lastReceivedAt: lastRead)
+        let activity = HookActivity(lastEventAt: ["claude:s": lastRead.addingTimeInterval(-1)])
 
-        let session = try merge(hook: hook(.idle(since: lastRead.addingTimeInterval(-1))), agents: stale)
+        let session = try merge(
+            hook: hook(.working(since: lastRead.addingTimeInterval(-60))), activity: activity, agents: staleWait(lastRead: lastRead)
+        )
 
-        #expect(session.state == .working(since: now.addingTimeInterval(-900)))
+        #expect(session.state == .waiting(.permission, since: lastRead.addingTimeInterval(-300)))
+        #expect(session.freshness == .stale(lastReceivedAt: lastRead))
+    }
+
+    @Test func staleAgentsWaitShowsAsEndedAfterALaterSessionEnd() throws {
+        let lastRead = now.addingTimeInterval(-600)
+        let endedAt = lastRead.addingTimeInterval(45)
+        let activity = HookActivity(endedAt: ["claude:s": endedAt])
+
+        let session = try merge(hook: nil, activity: activity, agents: staleWait(lastRead: lastRead))
+
+        #expect(session.state == .idle(since: endedAt))
+        #expect(session.liveness == .noProcess(since: endedAt))
+        #expect(session.hasEndedProcess)
+        #expect(!session.waitObservedOnly)
+        #expect(session.freshness == .fresh)
+        #expect(SessionGroups.make([session]).requests.isEmpty)
+    }
+
+    @Test func sessionEndBeforeTheLastReadLeavesTheStaleViewAlone() throws {
+        let lastRead = now.addingTimeInterval(-600)
+        let activity = HookActivity(endedAt: ["claude:s": lastRead.addingTimeInterval(-5)])
+
+        let session = try merge(hook: nil, activity: activity, agents: staleWait(lastRead: lastRead))
+
+        #expect(session.state.isWaiting)
+        #expect(!session.hasEndedProcess)
     }
 
     @Test func staleAgentsSnapshotPastRetentionDropsOut() {

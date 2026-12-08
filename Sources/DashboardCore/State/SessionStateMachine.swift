@@ -48,6 +48,11 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         endedAt = endedAt.filter { $0.value >= cutoff }
     }
 
+    /// When each known session last had an event, and when ended ones ended.
+    var activity: HookActivity {
+        HookActivity(lastEventAt: entries.mapValues(\.lastEventAt), endedAt: endedAt)
+    }
+
     public func snapshots(at now: Date) -> [SessionSnapshot] {
         entries.values
             .compactMap { Self.snapshot(of: $0, at: now) }

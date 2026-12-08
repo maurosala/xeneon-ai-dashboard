@@ -25,6 +25,21 @@ struct SessionStateMachineTests {
                      kind: kind, isFromSubagent: true)
     }
 
+    @Test func activityTracksTheLastEventAndTheEnd() {
+        let working = machine(event(.toolStarted("Bash")), event(.toolStarted("Edit"), at: 40))
+        #expect(working.snapshots(at: t0.addingTimeInterval(41)).first?.state == .working(since: t0))
+        #expect(working.activity.lastEventAt == ["claude:s1": t0.addingTimeInterval(40)])
+        #expect(working.activity.endedAt.isEmpty)
+
+        let ended = machine(event(.toolStarted("Bash")), event(.ended, at: 50))
+        #expect(ended.activity.lastEventAt.isEmpty)
+        #expect(ended.activity.endedAt == ["claude:s1": t0.addingTimeInterval(50)])
+
+        let resumed = machine(event(.toolStarted("Bash")), event(.ended, at: 50), event(.started, at: 60))
+        #expect(resumed.activity.endedAt.isEmpty)
+        #expect(resumed.activity.lastEventAt == ["claude:s1": t0.addingTimeInterval(60)])
+    }
+
     @Test func permissionWaitLastsUntilTheBlockedWaitExpiry() {
         let machine = machine(event(.toolStarted("Bash")), event(permission(), at: 1))
         let before = machine.snapshots(at: t0.addingTimeInterval(1 + AppConstants.blockedWaitExpiry - 1)).first

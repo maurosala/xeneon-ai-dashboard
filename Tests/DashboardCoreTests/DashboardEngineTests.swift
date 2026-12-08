@@ -445,22 +445,42 @@ private struct AgentsReadFailure: Error {}
         #expect(restarted.sessions.isEmpty)
     }
 
-    @Test func newerHookStateWinsOverAStaleAgentsWait() async throws {
+    @Test func laterHookToolEventWinsOverAStaleAgentsWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(-30), extra: bash)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now.addingTimeInterval(-29))
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        _ = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(5), extra: bash)])
+
+        let state = try await engine.refresh(now: now.addingTimeInterval(6))
+
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .working(since: now.addingTimeInterval(-30)))
+        #expect(session.freshness == .fresh)
+        #expect(state.waitingCount == 0)
+        #expect(state.workingCount == 1)
+    }
+
+    @Test func laterSessionEndShowsAStaleAgentsWaitAsEnded() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
         let engine = try box.makeEngine()
         _ = try await engine.applyClaudeAgents(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now)
         _ = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
-        try box.appendHookEvents([
-            hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(5), extra: #","tool_name":"Bash""#),
-        ])
+        try box.appendHookEvents([hookLine("SessionEnd", session: "s1", at: now.addingTimeInterval(5))])
 
         let state = try await engine.refresh(now: now.addingTimeInterval(6))
 
         let session = try #require(state.sessions.first)
-        #expect(session.state == .working(since: now.addingTimeInterval(5)))
-        #expect(session.freshness == .stale(lastReceivedAt: now))
+        #expect(session.state == .idle(since: now.addingTimeInterval(5)))
+        #expect(session.liveness == .noProcess(since: now.addingTimeInterval(5)))
         #expect(state.waitingCount == 0)
+        #expect(state.workingCount == 0)
+        #expect(SessionGroups.make(state.sessions).inactive.map(\.sessionId) == ["s1"])
     }
 
     @Test func agentsReadsAreShownWhileAnIngestionPassRuns() async throws {

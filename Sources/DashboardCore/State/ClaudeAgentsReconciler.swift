@@ -83,7 +83,9 @@ public enum ClaudeAgentsReconciler {
         return .processAlive(pid: pid, startedAt: now)
     }
 
-    private static func departed(_ snapshot: SessionSnapshot, at now: Date) -> SessionSnapshot {
+    /// The snapshot of a session whose process is gone since `now` (and idle unless idle or failed already); one
+    /// already gone keeps its date. Fresh: the departure is known, not assumed.
+    static func departed(_ snapshot: SessionSnapshot, at now: Date) -> SessionSnapshot {
         if case .noProcess = snapshot.liveness { return refreshed(snapshot) }
         var gone = refreshed(snapshot)
         gone.liveness = .noProcess(since: now)

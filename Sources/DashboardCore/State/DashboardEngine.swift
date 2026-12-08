@@ -135,7 +135,9 @@ public actor DashboardEngine {
 
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
         let hookSessions = sessions.snapshots(at: now)
-        let merged = ClaudeSessionMerger.merge(hook: hookSessions, agents: Array(claudeAgents.sessions.values), now: now)
+        let merged = ClaudeSessionMerger.merge(
+            hook: hookSessions, activity: sessions.activity, agents: Array(claudeAgents.sessions.values), now: now
+        )
         let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
             .merging(reportedIntegrations) { _, reported in reported }
         return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,

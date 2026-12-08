@@ -5,32 +5,47 @@ import Foundation
 /// - agents win on state, except (Ruling R5) when agents say `.unknown` (the hook state stands) or `.idle` while the
 ///   hooks say `.ready` while the process lives (the ready answer stands: agents report a finished turn as idle; once
 ///   the process is gone the session stays idle);
-/// - a stale agents snapshot (the last read failed) no longer overrides a hook state that changed after the last valid
-///   read: the hooks kept working and know better;
 /// - hooks lend `lastAction`, and `project` when they have one (else the agents cwd's last component stays);
 /// - when both see the same kind of state, the earlier `since` (the hooks saw it start) wins and the wait is no
 ///   longer "observed only".
+///
+/// A stale agents snapshot (the reads are failing) yields to the hooks when they heard of the session after the last
+/// valid read (`HookActivity`): a session the hooks saw end shows as ended ("processo terminato", idle), one with a
+/// later hook event shows the hook state. The row then shows what the hooks know, so it is no longer flagged stale.
+/// An ended one drops out no later than the stale snapshot would have (it ended after the last valid read).
+///
 /// Hook sessions the agents never listed stay as they are (liveness `.unknown`); Codex sessions are untouched.
 /// At read time, a ready agents session becomes idle after `finishedWaitExpiry`, and dead ones past their retention
 /// are dropped.
 enum ClaudeSessionMerger {
-    static func merge(hook: [SessionSnapshot], agents: [SessionSnapshot], now: Date) -> [SessionSnapshot] {
+    static func merge(
+        hook: [SessionSnapshot], activity: HookActivity = HookActivity(), agents: [SessionSnapshot], now: Date
+    ) -> [SessionSnapshot] {
         let hookClaude = Dictionary(
             hook.filter { $0.provider == .claude }.map { ($0.sessionId, $0) }, uniquingKeysWith: { first, _ in first }
         )
         let listed = agents
             .filter { !ClaudeAgentsReconciler.isExpired($0, at: now) }
-            .map { merged($0, hook: hookClaude[$0.sessionId], now: now) }
+            .map { merged($0, hook: hookClaude[$0.sessionId], activity: activity, now: now) }
         let listedIds = Set(listed.map(\.sessionId))
         return listed + hook.filter { $0.provider != .claude || !listedIds.contains($0.sessionId) }
     }
 
-    private static func merged(_ agents: SessionSnapshot, hook: SessionSnapshot?, now: Date) -> SessionSnapshot {
+    private static func merged(
+        _ agents: SessionSnapshot, hook: SessionSnapshot?, activity: HookActivity, now: Date
+    ) -> SessionSnapshot {
+        if let endedAt = endedAfterLastRead(agents, activity: activity) {
+            return ClaudeAgentsReconciler.departed(agents, at: endedAt)
+        }
         var session = agents
         if let hook {
             session.lastAction = session.lastAction ?? hook.lastAction
             if !hook.project.isEmpty { session.project = hook.project }
-            if hookStateWins(hook.state, over: session) {
+            if heardAfterLastRead(agents, activity: activity) {
+                session.state = hook.state
+                session.waitObservedOnly = false
+                session.freshness = .fresh
+            } else if hookStateWins(hook.state, over: session) {
                 session.state = hook.state
                 session.waitObservedOnly = false
             }
@@ -41,8 +56,21 @@ enum ClaudeSessionMerger {
         return session
     }
 
+    /// When the hooks saw a stale session end after the last valid read.
+    private static func endedAfterLastRead(_ agents: SessionSnapshot, activity: HookActivity) -> Date? {
+        guard case .stale(let lastReceivedAt) = agents.freshness,
+              let endedAt = activity.endedAt[agents.id], endedAt > lastReceivedAt else { return nil }
+        return endedAt
+    }
+
+    /// The hooks had an event of a stale session after the last valid read.
+    private static func heardAfterLastRead(_ agents: SessionSnapshot, activity: HookActivity) -> Bool {
+        guard case .stale(let lastReceivedAt) = agents.freshness,
+              let lastEventAt = activity.lastEventAt[agents.id] else { return false }
+        return lastEventAt > lastReceivedAt
+    }
+
     private static func hookStateWins(_ hook: SessionState, over agents: SessionSnapshot) -> Bool {
-        if case .stale(let lastReceivedAt) = agents.freshness, hook.since > lastReceivedAt { return true }
         switch (hook, agents.state) {
         case (_, .unknown): return true
         case (.ready, .idle): return !agents.hasEndedProcess
