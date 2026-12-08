@@ -32,17 +32,19 @@ extension Theme {
         static let tagBorder: CGFloat = 1
     }
 
-    /// Glow of a waiting row, from rest (`pulse` 0) to peak (`pulse` 1): mockup `hotPulse`.
+    /// Glow of a waiting row (mockup `hotPulse`): fixed radii and colors at the mockup's peak, the whole glow
+    /// breathing from `restOpacity` (`pulse` 0, the mockup's rest strength) to `peakOpacity` (`pulse` 1).
     enum Pulse {
         static let outerWidth: CGFloat = 14
-        static let restOuterRadius: CGFloat = 10
-        static let peakOuterRadius: CGFloat = 20
-        static let restOuterOpacity = 0.22
-        static let peakOuterOpacity = 0.5
-        static let restInnerRadius: CGFloat = 11
-        static let peakInnerRadius: CGFloat = 17
-        static let restInnerOpacity = 0.10
-        static let peakInnerOpacity = 0.22
+        /// Between the mockup's rest (10) and peak (20).
+        static let outerRadius: CGFloat = 15
+        static let outerOpacity = 0.5
+        /// Between the mockup's rest (11) and peak (17).
+        static let innerRadius: CGFloat = 14
+        static let innerOpacity = 0.22
+        /// The mockup's rest opacities are about 45% of the peak ones (0.22 of 0.5, 0.10 of 0.22).
+        static let restOpacity = 0.45
+        static let peakOpacity = 1.0
     }
 
     /// Token chart and the text under it.

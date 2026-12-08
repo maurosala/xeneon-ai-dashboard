@@ -20,7 +20,8 @@ struct PhaseRotation<Content: View>: View {
     }
 }
 
-/// Breathing warm glow of a waiting row, outside and inside its border; radius and opacity follow `phase.pulse`.
+/// Breathing warm glow of a waiting row, outside and inside its border. Radii and colors are fixed, so the blurred
+/// layers are rendered once; only the stack's opacity follows `phase.pulse`, which just re-composites them.
 struct WaitingPulse: View {
     let scale: CGFloat
     @Environment(\.hudPhase) private var phase
@@ -29,24 +30,15 @@ struct WaitingPulse: View {
         let pulse = phase.pulse
         ZStack {
             Rectangle()
-                .stroke(
-                    Theme.Palette.hotPulse.opacity(mix(Theme.Pulse.restOuterOpacity, Theme.Pulse.peakOuterOpacity, pulse)),
-                    lineWidth: Theme.Pulse.outerWidth * scale
-                )
-                .blur(radius: mix(Theme.Pulse.restOuterRadius, Theme.Pulse.peakOuterRadius, pulse) * scale)
+                .stroke(Theme.Palette.hotPulse.opacity(Theme.Pulse.outerOpacity), lineWidth: Theme.Pulse.outerWidth * scale)
+                .blur(radius: Theme.Pulse.outerRadius * scale)
             Rectangle()
-                .strokeBorder(
-                    Theme.Palette.hotPulse.opacity(mix(Theme.Pulse.restInnerOpacity, Theme.Pulse.peakInnerOpacity, pulse)),
-                    lineWidth: Theme.Pulse.outerWidth * scale
-                )
-                .blur(radius: mix(Theme.Pulse.restInnerRadius, Theme.Pulse.peakInnerRadius, pulse) * scale)
+                .strokeBorder(Theme.Palette.hotPulse.opacity(Theme.Pulse.innerOpacity), lineWidth: Theme.Pulse.outerWidth * scale)
+                .blur(radius: Theme.Pulse.innerRadius * scale)
                 .clipShape(Rectangle())
         }
+        .opacity(Theme.Pulse.restOpacity + (Theme.Pulse.peakOpacity - Theme.Pulse.restOpacity) * pulse)
         .allowsHitTesting(false)
-    }
-
-    private func mix<Value: BinaryFloatingPoint>(_ rest: Value, _ peak: Value, _ pulse: Double) -> Value {
-        rest + (peak - rest) * Value(pulse)
     }
 }
 

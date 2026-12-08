@@ -4,15 +4,19 @@ import DashboardCore
 /// The HUD backdrop: dark base with a radial glow from below, a drifting grid, a falling scan band and fixed
 /// scanlines. The static layers are separate views so they are not redrawn when the phase moves; the moving ones
 /// only change an offset. Only the base (color and glow) follows `baseFillOpacity`, for the translucent window.
+///
+/// The grid drifts about 0.05 pt a frame: its offset is snapped to whole device pixels, so the masked grid layer
+/// changes (and is re-rendered) only when it has moved a full pixel, and its 1-pt lines never land between pixels.
 struct HUDBackground: View {
     let size: CGSize
     let scale: CGFloat
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
     @Environment(\.hudPhase) private var phase
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let cell = CGFloat(HUDTiming.gridCell) * scale
-        let drift = CGFloat(phase.gridOffsetFraction) * cell - cell
+        let drift = snappedToPixels(CGFloat(phase.gridOffsetFraction) * cell - cell)
         let band = Theme.Backdrop.scanBandHeight * scale
         ZStack(alignment: .topLeading) {
             BackgroundGlow()
@@ -32,6 +36,10 @@ struct HUDBackground: View {
         .frame(width: size.width, height: size.height)
         .clipped()
         .allowsHitTesting(false)
+    }
+
+    private func snappedToPixels(_ points: CGFloat) -> CGFloat {
+        (points * displayScale).rounded() / displayScale
     }
 }
 

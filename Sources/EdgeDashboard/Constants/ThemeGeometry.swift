@@ -32,6 +32,9 @@ extension Theme {
 
         // Bottom strip, inside the bottom padding: telemetry ticker and status note (import / stale data).
         static let tickerHeight: CGFloat = 20
+        /// Copies of the telemetry line laid end to end: enough to cover the widest wide-layout window at the
+        /// smallest scale.
+        static let tickerCopies = 8
         static let footerInset: CGFloat = 10
     }
 
