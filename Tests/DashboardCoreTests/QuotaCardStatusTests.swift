@@ -3,31 +3,51 @@ import Testing
 @testable import DashboardCore
 
 struct QuotaCardStatusTests {
+    private let now = Date(timeIntervalSince1970: 1_000_000)
+
     @Test func statusLineForEachIntegrationState() {
-        for hasReading in [false, true] {
-            #expect(QuotaCardStatus.make(status: .notInstalled, hasReading: hasReading) == .notInstalled)
-            #expect(QuotaCardStatus.make(status: .loginRequired, hasReading: hasReading) == .loginRequired)
-            #expect(QuotaCardStatus.make(status: .unsupportedVersion, hasReading: hasReading) == .unsupportedVersion)
-            #expect(QuotaCardStatus.make(status: .quotaNotApplicable, hasReading: hasReading) == .quotaNotApplicable)
-            #expect(QuotaCardStatus.make(status: .needsSetup, hasReading: hasReading) == .needsSetup)
-            #expect(QuotaCardStatus.make(status: .ready, hasReading: hasReading) == nil)
-            #expect(QuotaCardStatus.make(status: .disabled, hasReading: hasReading) == nil)
+        #expect(QuotaCardStatus.make(status: .notInstalled) == .notInstalled)
+        #expect(QuotaCardStatus.make(status: .loginRequired) == .loginRequired)
+        #expect(QuotaCardStatus.make(status: .unsupportedVersion) == .unsupportedVersion)
+        #expect(QuotaCardStatus.make(status: .quotaNotApplicable) == .quotaNotApplicable)
+        #expect(QuotaCardStatus.make(status: .needsSetup) == .needsSetup)
+        #expect(QuotaCardStatus.make(status: .ready) == nil)
+        #expect(QuotaCardStatus.make(status: .disabled) == nil)
+    }
+
+    /// Ruling R3: a missing CLI or a sign-in keeps the reading under the line; the other statuses replace it.
+    @Test func notInstalledAndLoginRequiredKeepAReading() {
+        #expect(QuotaCardStatus.notInstalled.keepsReading(hasReading: true))
+        #expect(QuotaCardStatus.loginRequired.keepsReading(hasReading: true))
+        for status in [QuotaCardStatus.notInstalled, .loginRequired, .unsupportedVersion, .quotaNotApplicable, .needsSetup] {
+            #expect(!status.keepsReading(hasReading: false))
+        }
+        for status in [QuotaCardStatus.unsupportedVersion, .quotaNotApplicable, .needsSetup] {
+            #expect(!status.keepsReading(hasReading: true))
         }
     }
 
-    @Test func onlyASignInPromptKeepsAnOldReading() {
-        #expect(QuotaCardStatus.showsReading(status: .loginRequired, hasReading: true))
-        #expect(!QuotaCardStatus.showsReading(status: .loginRequired, hasReading: false))
-        for status in [IntegrationStatus.notInstalled, .unsupportedVersion, .quotaNotApplicable, .needsSetup] {
-            #expect(!QuotaCardStatus.showsReading(status: status, hasReading: true))
-        }
-        #expect(QuotaCardStatus.showsReading(status: .ready, hasReading: true))
-        #expect(!QuotaCardStatus.showsReading(status: .ready, hasReading: false))
+    /// Ruling R3: Phase 1 showed a fresh Anthropic reading whatever the CLI; no `claude` binary must not hide it.
+    @Test func claudeNotInstalledKeepsAFreshAnthropicReading() throws {
+        let display = ProviderLimitDisplay(
+            fiveHour: .official(18, resetsAt: now.addingTimeInterval(3600)), weekly: .official(40, resetsAt: now),
+            source: .anthropicAPI, observedAt: now
+        )
+        let status = try #require(QuotaCardStatus.make(status: .notInstalled))
+
+        #expect(display.hasReading)
+        #expect(status.keepsReading(hasReading: display.hasReading))
+    }
+
+    @Test func aProviderNeverReadHasNoReading() {
+        let display = ProviderLimitDisplay(
+            fiveHour: .unavailable(recentEffectiveTokens: 0), weekly: .unavailable(recentEffectiveTokens: 0)
+        )
+        #expect(!display.hasReading)
+        #expect(QuotaCardStatus.make(status: .notInstalled)?.keepsReading(hasReading: display.hasReading) == false)
     }
 
     @Test func transientErrorKeepsReadingWithoutStatusLine() {
-        #expect(QuotaCardStatus.make(status: .transientError("timeout"), hasReading: true) == nil)
-        #expect(QuotaCardStatus.make(status: .transientError("timeout"), hasReading: false) == nil)
-        #expect(QuotaCardStatus.showsReading(status: .transientError("timeout"), hasReading: true))
+        #expect(QuotaCardStatus.make(status: .transientError("timeout")) == nil)
     }
 }

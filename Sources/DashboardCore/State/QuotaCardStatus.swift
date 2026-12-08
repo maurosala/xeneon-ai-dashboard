@@ -2,8 +2,10 @@
 ///
 /// - `.ready`, `.disabled` and `.transientError` have no line: the stale rules handle them (a failing read keeps the
 ///   last reading, which ages into "dati datati").
-/// - Every other status has its line whether or not an old reading exists, and the line replaces that reading;
-///   only `.loginRequired` keeps it, with the line beside it (`showsReading`).
+/// - Every other status has its line whether or not an old reading exists. Ruling R3: a missing CLI or a sign-in
+///   does not make a reading wrong, so `.notInstalled` and `.loginRequired` keep it, with the line under it (a fresh
+///   Anthropic reading shows even when no `claude` binary is found); `.unsupportedVersion`, `.quotaNotApplicable`
+///   and `.needsSetup` replace it.
 public enum QuotaCardStatus: Equatable, Sendable {
     case notInstalled
     case loginRequired
@@ -11,8 +13,7 @@ public enum QuotaCardStatus: Equatable, Sendable {
     case quotaNotApplicable
     case needsSetup
 
-    /// `hasReading` never changes the line: a status is shown even over an old reading (see `showsReading`).
-    public static func make(status: IntegrationStatus, hasReading: Bool) -> QuotaCardStatus? {
+    public static func make(status: IntegrationStatus) -> QuotaCardStatus? {
         switch status {
         case .ready, .disabled, .transientError: nil
         case .notInstalled: .notInstalled
@@ -23,10 +24,9 @@ public enum QuotaCardStatus: Equatable, Sendable {
         }
     }
 
-    /// Whether the card draws its reading: there is one, and the status has no line or asks only to sign in.
-    public static func showsReading(status: IntegrationStatus?, hasReading: Bool) -> Bool {
-        guard hasReading else { return false }
-        guard let status, let line = make(status: status, hasReading: hasReading) else { return true }
-        return line == .loginRequired
+    /// Whether the card still draws its reading above this line: only when there is one, and only for a status that
+    /// leaves it valid (Ruling R3).
+    public func keepsReading(hasReading: Bool) -> Bool {
+        hasReading && (self == .notInstalled || self == .loginRequired)
     }
 }

@@ -4,8 +4,8 @@ import DashboardCore
 /// One provider's quota card: the ring section on the selected window (remaining share, larger than the ring), the
 /// other window as a tappable secondary row, then the source and freshness line. A provider whose integration gives
 /// no reading (`QuotaCardStatus`: not installed, signed out, unsupported version, API account, needs setup) shows its
-/// status line under the name instead, or under its reading when it only needs a sign-in; one with no display at
-/// all, "nessuna lettura".
+/// status line under the name instead, or under its reading when the status leaves it valid (not installed, signed
+/// out: Ruling R3); one with no display at all, "nessuna lettura".
 struct QuotaCard: View {
     let provider: Provider
     let display: ProviderLimitDisplay?
@@ -30,10 +30,10 @@ struct QuotaCard: View {
                     color: Theme.Palette.provider(provider), now: now, scale: scale
                 ) { onSelect(selected.other) }
                 QuotaSourceLine(display: display, now: now, scale: scale)
-                if let statusLine { statusText(statusLine) }
+                if let status { statusText(Copy.quotaStatus(status, provider: provider)) }
             } else {
                 QuotaCardHeader(provider: provider, isDivergent: false, scale: scale)
-                statusText(statusLine ?? Copy.noReading)
+                statusText(status.map { Copy.quotaStatus($0, provider: provider) } ?? Copy.noReading)
             }
         }
         .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
@@ -44,15 +44,12 @@ struct QuotaCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// A reading was taken (an unavailable display has none).
-    private var hasReading: Bool { display?.observedAt != nil }
-
-    private var statusLine: String? { QuotaText.status(integration, provider: provider, hasReading: hasReading) }
+    private var status: QuotaCardStatus? { integration.flatMap(QuotaCardStatus.make) }
 
     /// The ring and rows: without a status line whenever there is a display (even with no reading yet, "—"); with
-    /// one only over a reading the status keeps (`QuotaCardStatus.showsReading`).
+    /// one only over a reading the status keeps (`QuotaCardStatus.keepsReading`).
     private var showsReadout: Bool {
-        statusLine == nil || QuotaCardStatus.showsReading(status: integration, hasReading: hasReading)
+        status?.keepsReading(hasReading: display?.hasReading ?? false) ?? true
     }
 
     private func statusText(_ text: String) -> some View {

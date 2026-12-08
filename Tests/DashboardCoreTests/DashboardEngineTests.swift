@@ -533,7 +533,9 @@ private struct AgentsReadFailure: Error {}
 
         let initial = try await engine.rebuild(now: now)
         #expect(initial.integrations[.antigravity] == .needsSetup)
-        #expect(initial.integrations[.codex] == .notInstalled)
+        // Ruling R4: no Codex status (no "Codex non trovato") before the app-server service reports.
+        #expect(initial.integrations[.codex] == nil)
+        #expect(initial.quotaProviders.contains(.codex))
         #expect(initial.integrations[.claude] == .ready)
 
         await engine.setIntegrationStatus(.notInstalled, for: .claude)
@@ -566,6 +568,20 @@ private struct AgentsReadFailure: Error {}
         #expect(failed.integrations[.codex] == .transientError(CodexAppServerError.timedOut.description))
         let signedOut = try await engine.applyCodexQuota(.account(.signedOut), now: now.addingTimeInterval(120))
         #expect(signedOut.integrations[.codex] == .loginRequired)
+    }
+
+    /// Ruling R4: before the first Codex outcome the card has no status line; the first outcome sets it.
+    @Test func codexHasNoCardStatusBeforeTheFirstOutcome() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+
+        let initial = try await engine.rebuild(now: now)
+        #expect(initial.integrations[.codex].flatMap(QuotaCardStatus.make) == nil)
+        #expect(initial.limits[.codex]?.hasReading == false)
+
+        let missing = try await engine.applyCodexQuota(.binaryMissing, now: now)
+        #expect(missing.integrations[.codex].flatMap(QuotaCardStatus.make) == .notInstalled)
     }
 
     @Test func agentsViewSurvivesARestart() async throws {

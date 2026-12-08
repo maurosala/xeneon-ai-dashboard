@@ -103,6 +103,9 @@ extension LimitDisplay {
 }
 
 extension ProviderLimitDisplay {
+    /// A reading was taken: a display of a provider never read (`unavailable` windows only) has none.
+    public var hasReading: Bool { observedAt != nil }
+
     /// The display of one window: the card's ring shows the chosen one, its secondary row the other.
     public func window(_ kind: LimitWindowKind) -> LimitDisplay {
         switch kind {

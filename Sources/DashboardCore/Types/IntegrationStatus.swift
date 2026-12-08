@@ -15,8 +15,11 @@ public enum IntegrationStatus: Equatable, Sendable {
 extension IntegrationStatus {
     /// Statuses before any explicit report: Claude is assumed readable (the app reports `notInstalled` when no binary
     /// is found, and every `claude agents` read reports its outcome); Codex is ready once any data of it is known,
-    /// otherwise `notInstalled` (nothing seen); Antigravity needs setup in phase 1.
+    /// otherwise it has no status until the app-server service reports one (Ruling R4: no "Codex non trovato" before
+    /// the first read; its card shows "nessuna lettura"); Antigravity needs setup in phase 1.
     public static func defaults(codexHasData: Bool) -> [Provider: IntegrationStatus] {
-        [.claude: .ready, .codex: codexHasData ? .ready : .notInstalled, .antigravity: .needsSetup]
+        var statuses: [Provider: IntegrationStatus] = [.claude: .ready, .antigravity: .needsSetup]
+        if codexHasData { statuses[.codex] = .ready }
+        return statuses
     }
 }
