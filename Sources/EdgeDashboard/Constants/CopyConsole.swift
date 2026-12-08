@@ -120,7 +120,8 @@ extension Copy {
     static let noProviders = "Nessun provider selezionato"
     static let openSettings = "Apri impostazioni"
     static let factReason = "Motivo"
-    static let factCommand = "Comando"
+    /// The tool a permission request is about: the hooks give its name only, not the command.
+    static let factTool = "Strumento"
     static let factLastAction = "Ultima attività"
     static let factFolder = "Cartella"
     static let factProcess = "Processo"

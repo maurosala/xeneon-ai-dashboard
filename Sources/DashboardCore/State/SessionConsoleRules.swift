@@ -40,9 +40,10 @@ extension SessionSnapshot {
         [project, name ?? ""].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? sessionId
     }
 
-    /// The command a permission request is about, when the hook gave one (the last tool started). Other waits have
-    /// no text of their own here: a question's last action is the tool before it, so the detail points to the app.
-    public var requestContent: String? {
+    /// The tool a permission request is about, when the hook gave one (the last tool started: a tool name such as
+    /// "Bash", never the command itself). Other waits have no text of their own here: a question's last action is the
+    /// tool before it, so the detail points to the app.
+    public var requestTool: String? {
         guard case .waiting(.permission, _) = state, let lastAction,
               !lastAction.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         return lastAction

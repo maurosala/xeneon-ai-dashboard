@@ -38,16 +38,16 @@ extension PreviewData {
             )
         }
         return [
-            claude("worker.zero-parser", .waiting(.permission, since: ago(6 * minute)), "Bash npm test",
+            claude("worker.zero-parser", .waiting(.permission, since: ago(6 * minute)), "Bash",
                    pid: 4242, started: 48 * minute),
-            claude("libro-prevenzione-bimbi", .waiting(.question, since: ago(4 * minute)), "Read capitolo-04.md",
+            claude("libro-prevenzione-bimbi", .waiting(.question, since: ago(4 * minute)), "Read",
                    pid: 4318, started: 2 * hour, observedOnly: true),
-            claude("proqot.com", .ready(since: ago(2 * minute)), "Edit index.html", pid: 4377, started: 35 * minute),
+            claude("proqot.com", .ready(since: ago(2 * minute)), "Edit", pid: 4377, started: 35 * minute),
             claude("tacticalwasp.com", .working(since: ago(minute)), "WebSearch", pid: 4401, started: 22 * minute,
                    name: "verifica SEO homepage"),
-            codex("pdf-order-reader", .working(since: ago(3 * minute)), "running tests"),
-            codex("radews.com", .idle(since: ago(hour + 5 * minute)), "Read README.md"),
-            claude("edge-dashboard", .idle(since: ago(40 * minute)), "Edit TopBar.swift",
+            codex("pdf-order-reader", .working(since: ago(3 * minute)), "shell"),
+            codex("radews.com", .idle(since: ago(hour + 5 * minute)), "apply_patch"),
+            claude("edge-dashboard", .idle(since: ago(40 * minute)), "Edit",
                    liveness: .noProcess(since: ago(40 * minute))),
             claude("nightly-report", .failed(since: ago(25 * minute)), nil, name: "report notturno"),
         ]

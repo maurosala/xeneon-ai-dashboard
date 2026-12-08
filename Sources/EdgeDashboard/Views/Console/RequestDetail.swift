@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// A session waiting for the user: project and agent, the state and how long it has waited, the reason, the command
+/// A session waiting for the user: project and agent, the state and how long it has waited, the reason, the tool
 /// when the hook gave one (otherwise where to find the content), and "Apri nell'app". No approve or answer controls:
 /// the dashboard only observes.
 struct RequestDetail: View {
@@ -17,8 +17,8 @@ struct RequestDetail: View {
             if case .waiting(let reason, _) = session.state {
                 DetailFact(label: Copy.factReason, text: Copy.waitReason(reason), scale: scale)
             }
-            if let command = session.requestContent {
-                DetailFact(label: Copy.factCommand, scale: scale) { CommandBox(text: command, scale: scale) }
+            if let tool = session.requestTool {
+                DetailFact(label: Copy.factTool, scale: scale) { CommandBox(text: tool, scale: scale) }
             } else {
                 Text(Copy.contentInSourceApp)
                     .hudMono(Theme.Detail.factValueFont, tracking: Theme.Detail.factValueTracking, scale: scale)
@@ -32,7 +32,7 @@ struct RequestDetail: View {
     }
 }
 
-/// The command of a permission request, in mono on a warm outlined strip.
+/// The tool of a permission request, in mono on a warm outlined strip.
 private struct CommandBox: View {
     let text: String
     let scale: CGFloat

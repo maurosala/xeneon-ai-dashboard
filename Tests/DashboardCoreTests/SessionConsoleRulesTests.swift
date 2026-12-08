@@ -110,19 +110,19 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(snapshot.title == "abc")
 }
 
-@Test func requestContentIsTheCommandOfAPermissionOnly() {
+@Test func requestToolIsTheToolOfAPermissionOnly() {
     var permission = session(.claude, "p", .waiting(.permission, since: t0))
-    permission.lastAction = "Bash npm test"
-    #expect(permission.requestContent == "Bash npm test")
+    permission.lastAction = "Bash"
+    #expect(permission.requestTool == "Bash")
     permission.lastAction = "  "
-    #expect(permission.requestContent == nil)
+    #expect(permission.requestTool == nil)
     // A question's last action is the tool before it, not the question: the text is in the app.
     var question = session(.claude, "q", .waiting(.question, since: t0))
-    question.lastAction = "Read README.md"
-    #expect(question.requestContent == nil)
+    question.lastAction = "Read"
+    #expect(question.requestTool == nil)
     var working = session(.claude, "k", .working(since: t0))
-    working.lastAction = "Bash ls"
-    #expect(working.requestContent == nil)
+    working.lastAction = "Bash"
+    #expect(working.requestTool == nil)
 }
 
 @Test func openablePIDNeedsALiveOrUnknownProcess() {
