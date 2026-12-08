@@ -18,6 +18,10 @@ public enum ClaudeIntegrationKeys {
     // Hook payload
     static let permissionKeyword = "permission"
     static let permissionNotificationType = "permission_prompt"
+    /// The only payload fields kept in `hook-events.jsonl` (Ruling R7): prompts and tool inputs are never stored.
+    static let keptPayloadFields: Set<String> = [
+        "session_id", "cwd", "hook_event_name", "tool_name", "message", "notification_type", "agent_id",
+    ]
 
     // Status-line stdin and the saved claude-limits.json
     static let rateLimits = "rate_limits"

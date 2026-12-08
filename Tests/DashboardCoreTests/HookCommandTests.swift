@@ -94,7 +94,23 @@ final class HookCommandTests {
         #expect(abs(event.timestamp.timeIntervalSinceNow) < 60)
         let raw = try #require(JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
         #expect(raw["event"] as? String == "Stop")
-        #expect(raw["payload"] as? String == "not json\nat all")
+        #expect((raw["payload"] as? [String: Any])?.isEmpty == true)   // free text is never stored
+    }
+
+    @Test func hookStoresOnlyTheFieldsTheDashboardReads() throws {
+        let payload: [String: Any] = [
+            "session_id": "s1", "cwd": "/a/p", "hook_event_name": "PreToolUse", "tool_name": "Bash",
+            "tool_input": ["command": "echo secret"], "prompt": "my private prompt", "transcript_path": "/x.jsonl",
+            "agent_id": "a1", "notification_type": "permission_prompt", "message": "m",
+        ]
+        #expect(try run(["hook", "PreToolUse"], stdin: JSONSerialization.data(withJSONObject: payload)).status == 0)
+
+        let text = try String(contentsOf: dataDir.appendingPathComponent("hook-events.jsonl"), encoding: .utf8)
+        let raw = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        let stored = try #require(raw["payload"] as? [String: Any])
+        #expect(Set(stored.keys) == ["session_id", "cwd", "hook_event_name", "tool_name", "agent_id", "notification_type", "message"])
+        #expect(!text.contains("secret") && !text.contains("private prompt"))
+        #expect(raw["ts"] is Double)
     }
 
     @Test func hookExitsZeroWhenDataDirUnwritable() throws {

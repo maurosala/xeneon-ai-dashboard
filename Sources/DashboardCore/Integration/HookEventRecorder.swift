@@ -1,6 +1,7 @@
 import Foundation
 
-/// Appends one `{"ts":…,"event":…,"payload":…}` line per hook call to `hook-events.jsonl`.
+/// Appends one `{"ts":…,"event":…,"payload":…}` line per hook call to `hook-events.jsonl`; the payload keeps only
+/// the fields the dashboard reads.
 public enum HookEventRecorder {
     private typealias K = ClaudeIntegrationKeys
     private static let filePermissions: mode_t = 0o600
@@ -12,14 +13,19 @@ public enum HookEventRecorder {
         try append(line, to: paths.hookEvents)
     }
 
-    /// Stdin that is not valid JSON is kept as a JSON string.
+    /// Only `ClaudeIntegrationKeys.keptPayloadFields` of the stdin object are kept (Ruling R7): never the prompt
+    /// or the tool input. Stdin that is not a JSON object keeps nothing (empty payload).
     static func line(event: String, stdin: Data, now: Date) throws -> Data {
-        let payload = (try? JSONSerialization.jsonObject(with: stdin, options: [.fragmentsAllowed]))
-            ?? String(decoding: stdin, as: UTF8.self)
+        let payload = trimmedPayload(stdin)
         let object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
         var data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
         data.append(K.lineSeparator)
         return data
+    }
+
+    private static func trimmedPayload(_ stdin: Data) -> [String: Any] {
+        guard let object = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any] else { return [:] }
+        return object.filter { K.keptPayloadFields.contains($0.key) }
     }
 
     private static func append(_ data: Data, to url: URL) throws {
