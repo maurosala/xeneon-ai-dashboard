@@ -1,0 +1,147 @@
+<style>
+  .edge{aspect-ratio:32/9;container-type:inline-size;background:#0b0d10;color:#e6e8eb;
+    font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;border-radius:10px;overflow:hidden;
+    font-size:.72cqw;line-height:1.25;position:relative;margin:8px 0 6px}
+  .edge *{box-sizing:border-box}
+  .lbl{font-size:.55cqw;letter-spacing:.08em;text-transform:uppercase;color:#8a919b}
+  .muted{color:#8a919b}
+  .ring{width:5.2cqw;height:5.2cqw;border-radius:50%;display:grid;place-items:center;flex:none}
+  .ring>div{width:4.1cqw;height:4.1cqw;border-radius:50%;background:#0b0d10;display:grid;place-items:center;
+    font-weight:600;font-size:.95cqw}
+  .bar{height:.45cqw;border-radius:1cqw;background:#1d2229;overflow:hidden}
+  .bar>i{display:block;height:100%;border-radius:1cqw}
+  .claude{--c:#d97757}.codex{--c:#5fa8ff}
+  .sess{display:flex;align-items:center;gap:.8cqw;padding:.55cqw .8cqw;border-radius:.5cqw;background:#13171c}
+  .dot{width:.6cqw;height:.6cqw;border-radius:50%;flex:none}
+  .wait{background:#2a1d0c;outline:.12cqw solid #f0a93b}
+  .wait .dot{background:#f0a93b;box-shadow:0 0 .8cqw #f0a93b}
+  .run .dot{background:#3ecf8e}
+  .idle .dot{background:#4a515a}
+  .tag{font-size:.55cqw;padding:.1cqw .45cqw;border-radius:.3cqw;background:#1d2229;color:#aab1ba}
+  .bars{display:flex;align-items:flex-end;gap:.35cqw;height:100%}
+  .bars>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:.1cqw}
+  .bars i{display:block;border-radius:.15cqw .15cqw 0 0}
+</style>
+
+<h2>Quale disposizione per lo Xeneon Edge?</h2>
+<p class="subtitle">Ogni riquadro è la striscia 2560×720 in scala. Dati finti. Clicca la lettera di quella che ti convince di più (o dimmi cosa mescolare).</p>
+
+<!-- ================= A ================= -->
+<div class="section">
+<div class="edge" style="display:grid;grid-template-columns:24% 1fr 30%;gap:1.2cqw;padding:1.4cqw">
+  <!-- limiti -->
+  <div style="display:flex;flex-direction:column;gap:1.2cqw">
+    <div class="lbl">Limiti abbonamento</div>
+    <div class="claude" style="display:flex;gap:1cqw;align-items:center">
+      <div class="ring" style="background:conic-gradient(var(--c) 0 62%,#1d2229 0)"><div>62%</div></div>
+      <div><b>Claude Max</b><br><span class="muted">5h · reset tra 1h 48m</span>
+        <div class="bar" style="width:8cqw;margin-top:.4cqw"><i style="width:34%;background:var(--c)"></i></div>
+        <span class="muted">settimana 34%</span></div>
+    </div>
+    <div class="codex" style="display:flex;gap:1cqw;align-items:center">
+      <div class="ring" style="background:conic-gradient(var(--c) 0 12%,#1d2229 0)"><div>12%</div></div>
+      <div><b>ChatGPT · Codex</b><br><span class="muted">5h · reset tra 3h 10m</span>
+        <div class="bar" style="width:8cqw;margin-top:.4cqw"><i style="width:9%;background:var(--c)"></i></div>
+        <span class="muted">settimana 9%</span></div>
+    </div>
+  </div>
+  <!-- sessioni -->
+  <div style="display:flex;flex-direction:column;gap:.5cqw;min-width:0">
+    <div class="lbl">Sessioni · <span style="color:#f0a93b">2 aspettano te</span> · 3 al lavoro</div>
+    <div class="sess wait"><span class="dot"></span><b>worker.zero-parser</b><span class="tag">Claude</span><span class="muted" style="flex:1">chiede permesso: Bash npm test</span><b style="color:#f0a93b">da 6m</b></div>
+    <div class="sess wait"><span class="dot"></span><b>proqot.com</b><span class="tag">Claude</span><span class="muted" style="flex:1">ha finito, attende istruzioni</span><b style="color:#f0a93b">da 2m</b></div>
+    <div class="sess run"><span class="dot"></span><b>libro-prevenzione-bimbi</b><span class="tag">Claude</span><span class="muted" style="flex:1">Edit capitolo-04.md</span><span class="muted">14m</span></div>
+    <div class="sess run"><span class="dot"></span><b>pdf-order-reader</b><span class="tag">Codex</span><span class="muted" style="flex:1">running tests</span><span class="muted">3m</span></div>
+    <div class="sess run"><span class="dot"></span><b>tacticalwasp.com</b><span class="tag">Claude</span><span class="muted" style="flex:1">WebSearch</span><span class="muted">1m</span></div>
+  </div>
+  <!-- statistiche -->
+  <div style="display:grid;grid-template-rows:auto 1fr auto;gap:.6cqw">
+    <div class="lbl">Token ultimi 14 giorni</div>
+    <div class="bars">
+      <div><i style="height:30%;background:#5fa8ff"></i><i style="height:20%;background:#d97757"></i></div>
+      <div><i style="height:10%;background:#5fa8ff"></i><i style="height:40%;background:#d97757"></i></div>
+      <div><i style="height:5%;background:#5fa8ff"></i><i style="height:55%;background:#d97757"></i></div>
+      <div><i style="height:0%;background:#5fa8ff"></i><i style="height:25%;background:#d97757"></i></div>
+      <div><i style="height:8%;background:#5fa8ff"></i><i style="height:35%;background:#d97757"></i></div>
+      <div><i style="height:0;background:#5fa8ff"></i><i style="height:10%;background:#d97757"></i></div>
+      <div><i style="height:0;background:#5fa8ff"></i><i style="height:5%;background:#d97757"></i></div>
+      <div><i style="height:12%;background:#5fa8ff"></i><i style="height:60%;background:#d97757"></i></div>
+      <div><i style="height:6%;background:#5fa8ff"></i><i style="height:70%;background:#d97757"></i></div>
+      <div><i style="height:4%;background:#5fa8ff"></i><i style="height:48%;background:#d97757"></i></div>
+      <div><i style="height:9%;background:#5fa8ff"></i><i style="height:52%;background:#d97757"></i></div>
+      <div><i style="height:2%;background:#5fa8ff"></i><i style="height:66%;background:#d97757"></i></div>
+      <div><i style="height:0;background:#5fa8ff"></i><i style="height:20%;background:#d97757"></i></div>
+      <div><i style="height:10%;background:#5fa8ff"></i><i style="height:45%;background:#d97757"></i></div>
+    </div>
+    <div class="muted">Oggi <b style="color:#e6e8eb">4,1M</b> · top: zero-parser 38%, proqot 22%</div>
+  </div>
+</div>
+<div class="options"><div class="option" data-choice="a" onclick="toggleSelect(this)"><div class="letter">A</div><div class="content">
+  <h3>Tre colonne fisse</h3><p>Limiti a sinistra, sessioni al centro, statistiche a destra. Tutto visibile sempre, niente da toccare.</p></div></div></div>
+</div>
+
+<!-- ================= B ================= -->
+<div class="section">
+<div class="edge" style="display:grid;grid-template-rows:auto 1fr;gap:1cqw;padding:1.2cqw 1.4cqw">
+  <!-- barra limiti sottile -->
+  <div style="display:flex;gap:2.5cqw;align-items:center">
+    <div class="claude" style="display:flex;gap:.7cqw;align-items:center;flex:1"><b>Claude</b>
+      <span class="muted">5h</span><div class="bar" style="flex:1"><i style="width:62%;background:var(--c)"></i></div><b>62%</b>
+      <span class="muted">sett.</span><div class="bar" style="flex:1"><i style="width:34%;background:var(--c)"></i></div><b>34%</b></div>
+    <div class="codex" style="display:flex;gap:.7cqw;align-items:center;flex:1"><b>Codex</b>
+      <span class="muted">5h</span><div class="bar" style="flex:1"><i style="width:12%;background:var(--c)"></i></div><b>12%</b>
+      <span class="muted">sett.</span><div class="bar" style="flex:1"><i style="width:9%;background:var(--c)"></i></div><b>9%</b></div>
+    <div class="muted">oggi <b style="color:#e6e8eb">4,1M tok</b></div>
+  </div>
+  <!-- sessioni come card grandi -->
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:.9cqw">
+    <div class="sess wait" style="flex-direction:column;align-items:flex-start;justify-content:space-between;padding:1cqw">
+      <div style="display:flex;gap:.6cqw;align-items:center"><span class="dot"></span><span style="color:#f0a93b;font-weight:600">ASPETTA TE · 6m</span></div>
+      <div style="font-size:1.15cqw;font-weight:700">worker.zero-parser</div>
+      <div class="muted">Permesso: Bash npm test</div><span class="tag">Claude · Opus</span></div>
+    <div class="sess wait" style="flex-direction:column;align-items:flex-start;justify-content:space-between;padding:1cqw">
+      <div style="display:flex;gap:.6cqw;align-items:center"><span class="dot"></span><span style="color:#f0a93b;font-weight:600">ASPETTA TE · 2m</span></div>
+      <div style="font-size:1.15cqw;font-weight:700">proqot.com</div>
+      <div class="muted">Ha finito, attende istruzioni</div><span class="tag">Claude · Sonnet</span></div>
+    <div class="sess run" style="flex-direction:column;align-items:flex-start;justify-content:space-between;padding:1cqw">
+      <div style="display:flex;gap:.6cqw;align-items:center"><span class="dot"></span><span style="color:#3ecf8e">AL LAVORO · 14m</span></div>
+      <div style="font-size:1.15cqw;font-weight:700">libro-prevenzione</div>
+      <div class="muted">Edit capitolo-04.md</div><span class="tag">Claude · Opus</span></div>
+    <div class="sess run" style="flex-direction:column;align-items:flex-start;justify-content:space-between;padding:1cqw">
+      <div style="display:flex;gap:.6cqw;align-items:center"><span class="dot"></span><span style="color:#3ecf8e">AL LAVORO · 3m</span></div>
+      <div style="font-size:1.15cqw;font-weight:700">pdf-order-reader</div>
+      <div class="muted">running tests</div><span class="tag">Codex</span></div>
+    <div class="sess idle" style="flex-direction:column;align-items:flex-start;justify-content:space-between;padding:1cqw">
+      <div style="display:flex;gap:.6cqw;align-items:center"><span class="dot"></span><span class="muted">FERMA · 1h</span></div>
+      <div style="font-size:1.15cqw;font-weight:700">tacticalwasp.com</div>
+      <div class="muted">ultima attività 10:42</div><span class="tag">Claude · Sonnet</span></div>
+  </div>
+</div>
+<div class="options"><div class="option" data-choice="b" onclick="toggleSelect(this)"><div class="letter">B</div><div class="content">
+  <h3>Sessioni protagoniste</h3><p>Le sessioni come card grandi, leggibili da lontano; quelle che aspettano te stanno sempre a sinistra. Limiti in una barra sottile in alto. Statistiche ridotte a un numero (lo storico andrebbe altrove).</p></div></div></div>
+</div>
+
+<!-- ================= C ================= -->
+<div class="section">
+<div class="edge" style="display:grid;grid-template-columns:22% 1fr;">
+  <!-- colonna allerta fissa -->
+  <div style="background:#2a1d0c;border-right:.15cqw solid #f0a93b;padding:1.4cqw;display:flex;flex-direction:column;justify-content:center;gap:.6cqw">
+    <div style="font-size:5cqw;font-weight:800;color:#f0a93b;line-height:1">2</div>
+    <div style="font-size:1cqw;font-weight:600">sessioni aspettano te</div>
+    <div class="muted">zero-parser · 6m<br>proqot.com · 2m</div>
+  </div>
+  <!-- pagine scorrevoli -->
+  <div style="padding:1.4cqw;display:grid;grid-template-rows:auto 1fr auto;gap:.8cqw">
+    <div style="display:flex;gap:1.5cqw" class="lbl"><span style="color:#e6e8eb;border-bottom:.12cqw solid #e6e8eb">Limiti</span><span>Sessioni</span><span>Statistiche</span><span style="margin-left:auto">← scorri col dito →</span></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw;align-items:center">
+      <div class="claude" style="display:flex;gap:.9cqw;align-items:center"><div class="ring" style="width:7cqw;height:7cqw;background:conic-gradient(var(--c) 0 62%,#1d2229 0)"><div style="width:5.6cqw;height:5.6cqw;font-size:1.3cqw">62%</div></div><div><b>Claude 5h</b><br><span class="muted">reset 1h 48m</span></div></div>
+      <div class="claude" style="display:flex;gap:.9cqw;align-items:center"><div class="ring" style="width:7cqw;height:7cqw;background:conic-gradient(var(--c) 0 34%,#1d2229 0)"><div style="width:5.6cqw;height:5.6cqw;font-size:1.3cqw">34%</div></div><div><b>Claude sett.</b><br><span class="muted">reset ven 09:00</span></div></div>
+      <div class="codex" style="display:flex;gap:.9cqw;align-items:center"><div class="ring" style="width:7cqw;height:7cqw;background:conic-gradient(var(--c) 0 12%,#1d2229 0)"><div style="width:5.6cqw;height:5.6cqw;font-size:1.3cqw">12%</div></div><div><b>Codex 5h</b><br><span class="muted">reset 3h 10m</span></div></div>
+      <div class="codex" style="display:flex;gap:.9cqw;align-items:center"><div class="ring" style="width:7cqw;height:7cqw;background:conic-gradient(var(--c) 0 9%,#1d2229 0)"><div style="width:5.6cqw;height:5.6cqw;font-size:1.3cqw">9%</div></div><div><b>Codex sett.</b><br><span class="muted">reset lun 11:30</span></div></div>
+    </div>
+    <div style="display:flex;gap:.4cqw;justify-content:center"><span class="dot" style="background:#e6e8eb"></span><span class="dot" style="background:#4a515a"></span><span class="dot" style="background:#4a515a"></span></div>
+  </div>
+</div>
+<div class="options"><div class="option" data-choice="c" onclick="toggleSelect(this)"><div class="letter">C</div><div class="content">
+  <h3>Allerta fissa + pagine</h3><p>A sinistra un riquadro sempre visibile con chi aspetta te. Il resto è a pagine (Limiti / Sessioni / Statistiche) che giri col dito o che ruotano da sole ogni N secondi. Più spazio per ogni cosa, ma non vedi tutto insieme.</p></div></div></div>
+</div>
