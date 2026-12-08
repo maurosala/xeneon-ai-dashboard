@@ -76,6 +76,38 @@ struct JSONLTailReaderTests {
         #expect(result.newOffset == 4)
     }
 
+    @Test func boundedReadStopsAtLastCompleteLineWithinLimit() throws {
+        let url = try makeTempFile("aaaa\nbbbb\ncccc\n")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let first = try JSONLTailReader.readNewLines(at: url, from: 0, maxBytes: 7)
+        #expect(first.lines == ["aaaa"])
+        #expect(first.newOffset == 5)
+        let second = try JSONLTailReader.readNewLines(at: url, from: first.newOffset, maxBytes: 7)
+        #expect(second.lines == ["bbbb"])
+        #expect(second.newOffset == 10)
+    }
+
+    @Test func boundedReadExtendsForLineLongerThanLimit() throws {
+        let url = try makeTempFile("abcdefgh\nx\n")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let result = try JSONLTailReader.readNewLines(at: url, from: 0, maxBytes: 3)
+        #expect(result.lines == ["abcdefgh"])
+        #expect(result.newOffset == 9)
+    }
+
+    @Test func firstLineIsReadAcrossChunks() throws {
+        let long = String(repeating: "x", count: 200_000)
+        let url = try makeTempFile("\(long)\nsecond\n")
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(try JSONLTailReader.readFirstLine(at: url) == long)
+    }
+
+    @Test func firstLineWithoutNewlineIsNil() throws {
+        let url = try makeTempFile("partial")
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(try JSONLTailReader.readFirstLine(at: url) == nil)
+    }
+
     @Test func missingFileThrows() {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("does-not-exist-\(UUID().uuidString).jsonl")

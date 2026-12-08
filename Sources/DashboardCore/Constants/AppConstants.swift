@@ -23,4 +23,13 @@ public enum AppConstants {
     public static let hookEventsFileName = "hook-events.jsonl"
     public static let claudeLimitsFileName = "claude-limits.json"
     public static let originalStatusLineFileName = "original-statusline.json"
+
+    // Ingestion
+    public static let jsonlExtension = "jsonl"
+    public static let codexRolloutPrefix = "rollout-"
+    /// `hook-events.jsonl` is rotated to `hook-events.jsonl.1` once more than this many bytes were consumed.
+    public static let hookLogRotationBytes: UInt64 = 5 * 1024 * 1024
+    public static let rotatedLogSuffix = ".1"
+    /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
+    public static let ingestReadChunkBytes = 16 * 1024 * 1024
 }
