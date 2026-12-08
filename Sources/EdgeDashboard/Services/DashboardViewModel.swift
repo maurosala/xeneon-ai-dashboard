@@ -9,7 +9,7 @@ import DashboardCore
 ///   reads and limits are shown while it runs (the first import takes a minute or more). The rebuild is requested
 ///   only once the pass is over, so its state is ordered after everything shown during the pass.
 /// - Clock tick (`AppConstants.clockTick`): updates `now` and asks the engine for a rebuild without ingesting,
-///   so durations and expiry (working → idle, finished → idle) move on even when no file changes.
+///   so durations and expiry (working → idle, finished → idle) move on even when no file changes or a pass runs.
 /// - Results are applied in the order they were requested, so a slow rebuild cannot overwrite a newer refresh.
 ///   A result equal to the shown state changes nothing, so the 2 s `claude agents` reads redraw only on news.
 /// - `visibleState` is `state` for `visibleProviders` (`VisibleProjection`); `detail` is resolved on it by
@@ -141,8 +141,7 @@ final class DashboardViewModel {
 
     private func tick() async {
         now = Date()
-        // A running refresh publishes a fresh state itself; rebuilding meanwhile would only queue behind it.
-        guard refreshTask == nil else { return }
+        // Also while a pass runs: the engine is free meanwhile, so expiry keeps moving during a long import.
         await update { engine, now in try await engine.rebuild(now: now) }
     }
 
