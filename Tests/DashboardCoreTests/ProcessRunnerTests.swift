@@ -5,6 +5,20 @@ import Testing
 struct ProcessRunnerTests {
     private let shell = URL(fileURLWithPath: "/bin/sh")
 
+    private func printedPid(_ result: ProcessResult) -> pid_t? {
+        pid_t(String(decoding: result.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Polls `kill(pid, 0)` until it fails with ESRCH (an orphan is reaped by launchd shortly after it dies).
+    private func isGone(_ pid: pid_t, within seconds: TimeInterval = 2) async -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while Date() < deadline {
+            if kill(pid, 0) != 0, errno == ESRCH { return true }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return false
+    }
+
     @Test func capturesStdoutAndStderrSeparately() async {
         let result = await ProcessRunner.run(
             executable: shell, arguments: ["-c", "printf out; printf err >&2; exit 3"], timeout: 5, outputLimit: 1024
@@ -25,14 +39,32 @@ struct ProcessRunnerTests {
         #expect(String(decoding: result.stdout, as: UTF8.self) == "$HOME ; *\n")
     }
 
-    @Test func timeoutKillsAndReports() async {
+    @Test func timeoutKillsAndReports() async throws {
         let started = Date()
+        // `exec` keeps the pid printed by the shell: it becomes the sleep itself.
         let result = await ProcessRunner.run(
-            executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["5"], timeout: 0.2, outputLimit: 1024
+            executable: shell, arguments: ["-c", "echo $$; exec /bin/sleep 5"], timeout: 0.2, outputLimit: 1024
         )
 
         #expect(result.timedOut)
         #expect(Date().timeIntervalSince(started) < 2)
+        let pid = try #require(printedPid(result))
+        #expect(await isGone(pid))
+    }
+
+    /// The shell and its background sleep ignore SIGTERM (an ignored signal is inherited), so only a SIGKILL sent to
+    /// the whole group ends the grandchild, which would otherwise keep the pipes open.
+    @Test func timeoutKillsTheWholeProcessGroup() async throws {
+        let script = "trap '' TERM; /bin/sleep 30 & echo $!; wait"
+        let started = Date()
+        let result = await ProcessRunner.run(
+            executable: shell, arguments: ["-c", script], timeout: 0.2, outputLimit: 1024
+        )
+
+        #expect(result.timedOut)
+        #expect(Date().timeIntervalSince(started) < 2)
+        let grandchild = try #require(printedPid(result))
+        #expect(await isGone(grandchild))
     }
 
     @Test func outputLimitTruncates() async {

@@ -54,8 +54,11 @@ struct ClaudeAgentsReconcilerTests {
         #expect(WaitReason.permission.isApproval && WaitReason.sandbox.isApproval)
         #expect(!WaitReason.question.isApproval && !WaitReason.dialog.isApproval)
 
+        // `waiting` is evidence the session is blocked on the user; only the reason is missing: an answer is awaited.
         let unknown = reconcile([interactive("s", .waiting, waitingFor: .unknown)])
-        #expect(unknown["s"]?.state == .unknown(since: now))
+        #expect(unknown["s"]?.state == .waiting(.question, since: now))
+        let absent = reconcile([interactive("s", .waiting)])
+        #expect(absent["s"]?.state == .waiting(.question, since: now))
     }
 
     @Test func carriesProcessNameAndCwd() throws {

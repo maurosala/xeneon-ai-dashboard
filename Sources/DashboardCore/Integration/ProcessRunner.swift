@@ -6,7 +6,7 @@ public struct ProcessResult: Equatable, Sendable {
     public let status: Int32
     public let stdout: Data
     public let stderr: Data
-    /// The deadline passed: the process got SIGTERM, then SIGKILL.
+    /// The deadline passed: the process group got SIGTERM, then SIGKILL.
     public let timedOut: Bool
     /// stdout or stderr went past the output limit and was cut.
     public let truncated: Bool
@@ -24,7 +24,7 @@ public struct ProcessResult: Equatable, Sendable {
 ///
 /// - The blocking work happens on a GCD thread, never on the cooperative pool; the caller just awaits.
 /// - stdout and stderr are separate pipes, each read on its own thread, so a full pipe cannot deadlock the child.
-/// - On timeout the process gets SIGTERM, then SIGKILL after `AppConstants.credentialReadKillGrace`.
+/// - On timeout the process group gets SIGTERM, then SIGKILL after `AppConstants.credentialReadKillGrace`.
 /// - Each stream keeps at most `outputLimit` bytes; anything after is read and dropped, and `truncated` is set.
 /// - Never throws: a launch failure gives `launchFailureStatus` with the reason in `stderr`.
 public enum ProcessRunner {
@@ -81,13 +81,21 @@ public enum ProcessRunner {
         )
     }
 
-    /// SIGTERM, then SIGKILL if the process is still there after the grace period.
+    /// SIGTERM to the whole process group, then SIGKILL to it after the grace period, like `ShellCommandRunner`:
+    /// `Process` makes the child a group leader (pgid == pid), so no grandchild outlives the deadline holding the pipes.
+    /// SIGKILL goes to the group even when the child has exited, for members that ignored SIGTERM.
     private static func stop(_ process: Process, exited: DispatchSemaphore) {
-        process.terminate()
-        if exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace) == .timedOut {
-            kill(process.processIdentifier, SIGKILL)   // ESRCH if it exited meanwhile: harmless
-            _ = exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace)
-        }
+        let pid = process.processIdentifier
+        send(SIGTERM, toGroupOf: pid, process: process)
+        let hasExited = exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace) == .success
+        send(SIGKILL, toGroupOf: pid, process: process)
+        if !hasExited { _ = exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace) }
+    }
+
+    /// The group first; the pid alone only while the child still runs (a reaped pid may belong to someone else).
+    /// ESRCH from the group means no member is left: harmless.
+    private static func send(_ signal: Int32, toGroupOf pid: pid_t, process: Process) {
+        if kill(-pid, signal) != 0, process.isRunning { kill(pid, signal) }
     }
 
     private static func failure(_ reason: String) -> ProcessResult {

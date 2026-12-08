@@ -1,14 +1,15 @@
 import Foundation
 
 /// The `claude agents` mapping table (Global Constraints). A background `state` wins over `status`; an unknown or
-/// missing value, or a wait for something unknown, is `.unknown`.
+/// missing value is `.unknown`. `waiting` with an unknown or missing `waitingFor` is still a wait (it is evidence the
+/// session is blocked on the user; only the reason is missing): an answer is awaited (`.question`).
 enum ClaudeAgentsMapping {
     static func state(of entry: ClaudeAgentEntry, at now: Date) -> SessionState {
         if let state = entry.state { return taskState(state, at: now) }
         switch entry.status {
         case .busy: return .working(since: now)
         case .idle: return .idle(since: now)
-        case .waiting: return entry.waitingFor.flatMap(waitReason).map { .waiting($0, since: now) } ?? .unknown(since: now)
+        case .waiting: return .waiting(entry.waitingFor.flatMap(waitReason) ?? .question, since: now)
         case .unknown, nil: return .unknown(since: now)
         }
     }
