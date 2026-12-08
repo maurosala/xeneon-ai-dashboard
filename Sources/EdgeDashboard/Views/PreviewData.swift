@@ -14,6 +14,9 @@ enum PreviewData {
         from: DateComponents(year: 2026, month: 12, day: 8, hour: 15, minute: 12)
     ) ?? Date(timeIntervalSinceReferenceDate: 0)
 
+    /// Last read of the Anthropic limits shown by the ticker ("ANTHROPIC 14:47").
+    static let anthropicUpdatedAt = ago(25 * minute)
+
     /// Mockup bar heights (Claude, Codex), oldest day first.
     private static let barHeights: [(claude: Int, codex: Int)] = [
         (20, 30), (40, 10), (55, 5), (25, 0), (35, 8), (10, 0), (5, 0),

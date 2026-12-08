@@ -1,22 +1,47 @@
 import SwiftUI
 import DashboardCore
 
-/// Colors, base sizes and type scale. Sizes are for the 2560×720 Edge strip at scale 1;
-/// views multiply them by `LayoutMetrics.scale`.
+/// Colors, opacities and type of the holographic HUD (mockup "B · Vivo"). Sizes live in `ThemeGeometry.swift`;
+/// they are for the 2560×720 Edge strip at scale 1 and views multiply them by `LayoutMetrics.scale`.
 enum Theme {
     enum Palette {
-        static let background = Color(hex: 0x0B0D10)
-        static let surface = Color(hex: 0x13171C)
-        static let track = Color(hex: 0x1D2229)
-        static let textPrimary = Color(hex: 0xE6E8EB)
-        static let textMuted = Color(hex: 0x8A919B)
-        static let tagText = Color(hex: 0xAAB1BA)
-        static let claude = Color(hex: 0xD97757)
-        static let codex = Color(hex: 0x5FA8FF)
-        static let waiting = Color(hex: 0xF0A93B)
-        static let waitingSurface = Color(hex: 0x2A1D0C)
-        static let working = Color(hex: 0x3ECF8E)
-        static let idle = Color(hex: 0x4A515A)
+        // Base colors
+        static let background = Color(hex: 0x02070D)
+        /// Radial glow rising from the bottom center of the background.
+        static let backgroundGlow = Color(hex: 0x06283A)
+        static let cyan = Color(hex: 0x2FD8FF)
+        static let ice = Color(hex: 0x8FF3FF)
+        static let violet = Color(hex: 0xA98BFF)
+        /// The only warm color: reserved for "aspetta te".
+        static let hot = Color(hex: 0xFF9A3C)
+        static let hotGlow = Color(hex: 0xFF8C28).opacity(Opacity.hotGlow)
+        /// Corner brackets of a waiting panel.
+        static let hotBracket = Color(hex: 0xFFD2A0)
+        static let scanlineShade = Color.black
+
+        // Text
+        static let textPrimary = Color(hex: 0xDFF9FF)
+        static let textMuted = Color(hex: 0xBEEBFF).opacity(Opacity.secondaryText)
+        /// Section labels and the counts beside them.
+        static let label = cyan
+        static let labelGlow = cyan.opacity(Opacity.labelGlow)
+        static let ticker = cyan.opacity(Opacity.ticker)
+
+        // HUD pieces
+        static let gridLine = cyan.opacity(Opacity.gridLine)
+        static let bracket = ice
+        static let scanBand = cyan.opacity(Opacity.scanBand)
+
+        // Meaning
+        static let claude = ice
+        static let codex = violet
+        static let working = cyan
+        static let waiting = hot
+        /// Idle marker; Task 3 draws the whole idle row at `Opacity.idleRow`.
+        static let idle = textMuted
+        /// Unfilled part of rings and bars.
+        static let track = cyan.opacity(Opacity.track)
+        static let tagText = textMuted
 
         static func provider(_ provider: Provider) -> Color {
             switch provider {
@@ -26,40 +51,26 @@ enum Theme {
         }
     }
 
-    enum Size {
-        static let padding: CGFloat = 36
-        static let columnGap: CGFloat = 30
-        static let sectionGap: CGFloat = 30
-        static let labelGap: CGFloat = 16
-        static let ringDiameter: CGFloat = 130
-        static let ringLineWidth: CGFloat = 14
-        static let ringTextGap: CGFloat = 26
-        static let textLineGap: CGFloat = 6
-        static let weeklyBarWidth: CGFloat = 205
-        static let weeklyBarHeight: CGFloat = 12
-        static let rowHeight: CGFloat = 64
-        static let rowSpacing: CGFloat = 12
-        static let rowPadding: CGFloat = 22
-        static let rowItemGap: CGFloat = 20
-        /// Longest a project name may grow before truncating, so the action text keeps room.
-        static let projectMaxWidth: CGFloat = 520
-        /// Room always left to the action text (enough for a few letters and the ellipsis).
-        static let detailMinWidth: CGFloat = 80
-        static let cornerRadius: CGFloat = 13
-        static let dot: CGFloat = 15
-        static let waitingStroke: CGFloat = 3
-        static let waitingGlow: CGFloat = 10
-        static let tagPaddingH: CGFloat = 11
-        static let tagPaddingV: CGFloat = 3
-        static let tagCorner: CGFloat = 8
-        static let overflowHeight: CGFloat = 26
-        static let barCorner: CGFloat = 4
-        static let legendDot: CGFloat = 12
-        static let legendGap: CGFloat = 8
-        /// Statistics block height in the single-column layout.
-        static let narrowStatsHeight: CGFloat = 340
-        /// Distance of the status note (import / stale data) from the window corner.
-        static let statusNoteInset: CGFloat = 10
+    /// Opacities of the mockup's rgba() colors and layers.
+    enum Opacity {
+        static let secondaryText = 0.55
+        static let labelGlow = 0.35
+        static let hotGlow = 0.55
+        static let ticker = 0.45
+        static let gridLine = 0.10
+        /// The grid layer as a whole, on top of the line color.
+        static let gridLayer = 0.45
+        static let scanBand = 0.07
+        static let scanlineShade = 0.55
+        /// The scanlines layer as a whole.
+        static let scanlines = 0.18
+        static let track = 0.14
+        static let idleRow = 0.5
+    }
+
+    enum FontName {
+        /// DIN Alternate ships only in Bold on macOS.
+        static let display = "DINAlternate-Bold"
     }
 
     enum FontSize {
@@ -69,6 +80,14 @@ enum Theme {
         static let tag: CGFloat = 15
         static let ringValue: CGFloat = 30
         static let todayValue: CGFloat = 30
+        static let ticker: CGFloat = 13
+    }
+
+    /// Letter spacing of uppercase mono text, as a fraction of its size (em).
+    enum Tracking {
+        static let label: CGFloat = 0.32
+        static let tag: CGFloat = 0.24
+        static let ticker: CGFloat = 0.3
     }
 
     /// Column proportions of the layouts (fractions of the content width or height).
@@ -90,14 +109,26 @@ enum Theme {
     /// Rings start filling from 12 o'clock.
     static let ringStartDegrees: Double = -90
 
-    /// Letter spacing of the uppercase section labels, as a fraction of their size (0.08em).
-    static let labelTrackingEm: CGFloat = 0.08
+    /// Letter spacing in points for `em` at a base font size and layout scale.
+    static func tracking(_ em: CGFloat, size: CGFloat, scale: CGFloat) -> CGFloat {
+        em * size * scale
+    }
 }
 
 extension Font {
     /// System font at a base size multiplied by the layout scale.
     static func dashboard(_ size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size * scale, weight: weight)
+    }
+
+    /// DIN Alternate Bold, for names and large numbers.
+    static func hudDisplay(size: CGFloat, scale: CGFloat) -> Font {
+        .custom(Theme.FontName.display, fixedSize: size * scale)
+    }
+
+    /// SF Mono, for labels, tags, metadata and times (uppercase, tracked: see `Theme.Tracking`).
+    static func hudMono(size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size * scale, weight: weight, design: .monospaced)
     }
 }
 

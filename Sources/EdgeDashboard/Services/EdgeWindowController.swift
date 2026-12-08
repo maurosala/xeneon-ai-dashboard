@@ -5,11 +5,12 @@ import DashboardCore
 /// The one dashboard window, restyled for the current mode (spec §6).
 /// `.edge`: borderless over the whole Edge screen, on every Space. `.window`: a normal resizable window whose
 /// frame is remembered under `ShellSettings.windowAutosaveName`. Closing it only hides it.
+/// `animationGate` follows this window's visibility, so the HUD clock stops while it cannot be seen.
 @MainActor
 final class EdgeWindowController {
     private let window: NSWindow
 
-    init(rootView: some View) {
+    init(rootView: some View, animationGate: AnimationGate) {
         window = NSWindow(
             contentRect: NSRect(origin: .zero, size: ShellSettings.windowDefaultSize),
             styleMask: ShellSettings.windowStyle, backing: .buffered, defer: false
@@ -18,6 +19,7 @@ final class EdgeWindowController {
         window.title = Copy.appName
         window.backgroundColor = .black
         window.contentView = NSHostingView(rootView: rootView)
+        animationGate.track(window)
     }
 
     /// Restyles the window for `mode` and shows it, activating the app only when `activates`.

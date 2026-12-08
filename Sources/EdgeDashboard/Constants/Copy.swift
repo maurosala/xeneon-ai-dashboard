@@ -16,6 +16,8 @@ enum Copy {
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"
     static let separator = " · "
+    /// Between a section title and its counts: "Sessioni // 2 aspettano te".
+    static let labelSeparator = " // "
     static let chartDayAxis = "Giorno"
     static let chartTokensAxis = "Token"
 

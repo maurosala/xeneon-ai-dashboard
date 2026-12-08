@@ -33,7 +33,11 @@ enum PreviewRenderer {
     }
 
     private static func render(_ state: DashboardState, size: CGSize, to url: URL) throws {
-        let view = DashboardView(state: state, now: PreviewData.referenceDate)
+        // No clock: the still frame (phase 0), so the snapshots are reproducible.
+        let view = DashboardView(
+            state: state, now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
+        )
+            .environment(\.hudPhase, .still)
             .frame(width: size.width, height: size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale

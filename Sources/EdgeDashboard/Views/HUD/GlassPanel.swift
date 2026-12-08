@@ -1,0 +1,96 @@
+import SwiftUI
+
+extension View {
+    /// Glass panel behind the view: tinted border, light gradient fill, soft glow and two luminous corner brackets
+    /// (top left, bottom right). Pass `Theme.Palette.waiting` for "aspetta te" rows: warm, brighter, full border.
+    func glassPanel(tint: Color = Theme.Palette.cyan, scale: CGFloat) -> some View {
+        modifier(GlassPanel(style: GlassStyle(tint: tint), scale: scale))
+    }
+}
+
+/// Colors and opacities of one glass panel, derived from its tint.
+struct GlassStyle {
+    let tint: Color
+    let bracket: Color
+    let borderOpacity: Double
+    let fillStartOpacity: Double
+    let fillEndOpacity: Double
+    let glowOpacity: Double
+    /// Cool panels fade diagonally, hot ones left to right (mockup).
+    let fillStart: UnitPoint
+    let fillEnd: UnitPoint
+
+    init(tint: Color) {
+        self.tint = tint
+        if tint == Theme.Palette.waiting {
+            bracket = Theme.Palette.hotBracket
+            borderOpacity = Theme.Glass.hotBorderOpacity
+            fillStartOpacity = Theme.Glass.hotFillStartOpacity
+            fillEndOpacity = Theme.Glass.hotFillEndOpacity
+            glowOpacity = Theme.Glass.hotGlowOpacity
+            fillStart = .leading
+            fillEnd = .trailing
+        } else {
+            bracket = Theme.Palette.bracket
+            borderOpacity = Theme.Glass.coolBorderOpacity
+            fillStartOpacity = Theme.Glass.coolFillStartOpacity
+            fillEndOpacity = Theme.Glass.coolFillEndOpacity
+            glowOpacity = Theme.Glass.coolGlowOpacity
+            fillStart = .topLeading
+            fillEnd = .bottomTrailing
+        }
+    }
+}
+
+struct GlassPanel: ViewModifier {
+    let style: GlassStyle
+    let scale: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .background { fill }
+            .overlay { border }
+            .overlay { brackets }
+    }
+
+    private var fill: some View {
+        ZStack {
+            Rectangle()
+                .stroke(style.tint.opacity(style.glowOpacity), lineWidth: Theme.Glass.glowWidth * scale)
+                .blur(radius: Theme.Glass.glowBlur * scale)
+            Rectangle().fill(LinearGradient(
+                colors: [style.tint.opacity(style.fillStartOpacity), style.tint.opacity(style.fillEndOpacity)],
+                startPoint: style.fillStart, endPoint: style.fillEnd
+            ))
+        }
+    }
+
+    private var border: some View {
+        Rectangle().strokeBorder(style.tint.opacity(style.borderOpacity), lineWidth: Theme.Glass.borderWidth * scale)
+    }
+
+    /// Just outside the border, like the mockup's `top: -2px; left: -2px` brackets.
+    private var brackets: some View {
+        let lineWidth = Theme.Glass.bracketLineWidth * scale
+        return CornerBrackets(length: Theme.Glass.bracketLength * scale)
+            .stroke(style.bracket, style: StrokeStyle(lineWidth: lineWidth, lineCap: .square))
+            .padding(-lineWidth / 2)
+            .shadow(color: style.tint, radius: Theme.Glass.bracketGlow * scale)
+    }
+}
+
+/// Two L-shaped corners: top left and bottom right.
+struct CornerBrackets: Shape {
+    let length: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY + length))
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.minX + length, y: rect.minY))
+        path.move(to: CGPoint(x: rect.maxX - length, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - length))
+        return path
+    }
+}

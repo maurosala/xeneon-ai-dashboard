@@ -2,7 +2,7 @@ import AppKit
 import DashboardCore
 
 /// Wires the app shell: the dashboard window and its mode, screen changes, the display-awake assertion,
-/// file watching and refreshes. State shown by the menu bar is observable.
+/// the animation gate, file watching and refreshes. State shown by the menu bar is observable.
 @MainActor
 @Observable
 final class AppController {
@@ -12,6 +12,8 @@ final class AppController {
 
     let viewModel = DashboardViewModel()
     let usagePoller: AnthropicUsagePoller
+    /// Runs the HUD clock only while the dashboard can be seen; Task 4 sets its style from the settings.
+    let animationGate = AnimationGate()
 
     init() {
         let model = viewModel
@@ -35,7 +37,11 @@ final class AppController {
         usagePoller.start()
         setKeepsDisplaysAwake(true)
 
-        windowController = EdgeWindowController(rootView: DashboardScreen(model: viewModel))
+        animationGate.start()
+        windowController = EdgeWindowController(
+            rootView: DashboardScreen(model: viewModel, usagePoller: usagePoller, animationGate: animationGate),
+            animationGate: animationGate
+        )
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -53,6 +59,7 @@ final class AppController {
         screenObserver = nil
         safetyTask?.cancel()
         usagePoller.stop()
+        animationGate.stop()
         fileWatcher?.stop()
         viewModel.stop()
         wakeAssertion.release()

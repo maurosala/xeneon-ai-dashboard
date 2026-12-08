@@ -45,6 +45,16 @@ public enum UsagePollStatus: Equatable, Sendable {
         if case .updated = self { return nil }
         return lastSuccess
     }
+
+    /// Time of the newest stored answer, for the telemetry line ("ANTHROPIC 15:47"): the update itself while the
+    /// status is one, otherwise the last success the menu shows. `nil` while the poll is disabled.
+    public func latestUpdate(lastSuccess: Date?) -> Date? {
+        switch self {
+        case .disabled: nil
+        case .updated(let date): date
+        default: lastUpdateToShow(lastSuccess: lastSuccess)
+        }
+    }
 }
 
 /// When the limits were last updated, relative to now: "09:05" today, yesterday, or on "30/11".

@@ -17,7 +17,7 @@ struct SessionsColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
-            SectionLabel(parts: headerParts, scale: scale)
+            header
             GeometryReader { proxy in rows(fitting: proxy.size) }
                 .frame(height: huggingHeight)
         }
@@ -52,16 +52,23 @@ struct SessionsColumn: View {
             .frame(height: overflowHeight)
     }
 
-    private var headerParts: [SectionLabel.Part] {
-        let counts = state.headerCounts(for: filter).map(Self.part)
-        return filter == .all ? [SectionLabel.Part(text: Copy.sessionsTitle)] + counts : counts
+    /// "SESSIONI // 2 ASPETTANO TE · 3 AL LAVORO"; the waiting count is hot only when someone waits.
+    private var header: SectionLabel {
+        let counts = state.headerCounts(for: filter)
+        let waiting = counts.first { $0.kind == .waiting && $0.value > 0 }
+        return SectionLabel(
+            title: filter == .all ? Copy.sessionsTitle : nil,
+            hot: waiting.map { Copy.waitingCount($0.value) },
+            rest: counts.filter { $0 != waiting }.map(Self.text),
+            scale: scale
+        )
     }
 
-    private static func part(_ count: SessionCount) -> SectionLabel.Part {
+    private static func text(_ count: SessionCount) -> String {
         switch count.kind {
-        case .waiting: SectionLabel.Part(text: Copy.waitingCount(count.value), color: Theme.Palette.waiting)
-        case .working: SectionLabel.Part(text: Copy.workingCount(count.value))
-        case .idle: SectionLabel.Part(text: Copy.idleCount(count.value))
+        case .waiting: Copy.waitingCount(count.value)
+        case .working: Copy.workingCount(count.value)
+        case .idle: Copy.idleCount(count.value)
         }
     }
 }

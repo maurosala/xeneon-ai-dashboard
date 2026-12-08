@@ -37,7 +37,7 @@ struct SessionRow: View {
         .lineLimit(1)
         .padding(.horizontal, Theme.Size.rowPadding * scale)
         .frame(maxHeight: .infinity)
-        .background(background)
+        .glassPanel(tint: isWaiting ? Theme.Palette.waiting : Theme.Palette.cyan, scale: scale)
     }
 
     private var dot: some View {
@@ -46,13 +46,6 @@ struct SessionRow: View {
             .fill(color)
             .frame(width: Theme.Size.dot * scale, height: Theme.Size.dot * scale)
             .shadow(color: isWaiting ? color : .clear, radius: Theme.Size.waitingGlow * scale)
-    }
-
-    private var background: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Size.cornerRadius * scale)
-        return shape
-            .fill(isWaiting ? Theme.Palette.waitingSurface : Theme.Palette.surface)
-            .overlay(shape.strokeBorder(isWaiting ? Theme.Palette.waiting : .clear, lineWidth: Theme.Size.waitingStroke * scale))
     }
 
     private var dotColor: Color {

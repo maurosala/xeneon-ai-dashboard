@@ -1,0 +1,26 @@
+import SwiftUI
+
+/// "Primo import dei log…" while importing; "dati non aggiornati: …" after a failed ingestion.
+struct StatusNote: View {
+    let isImporting: Bool
+    let error: String?
+    let scale: CGFloat
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Theme.Size.textLineGap * scale) {
+            if isImporting {
+                HStack(spacing: Theme.Size.legendGap * scale) {
+                    ProgressView().controlSize(.small)
+                    Text(Copy.firstImport)
+                }
+            }
+            if let error {
+                Label(Copy.staleData(error), systemImage: Theme.Symbol.warning)
+                    .truncationMode(.middle)
+            }
+        }
+        .font(.hudMono(size: Theme.FontSize.label, scale: scale))
+        .foregroundStyle(Theme.Palette.textMuted)
+        .lineLimit(1)
+    }
+}
