@@ -10,6 +10,8 @@ struct DashboardView: View {
     /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
     var anthropicUpdatedAt: Date?
     var isImporting = false
+    /// Providers shown; Task 5 reads it from the saved console preferences.
+    private let visibleProviders = ConsolePreferences().visibleProviders
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
 
@@ -54,7 +56,10 @@ struct DashboardView: View {
         return HStack(alignment: .bottom, spacing: Theme.Size.columnGap * scale) {
             if metrics.mode != .narrow {
                 TelemetryTicker(
-                    text: TelemetryLine.text(state: state, anthropicUpdatedAt: anthropicUpdatedAt, now: now),
+                    text: TelemetryLine.text(
+                        state: VisibleProjection.project(state, visible: visibleProviders),
+                        visible: visibleProviders, anthropicUpdatedAt: anthropicUpdatedAt, now: now
+                    ),
                     scale: scale
                 )
             }

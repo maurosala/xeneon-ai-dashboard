@@ -3,11 +3,18 @@ import Foundation
 /// The ticker text: "CLAUDE 5H 62% // CODEX 5H 12% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47".
 /// An Anthropic read from before today carries its day, like the menu: "ANTHROPIC IERI 23:59", "ANTHROPIC 30/11 14:07".
 public enum TelemetryLine {
-    public static func text(state: DashboardState, anthropicUpdatedAt: Date?, now: Date,
+    /// `state` is the projected state (`VisibleProjection`); a provider hidden by `visible` gets no segment.
+    public static func text(state: DashboardState, visible: Set<Provider> = Set(Provider.allCases),
+                            anthropicUpdatedAt: Date?, now: Date,
                             calendar: Calendar = .autoupdatingCurrent) -> String {
-        var segments = [
-            "\(TelemetryCopy.claude) \(TelemetryCopy.fiveHour) \(limit(state.limits[.claude]?.fiveHour))",
-            "\(TelemetryCopy.codex) \(TelemetryCopy.fiveHour) \(limit(state.limits[.codex]?.fiveHour))",
+        var segments: [String] = []
+        if visible.contains(.claude) {
+            segments.append("\(TelemetryCopy.claude) \(TelemetryCopy.fiveHour) \(limit(state.limits[.claude]?.fiveHour))")
+        }
+        if visible.contains(.codex) {
+            segments.append("\(TelemetryCopy.codex) \(TelemetryCopy.fiveHour) \(limit(state.limits[.codex]?.fiveHour))")
+        }
+        segments += [
             "\(state.waitingCount) \(TelemetryCopy.waiting)",
             "\(state.workingCount) \(TelemetryCopy.working)",
             "\(TelemetryCopy.tokensToday) \(TokenFormatter.compact(state.todayTotal))",

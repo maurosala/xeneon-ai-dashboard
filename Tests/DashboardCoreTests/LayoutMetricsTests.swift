@@ -59,3 +59,10 @@ import Testing
     #expect(SessionListFit.visibleCount(total: 0, availableHeight: 10, rowHeight: 64, spacing: 12, overflowHeight: 30) == 0)
     #expect(SessionListFit.contentHeight(rows: 0, rowHeight: 64, spacing: 12) == 0)
 }
+
+@Test func windowModeRawValuesStable() {
+    #expect(WindowMode.edge.rawValue == "edge")
+    #expect(WindowMode.window.rawValue == "window")
+    #expect(WindowMode.floating.rawValue == "floating")
+    #expect(WindowMode(rawValue: "floating") == .floating)
+}

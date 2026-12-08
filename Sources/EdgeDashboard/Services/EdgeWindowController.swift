@@ -52,7 +52,7 @@ final class EdgeWindowController {
                 return
             }
             placeOnEdge(edgeScreen)
-        case .window:
+        case .window, .floating: // Task 5: floating level and no-focus behaviour
             // Already a window while full screen: restyling would fight AppKit's full-screen style and frame.
             if !fullScreen.isBusy { placeAsWindow() }
         }

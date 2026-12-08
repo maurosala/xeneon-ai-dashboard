@@ -2,11 +2,11 @@ import CoreGraphics
 
 /// Dashboard shape chosen from the window size (spec §5).
 public enum LayoutMode: Equatable, Sendable {
-    /// Three columns: limits | sessions | statistics (the Xeneon Edge strip).
+    /// Three zones at 20/50/30 of the usable width under a top bar: quotas | sessions | detail (the Xeneon Edge strip).
     case wide
-    /// Two columns: limits above statistics | sessions.
+    /// Two zones: quotas | sessions, with the detail as a panel over the sessions, opened by tapping a row.
     case medium
-    /// One column: waiting sessions, limits, other sessions, statistics.
+    /// One column, with the detail full height and a back button.
     case narrow
 }
 
@@ -16,6 +16,8 @@ public enum WindowMode: String, CaseIterable, Sendable {
     case edge
     /// A normal titled, resizable window on any screen.
     case window
+    /// A window kept above the others without taking focus; suspended while full screen.
+    case floating
 }
 
 /// The current window mode, and whether it is a fallback forced by the Edge disappearing.

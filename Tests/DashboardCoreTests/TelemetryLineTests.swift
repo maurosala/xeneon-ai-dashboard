@@ -86,3 +86,12 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
     #expect(line.hasPrefix("CLAUDE 5H IN ATTESA // CODEX 5H 12% // "))
     #expect(!line.contains("~0%"))
 }
+
+@Test func telemetryOmitsHiddenProviders() {
+    let visible: Set<Provider> = [.codex]
+    let projected = VisibleProjection.project(
+        state(claude: .official(62, resetsAt: reset), codex: .official(12, resetsAt: reset)), visible: visible)
+    let line = TelemetryLine.text(state: projected, visible: visible, anthropicUpdatedAt: nil, now: .now)
+    #expect(!line.contains("CLAUDE"))
+    #expect(line.contains("CODEX"))
+}
