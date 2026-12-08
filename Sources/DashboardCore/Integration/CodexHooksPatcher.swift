@@ -46,14 +46,15 @@ public enum CodexHooksPatcher {
             .joined(separator: " ")
     }
 
-    /// Async with a short timeout, so a slow dashboard never holds Codex up; `SessionEnd` runs in line.
+    /// Async with a short timeout, so a slow dashboard never holds Codex up; `SessionEnd` runs in line. Events
+    /// Codex caps (`SessionEnd`, `Interrupt`) get the capped 3 s timeout instead of the usual 5 s.
     private static func handler(command: String, event: CodexHookEvent) -> Object {
         let isSessionEnd = event == .sessionEnd
         return [
             K.type: K.commandType,
             K.command: command,
             K.async: !isSessionEnd,
-            K.timeout: isSessionEnd ? K.sessionEndTimeoutSeconds : K.asyncTimeoutSeconds,
+            K.timeout: K.cappedTimeoutEvents.contains(event) ? K.cappedTimeoutSeconds : K.asyncTimeoutSeconds,
         ]
     }
 }

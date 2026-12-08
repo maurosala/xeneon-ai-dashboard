@@ -24,7 +24,7 @@ struct CodexHooksPatcherTests {
         groups(config, event).flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
     }
 
-    @Test func installAddsTenEventsAsyncExceptSessionEnd() throws {
+    @Test func installAddsTenEventsAsyncExceptSessionEndWithCappedTimeouts() throws {
         let patched = CodexHooksPatcher.install(into: [:], hookBinary: bin)
         let hooks = try #require(patched["hooks"] as? [String: Any])
         #expect(Set(hooks.keys) == Set(events))
@@ -33,9 +33,10 @@ struct CodexHooksPatcherTests {
             #expect(eventGroups.count == 1, "\(event)")
             #expect(eventGroups.first?["matcher"] == nil, "\(event)")
             let isSessionEnd = event == "SessionEnd"
+            let isCapped = isSessionEnd || event == "Interrupt"  // Codex clamps these two to 3 s
             let expected: [String: Any] = [
                 "type": "command", "command": "'\(bin)' hook codex \(event)",
-                "async": !isSessionEnd, "timeout": isSessionEnd ? 3 : 5,
+                "async": !isSessionEnd, "timeout": isCapped ? 3 : 5,
             ]
             #expect(equal(handlers(patched, event), [expected]), "\(event)")
         }

@@ -15,9 +15,13 @@ enum CodexHooksKeys {
     static let command = "command"
     static let commandType = "command"
     static let async = "async"
-    /// Handler timeout key, in seconds. Codex docs say `timeout`; swap here if `hooks/list` rejects it.
+    /// Handler timeout key, in seconds. Verified on Codex 0.174 via `hooks/list`: `"timeout"` is accepted (it maps
+    /// to `timeoutSec`); a `timeoutSec` key is silently ignored.
     static let timeout = "timeout"
     static let asyncTimeoutSeconds = 5
-    /// `SessionEnd` runs synchronously, so Codex waits for it: shorter.
-    static let sessionEndTimeoutSeconds = 3
+    /// Codex clamps the `SessionEnd` and `Interrupt` handler timeouts to 3 s (verified on 0.174 via `hooks/list`);
+    /// asking for more only logs a "clamping" warning.
+    static let cappedTimeoutSeconds = 3
+    /// Events whose timeout Codex caps at `cappedTimeoutSeconds`.
+    static let cappedTimeoutEvents: Set<CodexHookEvent> = [.sessionEnd, .interrupt]
 }
