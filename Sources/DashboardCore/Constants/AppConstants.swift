@@ -57,6 +57,17 @@ public enum AppConstants {
     public static let claudeAgentsTimeout: TimeInterval = 5
     public static let claudeAgentsOutputLimit = 1024 * 1024
 
+    // `codex app-server` connection (seconds, bytes)
+    public static let codexRequestTimeout: TimeInterval = 15
+    /// Longest stdout line taken from the server; a longer one is dropped as `lineTooLong`.
+    public static let codexLineLimit = 4 * 1024 * 1024
+    /// On close: time the server gets to exit after its stdin closes, before SIGTERM to its process group.
+    public static let codexShutdownGrace: TimeInterval = 0.5
+    /// The server's stderr is drained (never shown); at most this much of it is kept.
+    static let codexStderrLimit = 64 * 1024
+    /// The serial queue that writes to the server's stdin, off the connection actor.
+    static let codexStdinQueueLabel = "com.maurosala.edge-dashboard.codex-stdin"
+
     // Limit windows (minutes)
     public static let fiveHourMinutes = 300
     public static let weeklyMinutes = 10080

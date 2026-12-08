@@ -1,5 +1,19 @@
-/// Fixed values of the `codex app-server` JSON-RPC protocol (codex-cli 0.174).
+/// Fixed values of the `codex app-server` JSON-RPC protocol (codex-cli 0.174) and of finding the binary.
+@usableFromInline
 enum CodexAppServerKeys {
+    // MARK: Binary lookup, in this order (no login-shell PATH)
+    static let binaryEnvironmentKey = "CODEX_BINARY"
+    /// Relative to the home directory.
+    static let userBinaryPath = ".local/bin/codex"
+    static let systemBinaryPaths = [
+        "/opt/homebrew/bin/codex",
+        "/usr/local/bin/codex",
+        "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex",
+        "/Applications/Codex.app/Contents/Resources/codex",
+    ]
+    /// Arguments that start the JSON-RPC server on stdio (a default argument of a public init, hence inlinable).
+    @usableFromInline static let appServerArguments = ["app-server"]
+
     // MARK: Methods
     static let initializeMethod = "initialize"
     static let initializedMethod = "initialized"
@@ -11,6 +25,12 @@ enum CodexAppServerKeys {
     // MARK: Client info sent with `initialize`
     static let clientName = "edge_dashboard"
     static let clientTitle = "Edge Dashboard"
+    /// Keep in step with the repository's `VERSION` file.
+    static let clientVersion = "1.0.0"
+    static let clientInfo = "clientInfo"
+    static let clientInfoName = "name"
+    static let clientInfoTitle = "title"
+    static let clientInfoVersion = "version"
 
     // MARK: Envelope keys
     static let id = "id"

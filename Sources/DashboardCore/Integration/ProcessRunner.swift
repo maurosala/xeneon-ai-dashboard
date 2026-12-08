@@ -29,7 +29,7 @@ public struct ProcessResult: Equatable, Sendable {
 /// - Never throws: a launch failure gives `launchFailureStatus` with the reason in `stderr`.
 public enum ProcessRunner {
     public static let launchFailureStatus: Int32 = -1
-    private static let readChunkSize = 64 * 1024
+    static let readChunkSize = 64 * 1024
 
     public static func run(executable: URL, arguments: [String], timeout: TimeInterval, outputLimit: Int) async -> ProcessResult {
         await withCheckedContinuation { continuation in
@@ -94,7 +94,7 @@ public enum ProcessRunner {
 
     /// The group first; the pid alone only while the child still runs (a reaped pid may belong to someone else).
     /// ESRCH from the group means no member is left: harmless.
-    private static func send(_ signal: Int32, toGroupOf pid: pid_t, process: Process) {
+    static func send(_ signal: Int32, toGroupOf pid: pid_t, process: Process) {
         if kill(-pid, signal) != 0, process.isRunning { kill(pid, signal) }
     }
 
@@ -104,8 +104,8 @@ public enum ProcessRunner {
 }
 
 /// A pipe whose ends are close-on-exec, so no other child spawned meanwhile inherits them and holds the pipe open.
-/// The child still gets the write end: `Process` dup2s it onto stdout/stderr, which clears the flag on the copy.
-private struct ClosingOnExecPipe {
+/// The child still gets its end: `Process` dup2s it onto stdin/stdout/stderr, which clears the flag on the copy.
+struct ClosingOnExecPipe {
     let readEnd: Int32
     let writeEnd: Int32
 
@@ -115,6 +115,10 @@ private struct ClosingOnExecPipe {
         for fd in fds { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
         readEnd = fds[0]
         writeEnd = fds[1]
+    }
+
+    func closeReadEnd() {
+        close(readEnd)
     }
 
     func closeWriteEnd() {
