@@ -71,9 +71,9 @@ Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti
 scripts/uninstall.sh
 ```
 
-Ripristina `settings.json`, scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. Il file di backup `settings.json.edge-dashboard.bak` resta dov'e'.
+Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex (con `edge-dashboard-hook teardown --only codex`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se il teardown di Codex non riesce lo script avvisa e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
 
-**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` punta al binario dentro l'app (hook e status line). Senza l'app la status line originale non viene piu' mostrata finche' non disinstalli.
+**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e `hooks.json` di Codex puntano al binario dentro l'app. Senza l'app la status line originale non viene piu' mostrata e Codex lancia un binario che non esiste a ogni evento, finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario).
 
 La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
@@ -84,7 +84,7 @@ edge-dashboard-hook setup [--only claude|codex] [--dry-run] [--yes]
 edge-dashboard-hook teardown [--only claude|codex] [--dry-run] [--yes]
 ```
 
-`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude e poi Codex, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`) e chiede "Applicare a <percorso>? [s/N]": `s`, `si`, `sì`, `y` o `yes` applicano, qualsiasi altra risposta (o nessuna) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: già configurato".
+`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude e poi Codex, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`) e chiede "Applicare a <percorso>? [s/N]": `s`, `si`, `sì`, `y` o `yes` applicano, qualsiasi altra risposta (o nessuna) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: già configurato". Il file viene riscritto nel formato della dashboard (chiavi ordinate, rientro di 2 spazi, `"chiave" : valore`): se quello attuale e' scritto in un altro formato, il diff parte dal file gia' riformattato, cosi' mostra solo le modifiche reali, ed e' preceduto da "Nota: il file verrà riformattato".
 
 - `--only claude|codex`: un solo agente;
 - `--dry-run`: stampa i diff e non scrive nulla;
@@ -104,7 +104,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 - incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
 - non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.
 
-`~/.codex/config.toml` non viene toccato e `~/.codex/hooks.json` cambia solo con `setup` / `teardown`; `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.
+`~/.codex/config.toml` non viene toccato e `~/.codex/hooks.json` cambia solo con `setup` / `teardown` (anche quello lanciato da `scripts/uninstall.sh`); `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.
 
 ## Dove stanno i dati
 
@@ -164,20 +164,27 @@ Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra
   - `Statiche` e "Riduci movimento" di macOS fermano tutto: le animazioni continue, le transizioni e l'illuminazione delle richieste appena arrivate. Le animazioni continue si fermano anche con la finestra coperta o nascosta e con gli schermi spenti.
   - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Vive` sia con `Statiche` (obiettivo: sotto il 5%). Con `Vive` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava 15–20 punti in piu' che con `Statiche`. Su un Mac sempre acceso `Statiche` resta la scelta piu' leggera.
   - Costo complessivo con la finestra visibile: app circa 0,4%; letture di `claude agents` ogni 2 s circa il 3,5% di un core, nei processi figli (circa 0,07 s di CPU a lettura, non contati nello 0,4% dell'app); WindowServer 15–20 punti in piu' con `Vive`.
+  - Quote di Codex: l'app tiene aperto un proprio processo `codex app-server` (circa 75 MB di memoria residente, CPU quasi zero tra una lettura e l'altra), interrogato ogni 60 s con la finestra visibile e ogni 300 s nascosta. Con gli schermi spenti il processo viene chiuso e riparte al risveglio; se Codex non e' installato non parte nulla.
 
 Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cambiare la preferenza salvata), "Aumenta contrasto" rinforza bordi e testi.
 
 ## Privacy
 
-Tutto resta sul Mac, con una sola eccezione: ogni 5 minuti l'app fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il tuo token. Il token viene letto dal Portachiavi (voce di Claude Code) a ogni richiesta, non viene mai salvato su disco, nei log o altrove, e non viene mai usato il refresh token. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta da `api.anthropic.com`; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare la lettura togli la spunta a "Leggi limiti da Anthropic" nel menu: da quel momento l'app non legge il Portachiavi e non fa richieste di rete. Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, piu' l'orario. **Mai il testo dei prompt ne' l'input degli strumenti** (comandi, file, contenuti). Viene ruotato a 5 MB (resta un solo file `.1`).
+Tutto resta sul Mac, con due eccezioni.
+
+**Anthropic.** Ogni 5 minuti l'app fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il tuo token. Il token viene letto dal Portachiavi (voce di Claude Code) a ogni richiesta, non viene mai salvato su disco, nei log o altrove, e non viene mai usato il refresh token. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta da `api.anthropic.com`; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare la lettura togli la spunta a "Leggi limiti da Anthropic" nel menu: da quel momento l'app non legge il Portachiavi e non fa richieste a Anthropic.
+
+**OpenAI (Codex).** Per leggere le quote di Codex l'app avvia un proprio `codex app-server`, che contatta OpenAI con l'accesso gia' fatto in Codex: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. L'app non legge ne' salva le credenziali di Codex, non chiede mai di rinnovarle e usa solo la lettura dell'account e dei limiti (mai sessioni o richieste al modello). Se Codex non e' installato non parte nulla.
+
+Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, e per Codex `turn_id`, `source` (come e' partita la sessione) e `agent_type`, piu' l'orario. **Mai il testo dei prompt, l'input o l'output degli strumenti** (comandi, file, contenuti), ne' le risposte del modello, il percorso del transcript o il motivo (`reason`) delle richieste di permesso. Viene ruotato a 5 MB (resta un solo file `.1`).
 
 Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
 
 ## Fonti delle quote
 
-Ogni scheda mostra la quota **residua** ("RESIDUO 38%") e sotto la fonte e l'ora della lettura: "rilevata dalle sessioni" (status line di Claude, rollout di Codex) o "letta da Anthropic · endpoint non documentato", poi "letta alle 14:47" o "ultimo dato: ieri 23:40".
+Ogni scheda mostra la quota **residua** ("RESIDUO 38%") e sotto la fonte e l'ora della lettura: "rilevata dalle sessioni" (status line di Claude, rollout di Codex), "letta da Anthropic · endpoint non documentato" o "letta dall'app server Codex", poi "letta alle 14:47" o "ultimo dato: ieri 23:40".
 
-Le letture restano separate per fonte, mai mescolate. Si mostra quella dell'ultima lettura dal provider: la lettura da Anthropic, quando e' attiva e l'ultima e' riuscita, vince; altrimenti la status line o il rollout piu' recente. Se le fonti differiscono di oltre 5 punti la scheda dice "fonti divergenti". Una finestra il cui reset e' gia' passato mostra "in attesa di aggiornamento" senza percentuale.
+Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal provider (da Anthropic, se attiva, o dall'app server Codex, entro 30 minuti) vince sempre su quelle ricavate dalle sessioni (status line di Claude, rollout di Codex); altrimenti si mostra la lettura piu' recente, anche una dal provider ormai vecchia. Se le fonti differiscono di oltre 5 punti la scheda dice "fonti divergenti". Una finestra il cui reset e' gia' passato mostra "in attesa di aggiornamento" senza percentuale.
 
 ## Risoluzione problemi
 
