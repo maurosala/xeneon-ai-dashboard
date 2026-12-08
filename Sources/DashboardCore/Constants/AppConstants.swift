@@ -25,6 +25,14 @@ public enum AppConstants {
     public static let ingestDebounce: TimeInterval = 0.5
     public static let clockTick: TimeInterval = 5
 
+    // Anthropic usage polling (seconds)
+    public static let usagePollInterval: TimeInterval = 300
+    /// Backoff after 429/5xx/network errors doubles up to this cap.
+    public static let usagePollMaxBackoff: TimeInterval = 1800
+    public static let usageRequestTimeout: TimeInterval = 10
+    public static let credentialReadTimeout: TimeInterval = 5
+    public static let millisecondsPerSecond: Double = 1000
+
     // Limit windows (minutes)
     public static let fiveHourMinutes = 300
     public static let weeklyMinutes = 10080

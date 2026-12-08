@@ -1,0 +1,25 @@
+import Foundation
+
+/// Claude Code's OAuth access token and its expiry. The token is a secret: `description` never prints it.
+public struct ClaudeCredential: Sendable, CustomStringConvertible {
+    public let accessToken: String
+    public let expiresAt: Date
+
+    public init(accessToken: String, expiresAt: Date) {
+        self.accessToken = accessToken
+        self.expiresAt = expiresAt
+    }
+
+    public var description: String { "ClaudeCredential(expiresAt: \(expiresAt))" }
+}
+
+/// Result of one request to the Anthropic usage endpoint.
+public enum UsageFetchOutcome: Sendable {
+    case limits(ProviderLimits)
+    /// HTTP 401: the token is no longer valid.
+    case unauthorized
+    /// HTTP 429, 5xx or a network error: try again later, with backoff.
+    case retryLater
+    /// Anything else (unexpected status or body); the text must not contain the token.
+    case failed(String)
+}
