@@ -82,6 +82,25 @@ private let readFixture = "rate-limits-read-0.174.0-alpha.17"
         #expect(snapshot.secondary?.usedPercent == 8)
     }
 
+    @Test func rateLimitsMapPresentWithoutCodexKeyShowsNothing() throws {
+        let json = #"""
+        {"rateLimits":{"primary":{"usedPercent":3,"windowDurationMins":300,"resetsAt":10}},
+         "rateLimitsByLimitId":{"other":{"primary":{"usedPercent":9,"windowDurationMins":300,"resetsAt":10}}}}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        #expect(snapshot.primary == nil)
+        #expect(snapshot.secondary == nil)
+        #expect(snapshot.providerLimits(observedAt: Date()) == nil)
+    }
+
+    @Test func rateLimitsAcceptsOverQuotaButRejectsAbsurdPercent() throws {
+        func json(_ used: String) -> Data {
+            Data(#"{"rateLimits":{"primary":{"usedPercent":\#(used),"windowDurationMins":300,"resetsAt":10}}}"#.utf8)
+        }
+        #expect(try CodexAppServerDecoder.rateLimits(from: json("120")).primary?.usedPercent == 120)
+        #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.rateLimits(from: json("1e30")) }
+    }
+
     @Test func rateLimitsDropsUnknownDurationsAndIncompleteWindows() throws {
         let json = #"""
         {"rateLimits":{"primary":{"usedPercent":3,"windowDurationMins":60,"resetsAt":10},

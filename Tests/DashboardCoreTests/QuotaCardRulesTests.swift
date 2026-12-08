@@ -167,6 +167,14 @@ struct StaleDataIndicatorTests {
         #expect(StaleDataIndicator.providers(in: atLimit, now: now) == nil)
     }
 
+    /// The Codex app-server is a provider fetch too: an old primary means its poller fails.
+    @Test func staleCodexAppServerFetchTriggers() {
+        let failing = state([.codex: reading(.codexAppServer, observedAgo: tooOld)])
+        #expect(StaleDataIndicator.providers(in: failing, now: now) == [.codex])
+        let fresh = state([.codex: reading(.codexAppServer, observedAgo: AppConstants.staleLimitsAge)])
+        #expect(StaleDataIndicator.providers(in: fresh, now: now) == nil)
+    }
+
     @Test func transientErrorNamesItsProviderOnce() {
         let failing = state([.claude: reading(.anthropicAPI, observedAgo: tooOld)],
                             [.claude: .transientError("timeout"), .codex: .notInstalled],

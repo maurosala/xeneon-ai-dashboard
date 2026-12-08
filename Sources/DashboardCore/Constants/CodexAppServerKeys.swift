@@ -37,6 +37,8 @@ enum CodexAppServerKeys {
     static let windowDurationMins = "windowDurationMins"
     static let resetsAt = "resetsAt"
     static let rateLimitReachedType = "rateLimitReachedType"
+    /// Highest `usedPercent` taken as real: over quota (above 100) is legitimate, a value beyond this is garbage.
+    static let maxPlausiblePercent = 1000.0
     /// The bucket the dashboard shows from `rateLimitsByLimitId`.
     static let codexLimitId = "codex"
 

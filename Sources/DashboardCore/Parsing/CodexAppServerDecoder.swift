@@ -68,8 +68,13 @@ enum CodexAppServerDecoder {
     /// `rateLimitsByLimitId` wins; without that map, the single `rateLimits` bucket.
     static func rateLimits(from data: Data) throws(CodexAppServerError) -> CodexRateLimitsSnapshot {
         let object = try root(data)
-        let byId = object[Keys.rateLimitsByLimitId] as? Object
-        guard let bucket = byId?[Keys.codexLimitId] as? Object ?? object[Keys.rateLimits] as? Object else {
+        let bucket: Object
+        if let byId = object[Keys.rateLimitsByLimitId] as? Object {
+            // A present map is authoritative: without a `codex` bucket there is nothing to show for Codex.
+            bucket = byId[Keys.codexLimitId] as? Object ?? [:]
+        } else if let single = object[Keys.rateLimits] as? Object {
+            bucket = single
+        } else {
             throw .unsupportedFormat("no rate limits")
         }
         return CodexRateLimitsSnapshot(
@@ -84,6 +89,7 @@ enum CodexAppServerDecoder {
             throw .unsupportedFormat("window without usedPercent")
         }
         guard used >= 0 else { throw .unsupportedFormat("negative usedPercent") }
+        guard used <= Keys.maxPlausiblePercent else { throw .unsupportedFormat("usedPercent out of range") }
         return CodexRateLimitWindow(
             usedPercent: Int(used.rounded()),
             windowMinutes: int(object[Keys.windowDurationMins]),

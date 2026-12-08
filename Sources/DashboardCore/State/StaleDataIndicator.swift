@@ -5,8 +5,9 @@ import Foundation
 public enum StaleDataIndicator {
     /// `state` is the projected state (`VisibleProjection`), so hidden providers are never named. A provider is named
     /// when its integration is in `transientError`, when one of its sessions is `.stale` (the `claude agents` reads are
-    /// failing), or when its primary quota reading is a provider fetch observed more than `AppConstants.staleLimitsAge`
-    /// ago (the poller is failing; `QuotaSelection` makes the API primary only while it is enabled). Passive snapshots
+    /// failing), or when its primary quota reading is a provider fetch (the Anthropic API or the Codex app-server) observed
+    /// more than `AppConstants.staleLimitsAge` ago (the poller is failing; `QuotaSelection` makes a fetch primary
+    /// only while its source is enabled). Passive snapshots
     /// (status line, rollout) that age while no session runs never count: the card's freshness line shows their age.
     /// Providers come in `Provider` order; `nil` when none is degraded.
     public static func providers(in state: DashboardState, now: Date) -> [Provider]? {
