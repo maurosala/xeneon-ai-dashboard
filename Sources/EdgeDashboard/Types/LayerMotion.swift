@@ -8,8 +8,9 @@ enum LayerMotion: Equatable {
     case rotation(HUDCycle)
     /// The waiting glow breathing between `Theme.Pulse.restOpacity` and `peakOpacity`.
     case pulse
-    /// The ticker strip moving left by whole copies of its text (`copies` of them in the strip).
-    case scroll(copies: Int)
+    /// The ticker moving left by one copy of its text per cycle; the copy repeats end to end, so the loop is
+    /// seamless.
+    case scroll
 
     var cycle: HUDCycle {
         switch self {
@@ -28,12 +29,12 @@ enum LayerMotion: Equatable {
         }
     }
 
-    /// The property value for `cycleValue`: radians, opacity, or points along x for a strip `contentWidth` wide.
+    /// The property value for `cycleValue`: radians, opacity, or points along x for a copy `contentWidth` wide.
     func layerValue(_ cycleValue: Double, contentWidth: CGFloat) -> Double {
         switch self {
         case .rotation: cycleValue * .pi / (HUDPhase.fullTurnDegrees / 2)
         case .pulse: Self.opacity(pulse: cycleValue)
-        case .scroll(let copies): -cycleValue * Double(contentWidth) / Double(copies)
+        case .scroll: -cycleValue * Double(contentWidth)
         }
     }
 
@@ -42,8 +43,8 @@ enum LayerMotion: Equatable {
     }
 }
 
-/// How a motion layer's content is sized: to the host's bounds, or to its natural size (the ticker strip, wider
-/// than its viewport), at the host's leading edge and vertically centered.
+/// How a motion layer's content is sized: to the host's bounds, or to its natural size (one copy of the ticker
+/// line, repeated across the viewport), at the host's leading edge and vertically centered.
 enum MotionLayerSizing: Equatable {
     case fill
     case natural

@@ -40,10 +40,14 @@ struct MotionLayer<Key: Hashable, Content: View>: View {
         switch motion {
         case .rotation: content().rotationEffect(.degrees(value))
         case .pulse: content().opacity(LayerMotion.opacity(pulse: value))
-        case .scroll(let copies):
-            let scroll = LayerMotion.scroll(copies: copies)
-            content().visualEffect { view, proxy in
-                view.offset(x: scroll.layerValue(value, contentWidth: proxy.size.width))
+        case .scroll:
+            let copies = Theme.Size.tickerSnapshotCopies
+            HStack(spacing: 0) {
+                ForEach(0..<copies, id: \.self) { _ in content() }
+            }
+            .fixedSize()
+            .visualEffect { view, proxy in
+                view.offset(x: LayerMotion.scroll.layerValue(value, contentWidth: proxy.size.width / CGFloat(copies)))
             }
         }
     }

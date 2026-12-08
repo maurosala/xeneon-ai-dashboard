@@ -2,37 +2,36 @@ import SwiftUI
 import DashboardCore
 
 /// One line of mono telemetry (`TelemetryLine`) scrolling left, one copy of the text per `HUDTiming.tickerPeriod`,
-/// clipped to its width; Core Animation moves it (`MotionLayer`, `LayerMotion.scroll`). Shown in the wide and medium
-/// layouts only.
+/// clipped to its width; Core Animation moves it (`MotionLayer`, `LayerMotion.scroll`), repeating a single rendered
+/// copy across the width. Shown in the wide and medium layouts only.
 struct TelemetryTicker: View {
     let text: String
     let scale: CGFloat
 
     var body: some View {
-        // An overlay, so the strip's natural width never widens the ticker itself. It moves by whole copies of the
-        // text, so the end of a cycle looks exactly like its start.
+        // An overlay, so the line's natural width never widens the ticker itself. It moves by one whole copy of the
+        // text per cycle, so the end of a cycle looks exactly like its start.
         Color.clear
             .frame(maxWidth: .infinity)
             .frame(height: Theme.Size.tickerHeight * scale)
             .overlay(alignment: .leading) {
                 MotionLayer(
-                    motion: .scroll(copies: Theme.Size.tickerCopies), sizing: .natural,
-                    key: TickerKey(text: text, scale: scale)
+                    motion: .scroll, sizing: .natural, key: TickerKey(text: text, scale: scale)
                 ) {
-                    TickerStrip(text: text, scale: scale)
+                    TickerCopy(text: text, scale: scale)
                 }
             }
             .clipped()
     }
 }
 
-/// `Theme.Size.tickerCopies` copies of the text end to end, at their natural width.
-private struct TickerStrip: View {
+/// One copy of the line and its separator, at its natural width.
+private struct TickerCopy: View {
     let text: String
     let scale: CGFloat
 
     var body: some View {
-        Text(String(repeating: text + TelemetryCopy.separator, count: Theme.Size.tickerCopies))
+        Text(text + TelemetryCopy.separator)
             .font(.hudMono(size: Theme.FontSize.ticker, scale: scale))
             .tracking(Theme.tracking(Theme.Tracking.ticker, size: Theme.FontSize.ticker, scale: scale))
             .foregroundStyle(Theme.Palette.ticker)

@@ -3,9 +3,13 @@ import QuartzCore
 import SwiftUI
 import DashboardCore
 
-/// One Core Animation layer holding a rendered SwiftUI view, animated by a `LayerMotion` in the render server
-/// (Ruling R10), so the app spends no CPU per frame. The animation starts `HUDMotion.elapsed` into its cycle, so
-/// every layer stays in step whenever it was added; paused, it is removed and the layer rests at the resting phase.
+/// A rendered SwiftUI view in a Core Animation layer, animated by a `LayerMotion` in the render server (Ruling R10),
+/// so the app spends no CPU per frame. The animation starts `HUDMotion.elapsed` into its cycle, so every layer stays
+/// in step whenever it was added; paused, it is removed and the layer rests at the resting phase.
+///
+/// The image sits in a replicator: one instance for the ring and the pulse; for the ticker, one copy of the line
+/// repeated end to end across the viewport (`StripTiling.copyCount`) while the replicator moves by one copy. Images
+/// are rendered at a scale that keeps them within the GPU texture limit (`StripTiling.renderScale`).
 final class MotionLayerView: NSView {
     struct Configuration {
         let motion: LayerMotion
@@ -16,10 +20,10 @@ final class MotionLayerView: NSView {
         let content: AnyView
     }
 
-    /// What the current snapshot was rendered for.
+    /// What the current snapshot was rendered for. Natural-size content does not depend on the bounds.
     private struct Snapshot: Equatable {
         let key: AnyHashable
-        let size: CGSize
+        let size: CGSize?
         let scale: CGFloat
     }
 
@@ -36,6 +40,9 @@ final class MotionLayerView: NSView {
         didSet { refresh() }
     }
 
+    /// Moves (rotates, breathes, scrolls) and repeats `contentLayer`.
+    private let motionLayer = CAReplicatorLayer()
+    /// The rendered image, once.
     private let contentLayer = CALayer()
     private var snapshot: Snapshot?
     private var animation: Animation?
@@ -44,7 +51,8 @@ final class MotionLayerView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = true
-        layer?.addSublayer(contentLayer)
+        motionLayer.addSublayer(contentLayer)
+        layer?.addSublayer(motionLayer)
     }
 
     @available(*, unavailable)
@@ -72,30 +80,43 @@ final class MotionLayerView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         render(configuration, scale: scale)
+        place(configuration)
         animate(configuration)
         CATransaction.commit()
     }
 
     private func render(_ configuration: Configuration, scale: CGFloat) {
-        let target = Snapshot(key: configuration.key, size: bounds.size, scale: scale)
+        let isFill = configuration.sizing == .fill
+        let target = Snapshot(key: configuration.key, size: isFill ? bounds.size : nil, scale: scale)
         guard target != snapshot else { return }
         snapshot = target
         let content = configuration.content
-        let sized = switch configuration.sizing {
-        case .fill: AnyView(content.frame(width: bounds.width, height: bounds.height))
-        case .natural: AnyView(content.fixedSize())
-        }
+        let sized = isFill
+            ? AnyView(content.frame(width: bounds.width, height: bounds.height)) : AnyView(content.fixedSize())
         let renderer = ImageRenderer(content: sized)
-        renderer.scale = scale
+        // Natural content is measured first (a 1× image of one copy), so its scale can respect the texture limit.
+        let pointSize = isFill ? bounds.size : renderer.nsImage?.size ?? .zero
+        let pixelScale = StripTiling.renderScale(width: pointSize.width, height: pointSize.height, displayScale: scale)
+        renderer.scale = pixelScale
         let image = renderer.cgImage
         contentLayer.contents = image
-        contentLayer.contentsScale = scale
-        let size = image.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
-        contentLayer.bounds = CGRect(origin: .zero, size: size)
-        contentLayer.position = switch configuration.sizing {
+        contentLayer.contentsScale = pixelScale
+        let size = image.map { CGSize(width: CGFloat($0.width) / pixelScale, height: CGFloat($0.height) / pixelScale) }
+        contentLayer.frame = CGRect(origin: .zero, size: size ?? .zero)
+    }
+
+    /// Positions the replicator on one copy of the content and repeats the copy across the viewport if it scrolls.
+    private func place(_ configuration: Configuration) {
+        let size = contentLayer.bounds.size
+        motionLayer.bounds = CGRect(origin: .zero, size: size)
+        motionLayer.position = switch configuration.sizing {
         case .fill: CGPoint(x: bounds.midX, y: bounds.midY)
         case .natural: CGPoint(x: size.width / 2, y: bounds.midY)
         }
+        let scrolls = configuration.motion == .scroll
+        motionLayer.instanceCount = scrolls
+            ? StripTiling.copyCount(viewportWidth: bounds.width, copyWidth: size.width) : 1
+        motionLayer.instanceTransform = CATransform3DMakeTranslation(size.width, 0, 0)
     }
 
     private func animate(_ configuration: Configuration) {
@@ -103,11 +124,11 @@ final class MotionLayerView: NSView {
         let target = Animation(motion: motion, hudMotion: hudMotion, contentWidth: contentLayer.bounds.width)
         guard target != animation else { return }
         animation = target
-        contentLayer.removeAnimation(forKey: Self.animationKey)
+        motionLayer.removeAnimation(forKey: Self.animationKey)
         let rest = motion.layerValue(motion.cycle.value(at: hudMotion.restingPhase), contentWidth: target.contentWidth)
-        contentLayer.setValue(rest, forKeyPath: motion.keyPath)
+        motionLayer.setValue(rest, forKeyPath: motion.keyPath)
         guard hudMotion.isAnimating else { return }
-        contentLayer.add(cycleAnimation(target), forKey: Self.animationKey)
+        motionLayer.add(cycleAnimation(target), forKey: Self.animationKey)
     }
 
     /// One period of the cycle, replayed forever by the render server, begun as far back as the animations run.
@@ -123,7 +144,7 @@ final class MotionLayerView: NSView {
         animation.isRemovedOnCompletion = false
         let rate = HUDTiming.framesPerSecond
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
-        let now = contentLayer.convertTime(CACurrentMediaTime(), from: nil)
+        let now = motionLayer.convertTime(CACurrentMediaTime(), from: nil)
         animation.beginTime = now - target.hudMotion.elapsed(at: Date())
         return animation
     }

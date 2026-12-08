@@ -2,15 +2,15 @@ import SwiftUI
 import DashboardCore
 
 extension Animation {
-    /// The 0.2 s event transition (Global Constraints), or none under "Riduci movimento".
-    static func hudEvent(reducesMotion: Bool) -> Animation? {
-        reducesMotion ? nil : .easeOut(duration: HUDTiming.eventTransition)
+    /// The 0.2 s event transition (Global Constraints), or none under "Riduci movimento" or "Statiche" (Ruling R11).
+    static func hudEvent(stopsMotion: Bool) -> Animation? {
+        stopsMotion ? nil : .easeOut(duration: HUDTiming.eventTransition)
     }
 }
 
 extension View {
     /// Animates the changes that come with a change of `value`, and only those: a refresh that leaves `value` alone
-    /// (the 5 s tick) is not animated. Nothing animates under "Riduci movimento".
+    /// (the 5 s tick) is not animated. Nothing animates under "Riduci movimento" or "Statiche".
     func eventAnimation<Value: Equatable>(value: Value) -> some View {
         modifier(EventAnimation(value: value))
     }
@@ -23,22 +23,22 @@ extension View {
 
 private struct EventAnimation<Value: Equatable>: ViewModifier {
     let value: Value
-    @Environment(\.reducesMotion) private var reducesMotion
+    @Environment(\.stopsMotion) private var stopsMotion
 
     func body(content: Content) -> some View {
-        content.animation(.hudEvent(reducesMotion: reducesMotion), value: value)
+        content.animation(.hudEvent(stopsMotion: stopsMotion), value: value)
     }
 }
 
 /// Flashes the request glow once, up in `HUDTiming.eventTransition` and out by `HUDTiming.arrivalGlowDuration`, when
 /// the row appears as a fresh request or becomes one. Between flashes nothing is drawn and nothing ticks. Off under
-/// "Riduci movimento" and in the snapshots (`\.isSnapshot`), which must not depend on timing.
+/// "Riduci movimento", with "Statiche" and in the snapshots (`\.isSnapshot`), which must not depend on timing.
 private struct ArrivalGlow: ViewModifier {
     let session: SessionSnapshot
     let now: Date
     let scale: CGFloat
 
-    @Environment(\.reducesMotion) private var reducesMotion
+    @Environment(\.stopsMotion) private var stopsMotion
     @Environment(\.isSnapshot) private var isSnapshot
     @State private var arrivals = 0
 
@@ -60,7 +60,7 @@ private struct ArrivalGlow: ViewModifier {
     }
 
     private func flash() {
-        guard !reducesMotion, !isSnapshot else { return }
+        guard !stopsMotion, !isSnapshot else { return }
         arrivals += 1
     }
 }

@@ -25,6 +25,11 @@ public enum AppConstants {
     /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
     public static let quotaDivergenceThreshold: Double = 5
 
+    // Rendering
+    /// Largest side, in pixels, of a layer image the GPU accepts (Metal texture limit on Apple silicon): larger
+    /// layer contents come out blank or blurry.
+    public static let maxLayerTexturePixels: Double = 16_384
+
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5
     public static let clockTick: TimeInterval = 5
