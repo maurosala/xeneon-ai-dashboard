@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 public enum AppConstants {
@@ -32,4 +33,26 @@ public enum AppConstants {
     public static let rotatedLogSuffix = ".1"
     /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
     public static let ingestReadChunkBytes = 16 * 1024 * 1024
+
+    // Adaptive layout (reference design: the Xeneon Edge strip, 2560×720 points)
+    public static let layoutReferenceWidth: CGFloat = 2560
+    public static let layoutReferenceHeight: CGFloat = 720
+    /// Width/height ratio from which the three-column layout is used.
+    public static let wideAspectRatio: CGFloat = 2.2
+    /// Below this width (points) the single-column layout is used.
+    public static let mediumMinWidth: CGFloat = 900
+    public static let minLayoutScale: CGFloat = 0.6
+    public static let maxLayoutScale: CGFloat = 1.6
+
+    // Compact formatting (Italian conventions)
+    public static let decimalSeparator = ","
+    public static let percentSuffix = "%"
+    public static let lessThanOneMinute = "<1m"
+    public static let minuteSuffix = "m"
+    public static let hourSuffix = "h"
+    public static let daySuffix = "g"
+    /// Token magnitudes, smallest first.
+    public static let tokenUnits: [(size: Double, suffix: String)] = [(1e3, "k"), (1e6, "M"), (1e9, "B")]
+    /// Scaled values below this keep one decimal ("12,3k"); above it are whole ("123k").
+    public static let tokenDecimalLimit: Double = 100
 }

@@ -1,0 +1,62 @@
+import SwiftUI
+import DashboardCore
+
+/// Wide (Xeneon Edge): limits | sessions | statistics.
+struct ThreeColumnLayout: View {
+    let state: DashboardState
+    let now: Date
+    let size: CGSize
+    let scale: CGFloat
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Size.columnGap * scale) {
+            LimitsColumn(limits: state.limits, now: now, scale: scale)
+                .frame(width: size.width * Theme.Proportion.wideLimits)
+            SessionsColumn(state: state, filter: .all, now: now, scale: scale)
+            StatsColumn(state: state, scale: scale)
+                .frame(width: size.width * Theme.Proportion.wideStats)
+        }
+    }
+}
+
+/// Medium: limits above statistics | sessions.
+struct TwoColumnLayout: View {
+    let state: DashboardState
+    let now: Date
+    let size: CGSize
+    let scale: CGFloat
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Size.columnGap * scale) {
+            VStack(alignment: .leading, spacing: Theme.Size.sectionGap * scale) {
+                LimitsColumn(limits: state.limits, now: now, scale: scale)
+                StatsColumn(state: state, scale: scale)
+            }
+            .frame(width: size.width * Theme.Proportion.mediumLeft)
+            SessionsColumn(state: state, filter: .all, now: now, scale: scale)
+        }
+    }
+}
+
+/// Narrow: waiting sessions, limits, other sessions, statistics.
+struct SingleColumnLayout: View {
+    let state: DashboardState
+    let now: Date
+    let size: CGSize
+    let scale: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Size.columnGap * scale) {
+            if state.sessions.contains(where: { $0.state.isWaiting }) {
+                SessionsColumn(
+                    state: state, filter: .waiting, now: now, scale: scale,
+                    rowsHeightLimit: size.height * Theme.Proportion.narrowWaitingMax
+                )
+            }
+            LimitsColumn(limits: state.limits, now: now, scale: scale, axis: .horizontal)
+            SessionsColumn(state: state, filter: .notWaiting, now: now, scale: scale)
+            StatsColumn(state: state, scale: scale)
+                .frame(height: Theme.Size.narrowStatsHeight * scale)
+        }
+    }
+}

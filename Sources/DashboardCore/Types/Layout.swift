@@ -1,0 +1,56 @@
+import CoreGraphics
+
+/// Dashboard shape chosen from the window size (spec §5).
+public enum LayoutMode: Equatable, Sendable {
+    /// Three columns: limits | sessions | statistics (the Xeneon Edge strip).
+    case wide
+    /// Two columns: limits above statistics | sessions.
+    case medium
+    /// One column: waiting sessions, limits, other sessions, statistics.
+    case narrow
+}
+
+public struct LayoutMetrics: Equatable, Sendable {
+    public let mode: LayoutMode
+    /// Multiplier applied to every base size designed for 2560×720.
+    public let scale: CGFloat
+
+    public init(mode: LayoutMode, scale: CGFloat) {
+        self.mode = mode
+        self.scale = scale
+    }
+
+    public static func make(for size: CGSize) -> LayoutMetrics {
+        LayoutMetrics(mode: mode(for: size), scale: scale(for: size))
+    }
+
+    public func scaled(_ base: CGFloat) -> CGFloat { base * scale }
+
+    private static func mode(for size: CGSize) -> LayoutMode {
+        if size.height > 0, size.width / size.height >= AppConstants.wideAspectRatio { return .wide }
+        return size.width >= AppConstants.mediumMinWidth ? .medium : .narrow
+    }
+
+    private static func scale(for size: CGSize) -> CGFloat {
+        let raw = min(size.width / AppConstants.layoutReferenceWidth, size.height / AppConstants.layoutReferenceHeight)
+        return min(max(raw, AppConstants.minLayoutScale), AppConstants.maxLayoutScale)
+    }
+}
+
+/// How many session rows fit in a given height without cutting a row in half.
+public enum SessionListFit {
+    public static func contentHeight(rows: Int, rowHeight: CGFloat, spacing: CGFloat) -> CGFloat {
+        guard rows > 0 else { return 0 }
+        return CGFloat(rows) * rowHeight + CGFloat(rows - 1) * spacing
+    }
+
+    /// All rows if they fit; otherwise as many as fit above an overflow line ("+N altre").
+    public static func visibleCount(
+        total: Int, availableHeight: CGFloat, rowHeight: CGFloat, spacing: CGFloat, overflowHeight: CGFloat
+    ) -> Int {
+        guard total > 0 else { return 0 }
+        if contentHeight(rows: total, rowHeight: rowHeight, spacing: spacing) <= availableHeight { return total }
+        let fitting = Int(((availableHeight - overflowHeight) / (rowHeight + spacing)).rounded(.down))
+        return min(max(fitting, 0), total)
+    }
+}

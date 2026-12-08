@@ -3,9 +3,13 @@ import DashboardCore
 
 @main
 struct EdgeDashboardApp: App {
+    init() {
+        PreviewRenderer.runIfRequested()
+    }
+
     var body: some Scene {
         WindowGroup {
-            EmptyView()
+            DashboardView(state: .sample, now: PreviewData.referenceDate)
         }
     }
 }

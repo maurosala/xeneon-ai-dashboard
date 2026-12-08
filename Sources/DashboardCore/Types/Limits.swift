@@ -44,3 +44,13 @@ public struct ProviderLimitDisplay: Equatable, Sendable {
         self.weekly = weekly
     }
 }
+
+extension LimitDisplay {
+    private static let percentScale: Double = 100
+
+    /// Share of the window used (0...1); only official values fill a ring or bar.
+    public var fillFraction: Double {
+        guard case .official(let percent, _) = self else { return 0 }
+        return min(max(percent / Self.percentScale, 0), 1)
+    }
+}

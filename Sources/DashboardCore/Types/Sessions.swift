@@ -54,3 +54,31 @@ public struct SessionSnapshot: Equatable, Identifiable, Sendable {
         self.lastAction = lastAction
     }
 }
+
+extension SessionState {
+    /// When the session entered its current state.
+    public var since: Date {
+        switch self {
+        case .waiting(_, let since), .working(let since), .idle(let since): since
+        }
+    }
+
+    public var isWaiting: Bool {
+        if case .waiting = self { true } else { false }
+    }
+}
+
+/// Which sessions a list shows: the single-column layout splits waiting sessions from the rest.
+public enum SessionFilter: Equatable, Sendable {
+    case all
+    case waiting
+    case notWaiting
+
+    public func includes(_ state: SessionState) -> Bool {
+        switch self {
+        case .all: true
+        case .waiting: state.isWaiting
+        case .notWaiting: !state.isWaiting
+        }
+    }
+}
