@@ -72,9 +72,9 @@ final class AnthropicUsagePoller {
         }
     }
 
+    /// Cancels but keeps the task: the next `startLoop` still awaits it, so a poll cut short never overlaps a new one.
     private func stopLoop() {
         loopTask?.cancel()
-        loopTask = nil
     }
 
     private func runLoop() async {

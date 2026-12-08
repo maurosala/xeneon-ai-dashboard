@@ -99,3 +99,14 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(outcome == .failed("HTTP 404"))
     }
 }
+
+@Suite struct AnthropicUsageClientDefaultSessionTests {
+    @Test func defaultSessionKeepsNothingOnDisk() {
+        let configuration = AnthropicUsageClient.makeSession().configuration
+        #expect(configuration.urlCache == nil)
+        #expect(configuration.httpCookieStorage == nil)
+        #expect(configuration.urlCredentialStorage == nil)
+        #expect(configuration.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        #expect(configuration.timeoutIntervalForRequest == AppConstants.usageRequestTimeout)
+    }
+}

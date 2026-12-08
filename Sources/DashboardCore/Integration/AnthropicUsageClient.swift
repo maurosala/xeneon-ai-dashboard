@@ -7,8 +7,20 @@ public struct AnthropicUsageClient: Sendable {
 
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    /// The default session is ephemeral and keeps no cache, cookies or credentials, so nothing about a request
+    /// (the token included) is ever written to disk.
+    public init(session: URLSession = AnthropicUsageClient.makeSession()) {
         self.session = session
+    }
+
+    public static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = AppConstants.usageRequestTimeout
+        return URLSession(configuration: configuration)
     }
 
     public func fetch(token: String, now: Date) async -> UsageFetchOutcome {
