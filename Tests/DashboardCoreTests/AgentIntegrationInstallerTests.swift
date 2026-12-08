@@ -1,0 +1,128 @@
+import Foundation
+import Testing
+@testable import DashboardCore
+
+/// File side of `setup` / `teardown`, in a temp dir: plans never write, `apply` checks, backs up once and writes atomically.
+@Suite struct AgentIntegrationInstallerTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-installer-\(UUID().uuidString)")
+    private let hookBinary = "/opt/edge/edge-dashboard-hook"
+    private var paths: SourcePaths {
+        SourcePaths(
+            claudeProjects: root.appendingPathComponent("projects"), codexSessions: root.appendingPathComponent("codex/sessions"),
+            dataDir: root.appendingPathComponent("data"), claudeSettings: root.appendingPathComponent("claude/settings.json"),
+            codexHooks: root.appendingPathComponent("codex/hooks.json")
+        )
+    }
+    private var codex: CodexHooksInstaller { CodexHooksInstaller(paths: paths) }
+    private var claude: ClaudeIntegrationInstaller { ClaudeIntegrationInstaller(paths: paths) }
+    private let foreignHooks = Data(#"{"description":"mine","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}"#.utf8)
+
+    private func write(_ data: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
+    private func object(at url: URL) throws -> NSDictionary {
+        try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? NSDictionary)
+    }
+
+    @Test func setupRefusesInvalidHooksJSON() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let invalid = Data("[1,2]".utf8)
+        try write(invalid, to: paths.codexHooks)
+
+        #expect(throws: IntegrationError.invalidSettings(path: paths.codexHooks.path)) {
+            try codex.planSetup(hookBinary: hookBinary)
+        }
+        #expect(try Data(contentsOf: paths.codexHooks) == invalid)
+    }
+
+    @Test func applyRefusesWhenFileChangedSinceReview() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(foreignHooks, to: paths.codexHooks)
+        let change = try #require(try codex.planSetup(hookBinary: hookBinary))
+        let edited = Data(#"{"hooks":{}}"#.utf8)
+        try edited.write(to: paths.codexHooks)
+
+        #expect(throws: IntegrationError.changedSinceReview(path: paths.codexHooks.path)) { try codex.apply(change) }
+        #expect(try Data(contentsOf: paths.codexHooks) == edited)
+        #expect(!FileManager.default.fileExists(atPath: paths.codexHooksBackup.path))
+    }
+
+    @Test func applyRefusesAFileCreatedSinceReview() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let change = try #require(try codex.planSetup(hookBinary: hookBinary))
+        #expect(change.before == nil)
+        try write(foreignHooks, to: paths.codexHooks)
+
+        #expect(throws: IntegrationError.changedSinceReview(path: paths.codexHooks.path)) { try codex.apply(change) }
+        #expect(try Data(contentsOf: paths.codexHooks) == foreignHooks)
+    }
+
+    @Test func applyBacksUpOnceAndWritesAtomically() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        // hooks.json is a symlink into a dotfiles folder, with private permissions.
+        let real = root.appendingPathComponent("dotfiles/hooks.json")
+        try write(foreignHooks, to: real)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: real.path)
+        try FileManager.default.createDirectory(at: paths.codexHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: paths.codexHooks, withDestinationURL: real)
+
+        let setup = try #require(try codex.planSetup(hookBinary: hookBinary))
+        #expect(setup == ConfigChange(target: .codex, path: paths.codexHooks.path, before: String(decoding: foreignHooks, as: UTF8.self),
+                                      after: setup.after, backupPath: paths.codexHooksBackup.path))
+        #expect(try Data(contentsOf: real) == foreignHooks)   // planning writes nothing
+        try codex.apply(setup)
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.codexHooks.path) == real.path)
+        #expect(try String(contentsOf: real, encoding: .utf8) == setup.after)
+        let permissions = try FileManager.default.attributesOfItem(atPath: real.path)[.posixPermissions] as? Int
+        #expect(permissions == 0o600)
+        #expect(try Data(contentsOf: paths.codexHooksBackup) == foreignHooks)
+        #expect(try codex.planSetup(hookBinary: hookBinary) == nil)
+
+        let teardown = try #require(try codex.planTeardown())
+        try codex.apply(teardown)
+        #expect(try object(at: real) == JSONSerialization.jsonObject(with: foreignHooks) as? NSDictionary)
+        #expect(try Data(contentsOf: paths.codexHooksBackup) == foreignHooks)   // the first backup is kept
+    }
+
+    @Test func teardownDeletesAHooksFileThatHoldsOnlyOurs() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let setup = try #require(try codex.planSetup(hookBinary: hookBinary))
+        try codex.apply(setup)
+        #expect(!FileManager.default.fileExists(atPath: paths.codexHooksBackup.path))   // nothing to back up
+
+        let teardown = try #require(try codex.planTeardown())
+        #expect(teardown.after == nil)
+        try codex.apply(teardown)
+        #expect(!FileManager.default.fileExists(atPath: paths.codexHooks.path))
+    }
+
+    @Test func teardownOfMissingFileIsNoChange() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try codex.planTeardown() == nil)
+        #expect(try claude.planTeardown() == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
+    @Test func claudeSetupThenTeardownRestoresSettingsAndStatusLine() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original: [String: Any] = ["model": "opus", "statusLine": ["type": "command", "command": "~/.claude/statusline.sh"]]
+        let originalBytes = try JSONSerialization.data(withJSONObject: original)
+        try write(originalBytes, to: paths.claudeSettings)
+
+        let setup = try #require(try claude.planSetup(hookBinary: hookBinary))
+        #expect(!FileManager.default.fileExists(atPath: paths.originalStatusLine.path))   // planning writes nothing
+        try claude.apply(setup)
+        #expect(try object(at: paths.originalStatusLine) == original["statusLine"] as? NSDictionary)
+        #expect(try Data(contentsOf: paths.claudeSettingsBackup) == originalBytes)
+        #expect(try claude.planSetup(hookBinary: hookBinary) == nil)
+
+        let teardown = try #require(try claude.planTeardown())
+        try claude.apply(teardown)
+        #expect(try object(at: paths.claudeSettings) == original as NSDictionary)
+        #expect(!FileManager.default.fileExists(atPath: paths.originalStatusLine.path))
+        #expect(try claude.planTeardown() == nil)
+    }
+}

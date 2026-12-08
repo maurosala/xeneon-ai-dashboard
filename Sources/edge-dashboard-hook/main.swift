@@ -1,8 +1,9 @@
 import DashboardCore
 import Foundation
 
-// Called by Claude Code hooks and status line. `hook` and `statusline` always exit 0 and never
-// write anything but the relayed status line to stdout: a broken dashboard must not break Claude Code.
+// Called by Claude Code and Codex hooks and by Claude's status line. `hook` and `statusline` always exit 0 and
+// never write anything to stdout but the relayed status line or the hook response: a broken dashboard must not
+// break the agent. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install scripts.
 
 signal(SIGPIPE, SIG_IGN)
 
@@ -48,6 +49,26 @@ func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32
     }
 }
 
+/// `setup` / `teardown`: bad arguments print the usage and exit `EX_USAGE`.
+func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
+    let installers: [any AgentIntegrationInstaller] = [ClaudeIntegrationInstaller(paths: paths), CodexHooksInstaller(paths: paths)]
+    guard let options = SetupCommand.Options.parse(Array(arguments.dropFirst()), targets: installers.map(\.target)) else {
+        warn(SetupCopy.usage)
+        return EX_USAGE
+    }
+    let action: SetupCommand.Action
+    if isTeardown {
+        action = .teardown
+    } else {
+        guard let binary = hookBinaryPath() else {
+            warn(SetupCopy.binaryUnknown)
+            return EX_SOFTWARE
+        }
+        action = .setup(hookBinary: binary)
+    }
+    return SetupCommand(action: action, options: options, installers: installers).run()
+}
+
 switch arguments.first {
 case ClaudeIntegrationKeys.hookSubcommand:
     if let invocation = HookInvocation.parse(arguments) {
@@ -74,6 +95,12 @@ case ClaudeIntegrationKeys.uninstallSubcommand:
     exit(runSettingsCommand { paths, _ in
         try ClaudeSettingsInstaller.uninstall(paths: paths).forEach { warn($0.description) }
     })
+
+case SetupCopy.setupSubcommand:
+    exit(runSetupCommand(teardown: false))
+
+case SetupCopy.teardownSubcommand:
+    exit(runSetupCommand(teardown: true))
 
 default:
     warn(usage)

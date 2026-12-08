@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DashboardCore
 
@@ -17,6 +18,16 @@ import Testing
     #expect(paths.claudeSettings.path.hasSuffix("/.claude/settings.json"))
     #expect(paths.claudeSettingsBackup.path == paths.claudeSettings.path + ".edge-dashboard.bak")
     #expect(paths.originalStatusLine.deletingLastPathComponent() == paths.dataDir)
+    #expect(paths.codexHooksBackup.path == paths.codexHooks.path + ".edge-dashboard.bak")
+}
+
+@Test func codexHooksFollowsCodexHomeThenTheOverride() {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    #expect(SourcePaths.resolved(environment: [:]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
+    #expect(SourcePaths.resolved(environment: ["CODEX_HOME": ""]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
+    #expect(SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home"]).codexHooks.path == "/tmp/codex-home/hooks.json")
+    let overridden = SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home", "EDGE_DASHBOARD_CODEX_HOOKS": "/tmp/edge-hooks.json"])
+    #expect(overridden.codexHooks.path == "/tmp/edge-hooks.json")
 }
 
 @Test func resolvedPathsApplyEnvironmentOverrides() {

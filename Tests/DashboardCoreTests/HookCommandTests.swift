@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-/// Runs the built `edge-dashboard-hook` binary. Every run gets temp-dir overrides for the data dir
-/// and the Claude settings file, so the real `~/.claude/settings.json` is never touched.
+/// Runs the built `edge-dashboard-hook` binary. Every run gets temp-dir overrides for the data dir, the Claude
+/// settings file and the Codex hooks file, so the real `~/.claude/settings.json` and `~/.codex/hooks.json` are never touched.
 final class HookCommandTests {
     private struct Run {
         let status: Int32
@@ -14,11 +14,13 @@ final class HookCommandTests {
     private let root: URL
     private let dataDir: URL
     private let settings: URL
+    private let codexHooks: URL
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("hook-cli-\(UUID().uuidString)", isDirectory: true)
         dataDir = root.appendingPathComponent("data/nested", isDirectory: true)
         settings = root.appendingPathComponent("claude/settings.json")
+        codexHooks = root.appendingPathComponent("codex/hooks.json")
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
 
@@ -40,6 +42,7 @@ final class HookCommandTests {
         var environment = ProcessInfo.processInfo.environment
         environment["EDGE_DASHBOARD_DATA_DIR"] = (dataDir ?? self.dataDir).path
         environment["EDGE_DASHBOARD_CLAUDE_SETTINGS"] = settings.path
+        environment["EDGE_DASHBOARD_CODEX_HOOKS"] = codexHooks.path
         process.environment = environment
         let input = Pipe(), output = Pipe()
         process.standardInput = input
@@ -251,6 +254,98 @@ final class HookCommandTests {
 
     @Test func unknownSubcommandFails() throws {
         #expect(try run(["bogus"]).status != 0)
+    }
+
+    // MARK: setup / teardown
+
+    private let codexEvents = [
+        "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
+        "PermissionRequest", "Stop", "Interrupt", "SubagentStart", "SubagentStop",
+    ]
+    private let foreignCodexHooks = Data(#"{"description":"mine","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}"#.utf8)
+
+    private func writeForeignCodexHooks() throws {
+        try FileManager.default.createDirectory(at: codexHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try foreignCodexHooks.write(to: codexHooks)
+    }
+
+    @Test func setupDryRunPrintsBothDiffsAndWritesNothing() throws {
+        let result = try run(["setup", "--dry-run"])
+        #expect(result.status == 0)
+        #expect(result.text.contains("--- /dev/null\n+++ \(settings.path)\n"))
+        #expect(result.text.contains("--- /dev/null\n+++ \(codexHooks.path)\n"))
+        #expect(result.text.contains("hook codex PermissionRequest"))
+        #expect(!result.text.contains("Applicare"))
+        for url in [settings, codexHooks, dataDir] {
+            #expect(!FileManager.default.fileExists(atPath: url.path), "\(url.path)")
+        }
+    }
+
+    @Test func setupOnlyCodexWithYesWritesHooksJSON() throws {
+        let result = try run(["setup", "--only", "codex", "--yes"])
+        #expect(result.status == 0)
+        #expect(!result.text.contains(settings.path))
+        #expect(result.text.contains("Codex: apri Codex ed esegui /hooks per approvare i nuovi hook."))
+        #expect(!FileManager.default.fileExists(atPath: settings.path))
+
+        let hooks = try #require(try object(at: codexHooks)["hooks"] as? [String: Any])
+        #expect(Set(hooks.keys) == Set(codexEvents))
+        let binary = try Self.binaryURL().resolvingSymlinksInPath().path
+        let stop = try #require((hooks["Stop"] as? [[String: Any]])?.first?["hooks"] as? [[String: Any]])
+        #expect(stop.first?["command"] as? String == "'\(binary)' hook codex Stop")
+
+        let again = try run(["setup", "--only", "codex", "--yes"])
+        #expect(again.status == 0)
+        #expect(again.text.contains("Codex: già configurato"))
+    }
+
+    @Test func setupAnswerNoLeavesFiles() throws {
+        let settingsBytes = Data(#"{"model":"opus"}"#.utf8)
+        try settingsBytes.write(to: settings)
+        try writeForeignCodexHooks()
+
+        let result = try run(["setup"], stdin: Data("n\n".utf8))   // "n" for Claude, end of input for Codex
+        #expect(result.status == 0)
+        #expect(result.text.contains("Applicare a \(settings.path)? [s/N] "))
+        #expect(result.text.contains("Applicare a \(codexHooks.path)? [s/N] "))
+        #expect(try Data(contentsOf: settings) == settingsBytes)
+        #expect(try Data(contentsOf: codexHooks) == foreignCodexHooks)
+        #expect(!FileManager.default.fileExists(atPath: dataDir.path))
+    }
+
+    @Test func setupAnswersArePerTarget() throws {
+        let result = try run(["setup"], stdin: Data("no\n  Sì \n".utf8))
+        #expect(result.status == 0)
+        #expect(!FileManager.default.fileExists(atPath: settings.path))
+        #expect(try object(at: codexHooks)["hooks"] != nil)
+    }
+
+    @Test func teardownOnlyCodexRestoresForeignHooks() throws {
+        try writeForeignCodexHooks()
+        #expect(try run(["setup", "--only", "codex", "--yes"]).status == 0)
+        #expect(try object(at: codexHooks) != JSONSerialization.jsonObject(with: foreignCodexHooks) as? NSDictionary)
+
+        let result = try run(["teardown", "--only", "codex", "--yes"])
+        #expect(result.status == 0)
+        #expect(!result.text.contains("/hooks per approvare"))
+        #expect(try object(at: codexHooks) == JSONSerialization.jsonObject(with: foreignCodexHooks) as? NSDictionary)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: codexHooks.path + ".edge-dashboard.bak")) == foreignCodexHooks)
+    }
+
+    @Test func setupFailureOnOneTargetStillAppliesTheOther() throws {
+        let broken = Data("{ not json".utf8)
+        try broken.write(to: settings)
+        let result = try run(["setup", "--yes"])
+        #expect(result.status == EX_SOFTWARE)
+        #expect(try Data(contentsOf: settings) == broken)
+        #expect(try object(at: codexHooks)["hooks"] != nil)
+    }
+
+    @Test func setupRejectsBadArguments() throws {
+        #expect(try run(["setup", "--only", "gemini"]).status == EX_USAGE)
+        #expect(try run(["teardown", "--force"]).status == EX_USAGE)
+        #expect(try run(["setup", "--only"]).status == EX_USAGE)
+        #expect(!FileManager.default.fileExists(atPath: codexHooks.path))
     }
 
     // MARK: fix C1: path-independent wrapper detection and relay recursion guard

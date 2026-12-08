@@ -23,12 +23,12 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 | `dashboard-600x900-detail.jpg` | layout stretto con il dettaglio a tutta altezza |
 | `dashboard-500x600.jpg` | dimensione minima della finestra |
 
-## Capacità (fase 1)
+## Capacità
 
 | Provider | Sessioni | Quote | Stato |
 |---|---|---|---|
 | Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "dati datati", mai "zero sessioni". Se gli hook sentono la sessione dopo l'ultima lettura riuscita prevale quello che sanno loro (una chiusura la mostra "processo terminato") e la riga non e' piu' segnata; senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano fonte e ora della lettura |
-| Codex | dai rollout in `~/.codex/sessions` (solo *Al lavoro*, *Risposta pronta*, *Inattiva*: le richieste di permesso non sono rilevate) | dai rollout (passive: si aggiornano solo quando Codex lavora) | parziale: hook di Codex e `codex app-server` arrivano in fase 2 |
+| Codex | dagli hook di Codex (vedi [Configurare gli agenti](#configurare-gli-agenti)) piu' i rollout in `~/.codex/sessions`; le attese di permesso arrivano da `PermissionRequest` | dall'app server di Codex (`codex app-server`, bucket `codex`, finestre 5 h e 7 giorni), "letta dall'app server Codex" | parziale: gli altri bucket e le altre finestre non sono mostrati; le domande (`request_user_input`) non passano dagli hook e non sono rilevate; nessun controllo diretto delle sessioni |
 | Antigravity | nessuna | nessuna | "Da configurare: installa la CLI agy"; l'integrazione arriva in fase 3 |
 
 ## Requisiti
@@ -77,6 +77,25 @@ Ripristina `settings.json`, scarica e rimuove il LaunchAgent, chiude l'app, la r
 
 La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
+## Configurare gli agenti
+
+```sh
+edge-dashboard-hook setup [--only claude|codex] [--dry-run] [--yes]
+edge-dashboard-hook teardown [--only claude|codex] [--dry-run] [--yes]
+```
+
+`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude e poi Codex, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`) e chiede "Applicare a <percorso>? [s/N]": `s`, `si`, `sì`, `y` o `yes` applicano, qualsiasi altra risposta (o nessuna) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: già configurato".
+
+- `--only claude|codex`: un solo agente;
+- `--dry-run`: stampa i diff e non scrive nulla;
+- `--yes`: applica senza chiedere.
+
+Prima della prima modifica il file viene copiato una sola volta in `<file>.edge-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
+
+In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file. `~/.codex/config.toml` non viene mai toccato.
+
+Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninstall` (descritte sotto), ma mostrando prima il diff.
+
 ## Cosa modifica in Claude Code
 
 In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashboard.bak`):
@@ -85,7 +104,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 - incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
 - non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.
 
-`~/.codex/config.toml` non viene toccato; `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.
+`~/.codex/config.toml` non viene toccato e `~/.codex/hooks.json` cambia solo con `setup` / `teardown`; `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.
 
 ## Dove stanno i dati
 
@@ -169,8 +188,8 @@ Le letture restano separate per fonte, mai mescolate. Si mostra quella dell'ulti
 ## Limiti noti
 
 - Antigravity non e' ancora integrato: la scheda dice solo "Da configurare" (fase 3).
-- Codex: quote solo dai rollout, quindi ferme finche' Codex non lavora; l'app server arriva in fase 2.
-- Codex: le richieste di permesso non sono rilevate (i rollout non le scrivono in modo affidabile, spec §8). Una sessione Codex e' solo *Al lavoro*, *Risposta pronta* o *Inattiva*.
+- Codex: le quote mostrano solo il bucket `codex` e le finestre di 5 ore e 7 giorni; gli altri bucket e finestre non compaiono.
+- Codex: senza gli hook (`edge-dashboard-hook setup --only codex`, poi `/hooks` in Codex) le sessioni vengono solo dai rollout e le richieste di permesso non sono rilevate. Le domande di Codex (`request_user_input`) non passano dagli hook in nessun caso.
 - Per le sessioni elencate da `claude agents` lo stato viene da li' e si aggiorna a ogni lettura. Per una sessione nota solo dagli hook, dopo che approvi un permesso la riga resta arancio ("Attende autorizzazione") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
 - Il dettaglio di una richiesta di permesso mostra lo strumento ("Strumento: Bash"), non il comando: gli hook non ne salvano il testo.
 - Una richiesta di permesso o una domanda nota solo dagli hook, senza risposta, passa a *Inattiva* dopo 12 ore senza eventi di quella sessione.

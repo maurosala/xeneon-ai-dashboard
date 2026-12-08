@@ -53,7 +53,8 @@ public enum ClaudeSettingsPatcher {
         return isDashboardCommand(command)
     }
 
-    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, quoted or not.
+    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, quoted or not: `hook <Event>`,
+    /// `hook claude <Event>` and `hook codex <Event>` alike.
     public static func isDashboardCommand(_ command: String) -> Bool {
         let words = ShellSyntax.leadingWords(of: command, count: 2)
         guard words.count == 2 else { return false }
@@ -69,10 +70,10 @@ public enum ClaudeSettingsPatcher {
         [ShellSyntax.quoted(hookBinary), K.statusLineSubcommand].joined(separator: " ")
     }
 
-    // MARK: - Helpers
+    // MARK: - Helpers (shared with CodexHooksPatcher: hooks.json has the same event → groups → entries shape)
 
     /// Returns nil when no entry matched, so untouched settings stay exactly as they were.
-    private static func removingHooks(from hooks: Object, where shouldRemove: (String) -> Bool) -> Object? {
+    static func removingHooks(from hooks: [String: Any], where shouldRemove: (String) -> Bool) -> [String: Any]? {
         var result = hooks
         var removedAny = false
         for (event, value) in hooks {
@@ -103,7 +104,7 @@ public enum ClaudeSettingsPatcher {
         return (object, true)
     }
 
-    private static func commands(in groups: [Any]) -> [String] {
+    static func commands(in groups: [Any]) -> [String] {
         groups.flatMap { group -> [String] in
             let entries = (group as? Object)?[K.hooks] as? [Any] ?? []
             return entries.compactMap { ($0 as? Object)?[K.command] as? String }
