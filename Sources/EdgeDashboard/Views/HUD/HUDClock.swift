@@ -11,6 +11,9 @@ extension EnvironmentValues {
 ///
 /// `content` is built once by the caller and only re-wrapped each frame, so only views that read `\.hudPhase`
 /// are re-evaluated per frame.
+///
+/// Runs at `HUDTiming.fallbackFramesPerSecond` (20 fps): at 30 fps the release build measured about 20% CPU with
+/// the window visible, over the 5% budget (fix-wave report, 2026-12-08).
 struct HUDClockView<Content: View>: View {
     let isAnimating: Bool
     /// Elapsed time counts from here (`AnimationGate.startedAt`), so a resumed clock starts at rest like the still frame.
@@ -18,7 +21,7 @@ struct HUDClockView<Content: View>: View {
     let framesPerSecond: Double
     let content: Content
 
-    init(isAnimating: Bool, startedAt: Date, framesPerSecond: Double = HUDTiming.framesPerSecond,
+    init(isAnimating: Bool, startedAt: Date, framesPerSecond: Double = HUDTiming.fallbackFramesPerSecond,
          @ViewBuilder content: () -> Content) {
         self.isAnimating = isAnimating
         self.startedAt = startedAt
