@@ -53,7 +53,10 @@ final class AppController {
         animationGate.style = appearance.settings.animation
         animationGate.start()
         let controller = EdgeWindowController(rootView: DashboardScreen(controller: self), animationGate: animationGate)
-        controller.onFullScreenChange = { [weak self] in self?.isFullScreen = $0 }
+        controller.onFullScreenChange = { [weak self] in
+            self?.isFullScreen = $0
+            self?.applySettingsLevel()
+        }
         windowController = controller
         applyAppearance(appearance.settings)
         appearance.onChange = { [weak self] in self?.applyAppearance($0) }
@@ -122,19 +125,19 @@ final class AppController {
     /// "Impostazioni…": `open` shows the settings window (SwiftUI `openSettings`, the `Settings` scene); this puts it
     /// in front of other apps. A menu-bar app is not active, and macOS may refuse to activate it, so the window is
     /// also ordered front on its own: here when it already exists, from `settingsWindowAppeared` when `open` has
-    /// just created it.
+    /// just created it. While the dashboard floats, the settings window floats too, or it would open behind it.
     func showSettings(open: () -> Void) {
         NSApp.activate()
         open()
         Task { @MainActor [weak self] in
-            self?.settingsWindow.map(Self.bringToFront)
+            self?.bringSettingsToFront()
         }
     }
 
     /// From `SettingsView` (`WindowAccessor`): its window, each time the view joins one.
     func settingsWindowAppeared(_ window: NSWindow) {
         settingsWindow = window
-        Self.bringToFront(window)
+        bringSettingsToFront()
     }
 
     /// "Tutto schermo": Standard or Floating only.
@@ -154,9 +157,18 @@ final class AppController {
 
     // MARK: Private
 
-    private static func bringToFront(_ window: NSWindow) {
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+    private func bringSettingsToFront() {
+        guard let settingsWindow else { return }
+        applySettingsLevel()
+        settingsWindow.makeKeyAndOrderFront(nil)
+        settingsWindow.orderFrontRegardless()
+    }
+
+    /// The settings window shares the dashboard's floating level while it floats (Floating, not full screen), so it
+    /// never opens behind it; otherwise it is a normal window.
+    private func applySettingsLevel() {
+        let floats = DisplayRules.floatsAboveOthers(windowMode, isFullScreen: isFullScreen)
+        settingsWindow?.level = floats ? ShellSettings.floatingWindowLevel : ShellSettings.windowLevel
     }
 
     /// The window shows the settings adapted to "Riduci trasparenza"; the stored settings never change.
@@ -177,6 +189,7 @@ final class AppController {
         placement = newPlacement
         windowMode = newPlacement.mode
         windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen, activates: activates)
+        applySettingsLevel()
     }
 
     /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves;
