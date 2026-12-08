@@ -1,48 +1,60 @@
 import AppKit
 import DashboardCore
 
-/// Decides whether the HUD clock runs (`AnimationPolicy`): only while the dashboard window is visible, the screens
-/// are awake, "Riduci movimento" is off and the animation style is live.
+/// Decides whether the continuous animations run (`AnimationPolicy`): only while the dashboard window is visible, the
+/// screens are awake, "Riduci movimento" is off and the animation style is live. Its observers are the app's only
+/// ones for these inputs, so it also shares them:
 ///
 /// - Window visibility: the occlusion state of the window passed to `track(_:)` (covers hidden, minimized and fully
-///   covered, in both window modes). A new window replaces the old one.
+///   covered, in every window mode). A new window replaces the old one.
 /// - Screens: `NSWorkspace` `screensDidSleep` / `screensDidWake`.
-/// - Reduce motion: `accessibilityDisplayShouldReduceMotion`, re-read on `accessibilityDisplayOptionsDidChange`.
+/// - Both are published as `presence` and reported to `onPresenceChange` (the `claude agents` poller).
+/// - Accessibility: reduce motion, reduce transparency and increase contrast, re-read on
+///   `accessibilityDisplayOptionsDidChange`; observable as `accessibility` and reported to `onAccessibilityChange`.
 @MainActor
 @Observable
 final class AnimationGate {
-    /// From the appearance settings (Task 4); live until then.
     var style: AnimationStyle = .live {
         didSet { update() }
     }
     private(set) var isAnimating = false
-    /// When the clock last started. Phases count from here, so a resumed clock starts at rest, like the still frame.
+    /// When the animations last started. Phases count from here, so resumed animations start at rest, like the still
+    /// frame.
     private(set) var startedAt = Date()
+    /// Views read it (through `DashboardScreen`'s environment values).
+    private(set) var accessibility = AccessibilityOptions.current {
+        didSet {
+            guard accessibility != oldValue else { return }
+            update()
+            onAccessibilityChange?(accessibility)
+        }
+    }
 
-    @ObservationIgnored private var isWindowVisible = false {
-        didSet { update() }
+    /// Not observed by views: only `isAnimating` and the poller depend on it.
+    @ObservationIgnored private(set) var presence = DisplayPresence(isWindowVisible: false, areDisplaysAwake: true) {
+        didSet {
+            guard presence != oldValue else { return }
+            update()
+            onPresenceChange?(presence)
+        }
     }
-    @ObservationIgnored private var areDisplaysAwake = true {
-        didSet { update() }
-    }
-    @ObservationIgnored private var isReduceMotionOn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-        didSet { update() }
-    }
+    @ObservationIgnored var onPresenceChange: ((DisplayPresence) -> Void)?
+    @ObservationIgnored var onAccessibilityChange: ((AccessibilityOptions) -> Void)?
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var windowObserver: NSObjectProtocol?
 
-    /// Starts watching the screens and the reduce-motion setting.
+    /// Starts watching the screens and the accessibility display options.
     func start() {
         guard workspaceObservers.isEmpty else { return }
         let center = NSWorkspace.shared.notificationCenter
         workspaceObservers = [
-            observe(center, NSWorkspace.screensDidSleepNotification) { $0.areDisplaysAwake = false },
-            observe(center, NSWorkspace.screensDidWakeNotification) { $0.areDisplaysAwake = true },
+            observe(center, NSWorkspace.screensDidSleepNotification) { $0.presence.areDisplaysAwake = false },
+            observe(center, NSWorkspace.screensDidWakeNotification) { $0.presence.areDisplaysAwake = true },
             observe(center, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
-                $0.isReduceMotionOn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                $0.accessibility = .current
             },
         ]
-        isReduceMotionOn = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        accessibility = .current
     }
 
     func stop() {
@@ -60,10 +72,10 @@ final class AnimationGate {
         ) { [weak self, weak window] _ in
             MainActor.assumeIsolated {
                 guard let window else { return }
-                self?.isWindowVisible = window.occlusionState.contains(.visible)
+                self?.presence.isWindowVisible = window.occlusionState.contains(.visible)
             }
         }
-        isWindowVisible = window.occlusionState.contains(.visible)
+        presence.isWindowVisible = window.occlusionState.contains(.visible)
     }
 
     // MARK: Private
@@ -81,7 +93,8 @@ final class AnimationGate {
 
     private func update() {
         let next = AnimationPolicy.isAnimating(
-            windowVisible: isWindowVisible, displaysAwake: areDisplaysAwake, reduceMotion: isReduceMotionOn, style: style
+            windowVisible: presence.isWindowVisible, displaysAwake: presence.areDisplaysAwake,
+            reduceMotion: accessibility.reduceMotion, style: style
         )
         guard next != isAnimating else { return }
         if next { startedAt = Date() }

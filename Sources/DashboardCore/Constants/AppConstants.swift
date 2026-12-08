@@ -8,6 +8,8 @@ public enum AppConstants {
     public static let blockedWaitExpiry: TimeInterval = 12 * 3600
     public static let workingIdleExpiry: TimeInterval = 10 * 60
     public static let recentSessionWindow: TimeInterval = 24 * 3600
+    /// A session whose process is gone (`Liveness.noProcess`) drops out of the list this long after.
+    public static let deadSessionRetention: TimeInterval = 24 * 3600
 
     // Statistics
     public static let statsDays = 14
@@ -20,9 +22,18 @@ public enum AppConstants {
     /// An official limit observed longer ago than this is shown as an estimate, with "~" (seconds).
     public static let staleLimitsAge: TimeInterval = 30 * 60
     public static let secondsPerMinute: TimeInterval = 60
+    /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
+    public static let quotaDivergenceThreshold: Double = 5
+
+    // Rendering
+    /// Largest side, in pixels, of a layer image the GPU accepts (Metal texture limit on Apple silicon): larger
+    /// layer contents come out blank or blurry.
+    public static let maxLayerTexturePixels: Double = 16_384
 
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5
+    /// The serial queue ingestion passes run on (`IngestionWorker`).
+    static let ingestionQueueLabel = "com.maurosala.edge-dashboard.ingestion"
     public static let clockTick: TimeInterval = 5
 
     // Anthropic usage polling (seconds)
@@ -40,6 +51,12 @@ public enum AppConstants {
     public static let credentialReadKillGrace: TimeInterval = 0.2
     public static let millisecondsPerSecond: Double = 1000
 
+    // `claude agents --json --all` polling (seconds, bytes)
+    public static let agentsPollVisibleInterval: TimeInterval = 2
+    public static let agentsPollHiddenInterval: TimeInterval = 15
+    public static let claudeAgentsTimeout: TimeInterval = 5
+    public static let claudeAgentsOutputLimit = 1024 * 1024
+
     // Limit windows (minutes)
     public static let fiveHourMinutes = 300
     public static let weeklyMinutes = 10080
@@ -51,6 +68,10 @@ public enum AppConstants {
     public static let originalStatusLineFileName = "original-statusline.json"
     /// Saved `SessionStateMachine`, so sessions (above all those waiting for permission) survive a restart.
     public static let sessionStateFileName = "sessions.json"
+    /// Saved `claude agents` view (`ClaudeAgentsRecord`), next to `sessions.json`.
+    public static let claudeAgentsStateFileName = "claude-agents.json"
+    /// Version of the `claude-agents.json` format; a file with another version is ignored (start empty).
+    public static let claudeAgentsStateVersion = 1
 
     // Ingestion
     public static let jsonlExtension = "jsonl"
@@ -62,6 +83,12 @@ public enum AppConstants {
     static let renameOperation = "rename"
     /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
     public static let ingestReadChunkBytes = 16 * 1024 * 1024
+
+    // Process ancestry ("Apri nell'app")
+    /// launchd: the root of every user process; it and the kernel (0, below it) are never a session's host app.
+    public static let launchdPID: Int32 = 1
+    /// Most processes `ProcessAncestry` examines (the process itself included): real chains are a handful deep.
+    public static let processAncestryMaxDepth = 64
 
     // Adaptive layout (reference design: the Xeneon Edge strip, 2560×720 points)
     public static let layoutReferenceWidth: CGFloat = 2560
@@ -80,6 +107,9 @@ public enum AppConstants {
     /// Ruling R13: an Edge that appears this soon after launch (seconds) still gets the window (late enumeration
     /// at login); later, spec §6 applies and the window never jumps on its own.
     public static let launchEdgeGracePeriod: TimeInterval = 120
+    /// A Standard or Floating window counts as reachable when at least this much of it (points) is on one screen;
+    /// less, and it is moved onto the main screen after a display change.
+    public static let windowMinimumVisibleSpan = CGSize(width: 120, height: 60)
 
     // Compact formatting (Italian conventions)
     public static let decimalSeparator = ","

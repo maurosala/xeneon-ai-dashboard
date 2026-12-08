@@ -101,7 +101,7 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
         #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
     }
 
-    @Test func olderStatusLineFileDoesNotEraseApiLimits() async throws {
+    @Test func apiReadingWinsOverOlderStatusLineFile() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
         let engine = try box.makeEngine()
@@ -324,5 +324,272 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
         #expect(!text.contains("Error Domain"))
         #expect(text == (denied as NSError).localizedDescription)
         #expect(ErrorText.short(IngestionError.nothingReadable(errors: ["a"])) == IngestionError.nothingReadable(errors: ["a"]).description)
+    }
+}
+
+private func agent(_ sessionId: String, _ status: ClaudeAgentStatus, waitingFor: ClaudeAgentWaitingFor? = nil,
+                   cwd: String = "/Users/example/elsewhere") -> ClaudeAgentEntry {
+    ClaudeAgentEntry(
+        pid: 321, cwd: cwd, kind: "interactive", startedAt: now.addingTimeInterval(-3600),
+        sessionId: sessionId, name: "named-\(sessionId)", status: status, waitingFor: waitingFor
+    )
+}
+
+private struct AgentsReadFailure: Error {}
+
+@Suite struct DashboardEngineAgentsTests {
+    @Test func agentsWinOnStateAndHooksLendLastActionAndProject() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(-30), extra: #","tool_name":"Bash""#)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let state = try await engine.applyClaudeAgents(.success([agent("s1", .idle)]), now: now)
+
+        #expect(state.sessions.count == 1)
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .idle(since: now))
+        #expect(session.liveness == .processAlive(pid: 321, startedAt: now.addingTimeInterval(-3600)))
+        #expect(session.lastAction == "Bash")
+        #expect(session.project == "s1")
+        #expect(session.name == "named-s1")
+        #expect(session.cwd == "/Users/example/elsewhere")
+        #expect(session.pid == 321)
+    }
+
+    @Test func hookOnlySessionsKeepTheirHookState() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([permissionLine(session: "hooked", at: now.addingTimeInterval(-60))])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let state = try await engine.applyClaudeAgents(.success([agent("listed", .busy)]), now: now)
+
+        let hooked = try #require(state.sessions.first { $0.sessionId == "hooked" })
+        #expect(hooked.state == .waiting(.permission, since: now.addingTimeInterval(-60)))
+        #expect(hooked.liveness == .unknown)
+        let listed = try #require(state.sessions.first { $0.sessionId == "listed" })
+        #expect(listed.project == "elsewhere")
+        #expect(state.waitingCount == 1)
+        #expect(state.workingCount == 1)
+    }
+
+    @Test func hookSeenWaitLendsItsStartToTheSameAgentsWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([permissionLine(session: "s1", at: now.addingTimeInterval(-600))])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let state = try await engine.applyClaudeAgents(
+            .success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now
+        )
+
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .waiting(.permission, since: now.addingTimeInterval(-600)))
+        #expect(!session.waitObservedOnly)
+    }
+
+    @Test func failedReadKeepsTheListStaleAndReportsATransientError() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let ok = try await engine.applyClaudeAgents(.success([agent("s1", .busy)]), now: now)
+        #expect(ok.integrations[.claude] == .ready)
+
+        let failed = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
+
+        #expect(failed.sessions.map(\.sessionId) == ["s1"])
+        #expect(failed.sessions.first?.freshness == .stale(lastReceivedAt: now))
+        guard case .transientError(let text)? = failed.integrations[.claude] else {
+            Issue.record("expected a transient error, got \(String(describing: failed.integrations[.claude]))")
+            return
+        }
+        #expect(!text.isEmpty)
+    }
+
+    @Test func missingBinaryKeepsTheListStaleAndReportsNotInstalled() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.read(.success([agent("s1", .busy)])), now: now)
+
+        let missing = try await engine.applyClaudeAgents(.binaryMissing, now: now.addingTimeInterval(2))
+
+        #expect(missing.sessions.map(\.sessionId) == ["s1"])
+        #expect(missing.sessions.first?.freshness == .stale(lastReceivedAt: now))
+        #expect(missing.integrations[.claude] == .notInstalled)
+
+        let back = try await engine.applyClaudeAgents(.read(.success([agent("s1", .busy)])), now: now.addingTimeInterval(4))
+        #expect(back.integrations[.claude] == .ready)
+        #expect(back.sessions.first?.freshness == .fresh)
+    }
+
+    @Test func missingBinaryPastRetentionEmptiesTheViewAndItsFile() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let engine = box.makeEngine(store: store)
+        _ = try await engine.applyClaudeAgents(.read(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)])), now: now)
+        _ = try await engine.applyClaudeAgents(.binaryMissing, now: now.addingTimeInterval(2))
+
+        let expired = try await engine.applyClaudeAgents(
+            .binaryMissing, now: now.addingTimeInterval(AppConstants.deadSessionRetention)
+        )
+
+        #expect(expired.sessions.isEmpty)
+        #expect(expired.waitingCount == 0)
+        let restarted = try await box.makeEngine(store: store).rebuild(now: now.addingTimeInterval(2))
+        #expect(restarted.sessions.isEmpty)
+    }
+
+    @Test func laterHookToolEventWinsOverAStaleAgentsWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(-30), extra: bash)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now.addingTimeInterval(-29))
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        _ = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(5), extra: bash)])
+
+        let state = try await engine.refresh(now: now.addingTimeInterval(6))
+
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .working(since: now.addingTimeInterval(-30)))
+        #expect(session.freshness == .fresh)
+        #expect(state.waitingCount == 0)
+        #expect(state.workingCount == 1)
+    }
+
+    @Test func laterSessionEndShowsAStaleAgentsWaitAsEnded() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        _ = try await engine.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(2))
+        try box.appendHookEvents([hookLine("SessionEnd", session: "s1", at: now.addingTimeInterval(5))])
+
+        let state = try await engine.refresh(now: now.addingTimeInterval(6))
+
+        let session = try #require(state.sessions.first)
+        #expect(session.state == .idle(since: now.addingTimeInterval(5)))
+        #expect(session.liveness == .noProcess(since: now.addingTimeInterval(5)))
+        #expect(state.waitingCount == 0)
+        #expect(state.workingCount == 0)
+        #expect(SessionGroups.make(state.sessions).inactive.map(\.sessionId) == ["s1"])
+    }
+
+    @Test func agentsReadsAreShownWhileAnIngestionPassRuns() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([permissionLine(session: "hooked", at: now.addingTimeInterval(-60))])
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let passReleased = Mutex(false)
+        // An archive from an earlier run: its figures show during the pass.
+        let store = try UsageStore(inMemory: ())
+        try store.insert([UsageRecord(
+            id: "earlier", provider: .claude, sessionId: "old", project: "p", timestamp: now.addingTimeInterval(-120),
+            tokens: TokenUsage(output: 42)
+        )])
+        let engine = DashboardEngine(
+            paths: box.paths, store: store, calendar: Calendar(identifier: .gregorian),
+            log: { _ in }, willRunPass: {
+                started.signal()
+                release.wait()
+                passReleased.withLock { $0 = true }
+            }
+        )
+        // Releases the pass anyway, so a regression fails instead of hanging.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { release.signal() }
+        let refresh = Task { try await engine.refresh(now: now) }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                started.wait()
+                continuation.resume()
+            }
+        }
+
+        let during = try await engine.applyClaudeAgents(.success([agent("s1", .busy)]), now: now)
+
+        #expect(!passReleased.withLock { $0 })
+        #expect(during.sessions.map(\.sessionId) == ["s1"])
+        #expect(during.daily.count == AppConstants.statsDays)
+        #expect(during.todayTotal == 42)
+        release.signal()
+        let after = try await refresh.value
+        #expect(Set(after.sessions.map(\.sessionId)) == ["s1", "hooked"])
+        #expect(after.daily.count == AppConstants.statsDays)
+    }
+
+    @Test func integrationDefaultsAndOverrides() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+
+        let initial = try await engine.rebuild(now: now)
+        #expect(initial.integrations[.antigravity] == .needsSetup)
+        #expect(initial.integrations[.codex] == .notInstalled)
+        #expect(initial.integrations[.claude] == .ready)
+
+        await engine.setIntegrationStatus(.notInstalled, for: .claude)
+        let codexLimits = ProviderLimits(
+            provider: .codex, fiveHour: LimitWindow(usedPercent: 10, windowMinutes: 300, resetsAt: now.addingTimeInterval(600)),
+            weekly: nil, observedAt: now
+        )
+        let updated = try await engine.storeLimits(codexLimits, now: now)
+        #expect(updated.integrations[.claude] == .notInstalled)
+        #expect(updated.integrations[.codex] == .ready)
+    }
+
+    @Test func agentsViewSurvivesARestart() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        _ = try await box.makeEngine(store: store).applyClaudeAgents(
+            .success([agent("s1", .waiting, waitingFor: .inputNeeded)]), now: now
+        )
+        #expect(FileManager.default.fileExists(atPath: box.paths.claudeAgentsState.path))
+
+        let restarted = box.makeEngine(store: store)
+        let state = try await restarted.rebuild(now: now.addingTimeInterval(60))
+
+        let session = try #require(state.sessions.first)
+        #expect(session.sessionId == "s1")
+        #expect(session.state == .waiting(.question, since: now))
+        #expect(session.waitObservedOnly)
+        #expect(session.liveness == .processAlive(pid: 321, startedAt: now.addingTimeInterval(-3600)))
+
+        let failed = try await restarted.applyClaudeAgents(.failure(AgentsReadFailure()), now: now.addingTimeInterval(62))
+        #expect(failed.sessions.first?.freshness == .stale(lastReceivedAt: now))
+    }
+
+    @Test func corruptAgentsFileStartsEmptyAndIsLogged() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try FileManager.default.createDirectory(at: box.paths.dataDir, withIntermediateDirectories: true)
+        try Data("{ nope".utf8).write(to: box.paths.claudeAgentsState)
+        let messages = Mutex<[String]>([])
+
+        let engine = box.makeEngine(store: try UsageStore(inMemory: ())) { message in messages.withLock { $0.append(message) } }
+
+        #expect(try await engine.rebuild(now: now).sessions.isEmpty)
+        #expect(messages.withLock { $0.count } == 1)
+    }
+
+    @Test func readyAgentsSessionBecomesIdleAfterTheExpiry() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let done = ClaudeAgentEntry(cwd: "/tmp/bg", kind: "background", state: .done, id: "bg")
+        _ = try await engine.applyClaudeAgents(.success([done]), now: now)
+
+        let later = try await engine.rebuild(now: now.addingTimeInterval(AppConstants.finishedWaitExpiry))
+
+        #expect(later.sessions.first?.state == .idle(since: now.addingTimeInterval(AppConstants.finishedWaitExpiry)))
     }
 }

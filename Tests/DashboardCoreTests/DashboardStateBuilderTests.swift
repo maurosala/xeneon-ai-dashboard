@@ -50,8 +50,39 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
         == .official(42, resetsAt: reset))
     #expect(DashboardStateBuilder.display(for: limit, observedAt: older, recentEffectiveTokens: 0, now: now)
         == .estimated(42, resetsAt: reset))
-    #expect(LimitDisplay.estimated(42, resetsAt: reset).fillFraction == 0.42)
+    #expect(LimitDisplay.estimated(42, resetsAt: reset).remainingFraction == 0.58)
     #expect(AppConstants.staleLimitsAge == 30 * 60)
+}
+
+/// Ruling R9: a corrupt reading never invents a level ("RESIDUO 100%" from a negative used share).
+@Test func negativeOrNonFiniteUsedIsUnavailable() {
+    let reset = now.addingTimeInterval(3600)
+    for used in [-5, -0.1, .nan, .infinity, -.infinity] as [Double] {
+        let fresh = DashboardStateBuilder.display(
+            for: window(used, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 7, now: now
+        )
+        #expect(fresh == .unavailable(recentEffectiveTokens: 7), "used \(used)")
+        let old = DashboardStateBuilder.display(
+            for: window(used, minutes: 300, resetsAt: reset),
+            observedAt: now.addingTimeInterval(-AppConstants.staleLimitsAge - 1), recentEffectiveTokens: 7, now: now
+        )
+        #expect(old == .unavailable(recentEffectiveTokens: 7), "used \(used)")
+    }
+}
+
+/// Ruling R9: over quota is real (API utilization can pass 100): kept, so the card truthfully reads "RESIDUO 0%".
+@Test func overHundredUsedShowsZeroRemaining() {
+    let reset = now.addingTimeInterval(3600)
+    let display = DashboardStateBuilder.display(
+        for: window(112, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 0, now: now
+    )
+    #expect(display == .official(112, resetsAt: reset))
+    #expect(display.remainingPercent == 0)
+    #expect(LimitValueFormatter.remaining(display, estimatedPrefix: "~") == "0%")
+    let edges = [0, 100].map {
+        DashboardStateBuilder.display(for: window($0, minutes: 300, resetsAt: reset), observedAt: now, recentEffectiveTokens: 0, now: now)
+    }
+    #expect(edges == [.official(0, resetsAt: reset), .official(100, resetsAt: reset)])
 }
 
 @Test func missingClaudeLimitsShowUnavailableWithRecentTokens() throws {
@@ -72,7 +103,7 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 @Test func buildUsesStoredLimits() throws {
     let store = try UsageStore(inMemory: ())
     let reset = now.addingTimeInterval(3600)
-    try store.saveLimits(ProviderLimits(
+    try store.saveReading(ProviderLimits(
         provider: .codex, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now
     ))
     let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)
@@ -84,15 +115,32 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     let store = try UsageStore(inMemory: ())
     let sessions = [
         session("1", .waiting(.permission, since: now)),
-        session("2", .waiting(.finished, since: now)),
+        session("2", .ready(since: now)),
         session("3", .working(since: now)),
         session("4", .idle(since: now)),
     ]
     let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: sessions, now: now)
-    #expect(state.waitingCount == 2)
+    #expect(state.waitingCount == 1)
+    #expect(state.readyCount == 1)
     #expect(state.workingCount == 1)
     #expect(state.sessions == sessions)
     #expect(state.ingestionError == nil)
+}
+
+@Test func countsSkipSessionsWhoseProcessEndedLikeTheZoneHeader() throws {
+    var deadReady = session("dead", .ready(since: now))
+    deadReady.liveness = .noProcess(since: now)
+    var deadWaiting = session("gone", .waiting(.question, since: now))
+    deadWaiting.liveness = .noProcess(since: now)
+    let sessions = [deadReady, deadWaiting, session("live", .ready(since: now))]
+
+    let state = DashboardStateBuilder.build(sessions: sessions, figures: ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:]), now: now)
+
+    let groups = SessionGroups.make(state.sessions)
+    #expect(state.readyCount == groups.ready.count)
+    #expect(state.readyCount == 1)
+    #expect(state.waitingCount == groups.requests.count)
+    #expect(state.waitingCount == 0)
 }
 
 @Test func buildHasFourteenDailyBucketsAndTodayTotal() throws {
@@ -108,19 +156,28 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(state.topProjectsToday.first?.project == "x")
 }
 
-@Test func headerCountsDescribeTheRowsEachListShows() throws {
+@Test func sortOrderWaitingReadyWorkingIdle() throws {
+    let store = try UsageStore(inMemory: ())
     let sessions = [
-        session("1", .waiting(.permission, since: now)),
-        session("2", .working(since: now)),
-        session("3", .idle(since: now)),
-        session("4", .idle(since: now)),
+        session("idle", .idle(since: now)),
+        session("working", .working(since: now)),
+        session("failed", .failed(since: now.addingTimeInterval(-5))),
+        session("ready", .ready(since: now)),
+        session("waitNew", .waiting(.question, since: now)),
+        session("waitOld", .waiting(.permission, since: now.addingTimeInterval(-60))),
+        session("unknown", .unknown(since: now.addingTimeInterval(-9))),
     ]
-    let figures = ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:])
-    let state = DashboardStateBuilder.build(sessions: sessions, figures: figures, now: now)
-    #expect(state.headerCounts(for: .all) == [SessionCount(.waiting, 1), SessionCount(.working, 1)])
-    #expect(state.headerCounts(for: .waiting) == [SessionCount(.waiting, 1)])
-    #expect(state.headerCounts(for: .notWaiting) == [SessionCount(.working, 1), SessionCount(.idle, 2)])
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: sessions, now: now)
+    #expect(state.sessions.map(\.sessionId) == ["waitOld", "waitNew", "ready", "working", "idle", "failed", "unknown"])
+    #expect(state.waitingCount == 2)
+    #expect(state.readyCount == 1)
+    #expect(state.workingCount == 1)
+}
 
-    let noIdle = DashboardStateBuilder.build(sessions: Array(sessions.prefix(2)), figures: figures, now: now)
-    #expect(noIdle.headerCounts(for: .notWaiting) == [SessionCount(.working, 1)])
+@Test func snapshotNewFieldsDefault() {
+    let snapshot = session("1", .idle(since: now))
+    #expect(snapshot.liveness == .unknown)
+    #expect(snapshot.freshness == .fresh)
+    #expect(snapshot.name == nil && snapshot.cwd == nil && snapshot.pid == nil)
+    #expect(!snapshot.waitObservedOnly)
 }

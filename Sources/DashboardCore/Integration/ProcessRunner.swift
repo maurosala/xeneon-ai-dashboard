@@ -1,0 +1,128 @@
+import Foundation
+
+/// What a finished (or killed) child process left behind.
+public struct ProcessResult: Equatable, Sendable {
+    /// Exit status; `ProcessRunner.launchFailureStatus` when the process could not start or did not exit.
+    public let status: Int32
+    public let stdout: Data
+    public let stderr: Data
+    /// The deadline passed: the process group got SIGTERM, then SIGKILL.
+    public let timedOut: Bool
+    /// stdout or stderr went past the output limit and was cut.
+    public let truncated: Bool
+
+    public init(status: Int32, stdout: Data, stderr: Data, timedOut: Bool, truncated: Bool) {
+        self.status = status
+        self.stdout = stdout
+        self.stderr = stderr
+        self.timedOut = timedOut
+        self.truncated = truncated
+    }
+}
+
+/// Runs an executable (no shell: an explicit path and argument array) with a deadline and an output cap.
+///
+/// - The blocking work happens on a GCD thread, never on the cooperative pool; the caller just awaits.
+/// - stdout and stderr are separate pipes, each read on its own thread, so a full pipe cannot deadlock the child.
+/// - On timeout the process group gets SIGTERM, then SIGKILL after `AppConstants.credentialReadKillGrace`.
+/// - Each stream keeps at most `outputLimit` bytes; anything after is read and dropped, and `truncated` is set.
+/// - Never throws: a launch failure gives `launchFailureStatus` with the reason in `stderr`.
+public enum ProcessRunner {
+    public static let launchFailureStatus: Int32 = -1
+    private static let readChunkSize = 64 * 1024
+
+    public static func run(executable: URL, arguments: [String], timeout: TimeInterval, outputLimit: Int) async -> ProcessResult {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                continuation.resume(returning: runBlocking(executable, arguments, timeout: timeout, outputLimit: outputLimit))
+            }
+        }
+    }
+
+    private static func runBlocking(_ executable: URL, _ arguments: [String], timeout: TimeInterval, outputLimit: Int)
+        -> ProcessResult {
+        guard let stdoutPipe = ClosingOnExecPipe(), let stderrPipe = ClosingOnExecPipe() else {
+            return failure("pipe: errno \(errno)")
+        }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle(fileDescriptor: stdoutPipe.writeEnd, closeOnDealloc: false)
+        process.standardError = FileHandle(fileDescriptor: stderrPipe.writeEnd, closeOnDealloc: false)
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+
+        do {
+            try process.run()
+        } catch {
+            stdoutPipe.closeAll()
+            stderrPipe.closeAll()
+            return failure(ErrorText.short(error))
+        }
+        stdoutPipe.closeWriteEnd()
+        stderrPipe.closeWriteEnd()
+
+        let stdout = OutputBuffer(limit: outputLimit), stderr = OutputBuffer(limit: outputLimit)
+        let drained = DispatchGroup()
+        for (buffer, fd) in [(stdout, stdoutPipe.readEnd), (stderr, stderrPipe.readEnd)] {
+            DispatchQueue.global().async(group: drained) { buffer.drain(fd, chunkSize: readChunkSize) }
+        }
+
+        let timedOut = exited.wait(timeout: .now() + timeout) == .timedOut
+        if timedOut { stop(process, exited: exited) }
+        // A grandchild may keep a pipe open: take what arrived within the grace period.
+        _ = drained.wait(timeout: .now() + AppConstants.credentialReadKillGrace)
+
+        return ProcessResult(
+            status: process.isRunning ? launchFailureStatus : process.terminationStatus,
+            stdout: stdout.data, stderr: stderr.data, timedOut: timedOut,
+            truncated: stdout.truncated || stderr.truncated
+        )
+    }
+
+    /// SIGTERM to the whole process group, then SIGKILL to it after the grace period, like `ShellCommandRunner`:
+    /// `Process` makes the child a group leader (pgid == pid), so no grandchild outlives the deadline holding the pipes.
+    /// SIGKILL goes to the group even when the child has exited, for members that ignored SIGTERM.
+    private static func stop(_ process: Process, exited: DispatchSemaphore) {
+        let pid = process.processIdentifier
+        send(SIGTERM, toGroupOf: pid, process: process)
+        let hasExited = exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace) == .success
+        send(SIGKILL, toGroupOf: pid, process: process)
+        if !hasExited { _ = exited.wait(timeout: .now() + AppConstants.credentialReadKillGrace) }
+    }
+
+    /// The group first; the pid alone only while the child still runs (a reaped pid may belong to someone else).
+    /// ESRCH from the group means no member is left: harmless.
+    private static func send(_ signal: Int32, toGroupOf pid: pid_t, process: Process) {
+        if kill(-pid, signal) != 0, process.isRunning { kill(pid, signal) }
+    }
+
+    private static func failure(_ reason: String) -> ProcessResult {
+        ProcessResult(status: launchFailureStatus, stdout: Data(), stderr: Data(reason.utf8), timedOut: false, truncated: false)
+    }
+}
+
+/// A pipe whose ends are close-on-exec, so no other child spawned meanwhile inherits them and holds the pipe open.
+/// The child still gets the write end: `Process` dup2s it onto stdout/stderr, which clears the flag on the copy.
+private struct ClosingOnExecPipe {
+    let readEnd: Int32
+    let writeEnd: Int32
+
+    init?() {
+        var fds: [Int32] = [-1, -1]
+        guard pipe(&fds) == 0 else { return nil }
+        for fd in fds { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
+        readEnd = fds[0]
+        writeEnd = fds[1]
+    }
+
+    func closeWriteEnd() {
+        close(writeEnd)
+    }
+
+    func closeAll() {
+        close(readEnd)
+        close(writeEnd)
+    }
+}

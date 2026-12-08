@@ -55,3 +55,17 @@ import Testing
     #expect(!AppearanceSettings(background: .translucent, opacity: 0.8, isBlurred: false, animation: .live).showsBlur)
     #expect(AppearanceSettings(background: .translucent, opacity: 0.8, isBlurred: true, animation: .live).showsBlur)
 }
+
+@Test func reduceTransparencyShowsSolidWithoutLosingThePreference() {
+    let chosen = AppearanceSettings(background: .translucent, opacity: 0.5, isBlurred: true, animation: .still)
+
+    let shown = chosen.adapted(reduceTransparency: true)
+
+    #expect(shown.background == .solid)
+    #expect(!shown.showsBlur)
+    #expect(shown.effectiveBaseFillOpacity == AppearanceDefaults.solidOpacity)
+    #expect(shown.opacity == chosen.opacity)
+    #expect(shown.isBlurred == chosen.isBlurred)
+    #expect(shown.animation == chosen.animation)
+    #expect(chosen.adapted(reduceTransparency: false) == chosen)
+}

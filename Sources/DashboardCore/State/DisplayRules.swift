@@ -8,10 +8,11 @@ public enum DisplayRules {
         return pixelWidth == AppConstants.edgePixelWidth && pixelHeight == AppConstants.edgePixelHeight
     }
 
-    /// Mode at launch: the Edge by default when connected, unless the saved preference is `.window`.
+    /// Mode at launch: the saved preference, the Edge when none is saved; a preferred Edge that is not connected
+    /// starts as `.window`. Standard and Floating need no particular screen.
     public static func initialWindowMode(saved: WindowMode?, isEdgeConnected: Bool) -> WindowMode {
-        guard isEdgeConnected else { return .window }
-        return saved ?? .edge
+        let preferred = saved ?? .edge
+        return preferred == .edge && !isEdgeConnected ? .window : preferred
     }
 
     /// Placement at launch. Without the Edge, a preference for it (saved `.edge`, or none: the Edge is the default)
@@ -39,5 +40,20 @@ public enum DisplayRules {
         default:
             return placement
         }
+    }
+
+    /// Full screen starts from Standard or Floating; the Edge strip never goes full screen.
+    public static func allowsFullScreen(_ mode: WindowMode) -> Bool {
+        mode != .edge
+    }
+
+    /// Whether a mode can be chosen now (menu, settings, top bar): the Edge needs its screen; the others always can.
+    public static func isSelectable(_ mode: WindowMode, isEdgeConnected: Bool) -> Bool {
+        mode != .edge || isEdgeConnected
+    }
+
+    /// Floating keeps the window above the others, except while full screen (restored on exit).
+    public static func floatsAboveOthers(_ mode: WindowMode, isFullScreen: Bool) -> Bool {
+        mode == .floating && !isFullScreen
     }
 }

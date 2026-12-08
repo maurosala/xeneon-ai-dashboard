@@ -102,7 +102,8 @@ public struct CodexRolloutParser: Sendable {
             let weekly = windows.first { $0.windowMinutes == CodexRolloutKeys.weeklyWindowMinutes }
             if fiveHour != nil || weekly != nil {
                 result.append(.limits(ProviderLimits(
-                    provider: .codex, fiveHour: fiveHour, weekly: weekly, observedAt: timestamp)))
+                    provider: .codex, fiveHour: fiveHour, weekly: weekly, observedAt: timestamp,
+                    source: .codexRollout)))
             }
         }
         return result

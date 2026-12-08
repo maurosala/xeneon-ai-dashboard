@@ -1,9 +1,10 @@
 import AppKit
 import DashboardCore
 
-/// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings, screen changes,
-/// the display-awake assertion, the animation gate, file watching and refreshes. State shown by the menu bar is
-/// observable.
+/// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings and console
+/// preferences, screen changes, the display-awake assertion, the animation gate (whose visibility, sleep and
+/// accessibility inputs also drive the `claude agents` poller and the window appearance), file watching and refreshes.
+/// State shown by the menu bar is observable.
 @MainActor
 @Observable
 final class AppController {
@@ -14,14 +15,18 @@ final class AppController {
 
     let viewModel = DashboardViewModel()
     let usagePoller: AnthropicUsagePoller
-    /// Runs the HUD clock only while the dashboard can be seen and the animations are live.
+    /// Runs the HUD animations only while the dashboard can be seen and the animations are live.
     let animationGate = AnimationGate()
-    /// The settings window edits it; changes reach the window and the clock at once.
+    /// The settings window edits it; changes reach the window and the animations at once.
     let appearance = AppearanceStore()
+    /// The settings window edits it; changes reach the dashboard at once.
+    let preferences = ConsolePreferencesStore()
+    @ObservationIgnored private let agentsPoller: ClaudeAgentsPoller
 
     init() {
         let model = viewModel
         usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) ?? false }
+        agentsPoller = ClaudeAgentsPoller { [weak model] outcome in await model?.applyClaudeAgents(outcome) }
     }
 
     @ObservationIgnored private var placement = WindowPlacement(mode: .window)
@@ -37,23 +42,30 @@ final class AppController {
     /// Starts everything. Kept out of `init` so `--render-preview` (handled before launch) starts nothing.
     func start() {
         let paths = SourcePaths.resolved()
-        viewModel.start(paths: paths)
+        viewModel.visibleProviders = preferences.visibleProviders
+        preferences.onChange = { [weak self] in self?.viewModel.visibleProviders = $0.visibleProviders }
+        viewModel.start(paths: paths, anthropicAPIEnabled: usagePoller.isEnabled)
+        usagePoller.onEnabledChange = { [weak self] in self?.viewModel.setAnthropicAPIEnabled($0) }
         startWatching(paths)
         usagePoller.start()
         setKeepsDisplaysAwake(true)
 
         animationGate.style = appearance.settings.animation
         animationGate.start()
-        let controller = EdgeWindowController(
-            rootView: DashboardScreen(
-                model: viewModel, usagePoller: usagePoller, animationGate: animationGate, appearance: appearance
-            ),
-            animationGate: animationGate
-        )
-        controller.applyAppearance(appearance.settings)
-        controller.onFullScreenChange = { [weak self] in self?.isFullScreen = $0 }
+        let controller = EdgeWindowController(rootView: DashboardScreen(controller: self), animationGate: animationGate)
+        controller.onFullScreenChange = { [weak self] in
+            self?.isFullScreen = $0
+            self?.applySettingsLevel()
+        }
         windowController = controller
+        applyAppearance(appearance.settings)
         appearance.onChange = { [weak self] in self?.applyAppearance($0) }
+        animationGate.onAccessibilityChange = { [weak self] _ in
+            guard let self else { return }
+            applyAppearance(appearance.settings)
+        }
+        animationGate.onPresenceChange = { [weak self] in self?.agentsPoller.update($0) }
+        agentsPoller.start(presence: animationGate.presence)
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -70,6 +82,7 @@ final class AppController {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
         safetyTask?.cancel()
+        agentsPoller.stop()
         usagePoller.stop()
         animationGate.stop()
         fileWatcher?.stop()
@@ -78,10 +91,29 @@ final class AppController {
         keepsDisplaysAwake = false
     }
 
-    /// Chosen from the menu: saved as the preference.
+    /// The window modes as the menu, the settings and the top bar offer them.
+    var windowModeChoice: WindowModeChoice {
+        WindowModeChoice(current: windowMode, isEdgeConnected: isEdgeConnected) { [weak self] in self?.select($0) }
+    }
+
+    /// What the console's controls do (top bar, quota cards, session rows, detail).
+    var consoleActions: ConsoleActions {
+        var actions = ConsoleActions(
+            showStatistics: { [weak self] in self?.viewModel.showStatistics() },
+            showSettings: { [weak self] open in self?.showSettings(open: open) },
+            selectLimit: { [weak self] kind, provider in self?.preferences.selectLimit(kind, for: provider) },
+            windowMode: windowModeChoice
+        )
+        actions.pin = { [weak self] id in self?.viewModel.pin(id) }
+        actions.followAutomatically = { [weak self] in self?.viewModel.followAutomatically() }
+        actions.hostApplication = HostApplicationLocator.hostApplication(for:)
+        return actions
+    }
+
+    /// Chosen from the menu, the settings or the top bar: saved as the preference. The Edge needs its screen.
     func select(_ mode: WindowMode) {
         let edge = DisplayLocator.edgeScreen()
-        guard mode == .window || edge != nil else { return }
+        guard DisplayRules.isSelectable(mode, isEdgeConnected: edge != nil) else { return }
         defaults.set(mode.rawValue, forKey: ShellSettings.windowModeKey)
         place(WindowPlacement(mode: mode), edgeScreen: edge)
     }
@@ -93,24 +125,24 @@ final class AppController {
     /// "Impostazioni…": `open` shows the settings window (SwiftUI `openSettings`, the `Settings` scene); this puts it
     /// in front of other apps. A menu-bar app is not active, and macOS may refuse to activate it, so the window is
     /// also ordered front on its own: here when it already exists, from `settingsWindowAppeared` when `open` has
-    /// just created it.
+    /// just created it. While the dashboard floats, the settings window floats too, or it would open behind it.
     func showSettings(open: () -> Void) {
         NSApp.activate()
         open()
         Task { @MainActor [weak self] in
-            self?.settingsWindow.map(Self.bringToFront)
+            self?.bringSettingsToFront()
         }
     }
 
     /// From `SettingsView` (`WindowAccessor`): its window, each time the view joins one.
     func settingsWindowAppeared(_ window: NSWindow) {
         settingsWindow = window
-        Self.bringToFront(window)
+        bringSettingsToFront()
     }
 
-    /// "Tutto schermo": window mode only.
+    /// "Tutto schermo": Standard or Floating only.
     func toggleFullScreen() {
-        guard windowMode == .window else { return }
+        guard DisplayRules.allowsFullScreen(windowMode) else { return }
         windowController?.toggleFullScreen()
     }
 
@@ -125,14 +157,26 @@ final class AppController {
 
     // MARK: Private
 
-    private static func bringToFront(_ window: NSWindow) {
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+    private func bringSettingsToFront() {
+        guard let settingsWindow else { return }
+        applySettingsLevel()
+        settingsWindow.makeKeyAndOrderFront(nil)
+        settingsWindow.orderFrontRegardless()
     }
 
+    /// The settings window shares the dashboard's floating level while it floats (Floating, not full screen), so it
+    /// never opens behind it; otherwise it is a normal window.
+    private func applySettingsLevel() {
+        let floats = DisplayRules.floatsAboveOthers(windowMode, isFullScreen: isFullScreen)
+        settingsWindow?.level = floats ? ShellSettings.floatingWindowLevel : ShellSettings.windowLevel
+    }
+
+    /// The window shows the settings adapted to "Riduci trasparenza"; the stored settings never change.
     private func applyAppearance(_ settings: AppearanceSettings) {
         animationGate.style = settings.animation
-        windowController?.applyAppearance(settings)
+        windowController?.applyAppearance(
+            settings.adapted(reduceTransparency: animationGate.accessibility.reduceTransparency)
+        )
     }
 
     private var savedWindowMode: WindowMode? {
@@ -145,18 +189,25 @@ final class AppController {
         placement = newPlacement
         windowMode = newPlacement.mode
         windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen, activates: activates)
+        applySettingsLevel()
     }
 
     /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves;
-    /// a window waiting for the Edge since launch moves within the launch grace period (Ruling R13).
+    /// a window waiting for the Edge since launch moves within the launch grace period (Ruling R13). A Standard or
+    /// Floating window left on a disconnected display comes back to the main screen.
     private func screensChanged() {
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
         let next = DisplayRules.placementAfterScreenChange(
             placement, isEdgeConnected: isEdgeConnected, timeSinceLaunch: Date().timeIntervalSince(launchedAt)
         )
-        // On the Edge, re-apply even when unchanged: its frame may have moved.
-        if next != placement || next.mode == .edge { place(next, edgeScreen: edge, activates: false) }
+        // On the Edge, re-apply even when unchanged: its frame may have moved. A placement also brings a Standard or
+        // Floating window back on-screen; without one, check it here.
+        if next != placement || next.mode == .edge {
+            place(next, edgeScreen: edge, activates: false)
+        } else {
+            windowController?.moveOnScreenIfNeeded()
+        }
     }
 
     private func startWatching(_ paths: SourcePaths) {

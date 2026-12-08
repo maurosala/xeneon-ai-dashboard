@@ -12,3 +12,10 @@ import Testing
     #expect(!run(true, true, true))
     #expect(!run(true, true, false, .still))
 }
+
+@Test func eventTransitionsStopWithReduceMotionOrStatiche() {
+    #expect(AnimationPolicy.allowsEventTransitions(reduceMotion: false, style: .live))
+    #expect(!AnimationPolicy.allowsEventTransitions(reduceMotion: true, style: .live))
+    #expect(!AnimationPolicy.allowsEventTransitions(reduceMotion: false, style: .still))
+    #expect(!AnimationPolicy.allowsEventTransitions(reduceMotion: true, style: .still))
+}

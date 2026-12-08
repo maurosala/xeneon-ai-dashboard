@@ -170,7 +170,7 @@ public final class IngestionService {
 
         let data = try Data(contentsOf: url)
         if let limits = ClaudeLimitsParser.parse(data: data, observedAt: modifiedAt ?? Date()) {
-            try store.saveMergingLimits(limits)
+            try store.saveReading(limits)
             changes.hasNewLimits = true
         }
         claudeLimitsModifiedAt = modifiedAt
@@ -260,7 +260,7 @@ public final class IngestionService {
         try store.insert(records)
         changes.recordUsage(records)
         if let limits {
-            try store.saveLimits(limits)
+            try store.saveReading(limits)
             changes.hasNewLimits = true
         }
         try offsets.setOffset(chunk.newOffset, for: url.path)

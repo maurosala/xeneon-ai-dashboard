@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// Glass panel behind the view: tinted border, light gradient fill, soft glow and two luminous corner brackets
-    /// (top left, bottom right). `.hot` is for "aspetta te" rows only: warm, brighter, full border.
+    /// (top left, bottom right). `.hot` is for "aspetta te" rows only: warm, brighter, full border; `.ready` is green. Honours
+    /// `\.reduceTransparency` (opaque fill) and `\.increaseContrast` (full, thicker border).
     func glassPanel(_ tone: GlassTone = .cool, scale: CGFloat) -> some View {
         modifier(GlassPanel(style: GlassStyle(tone: tone), scale: scale))
     }
@@ -40,6 +41,15 @@ struct GlassStyle {
             glowOpacity = Theme.Glass.coolGlowOpacity
             fillStart = .topLeading
             fillEnd = .bottomTrailing
+        case .ready:
+            tint = Theme.Palette.ready
+            bracket = Theme.Palette.ready
+            borderOpacity = Theme.Glass.readyBorderOpacity
+            fillStartOpacity = Theme.Glass.readyFillStartOpacity
+            fillEndOpacity = Theme.Glass.readyFillEndOpacity
+            glowOpacity = Theme.Glass.readyGlowOpacity
+            fillStart = .leading
+            fillEnd = .trailing
         }
     }
 }
@@ -47,6 +57,8 @@ struct GlassStyle {
 struct GlassPanel: ViewModifier {
     let style: GlassStyle
     let scale: CGFloat
+    @Environment(\.reduceTransparency) private var reduceTransparency
+    @Environment(\.increaseContrast) private var increaseContrast
 
     func body(content: Content) -> some View {
         content
@@ -60,6 +72,9 @@ struct GlassPanel: ViewModifier {
             Rectangle()
                 .stroke(style.tint.opacity(style.glowOpacity), lineWidth: Theme.Glass.glowWidth * scale)
                 .blur(radius: Theme.Glass.glowBlur * scale)
+            if reduceTransparency {
+                Rectangle().fill(Theme.Palette.panelSolid)
+            }
             Rectangle().fill(LinearGradient(
                 colors: [style.tint.opacity(style.fillStartOpacity), style.tint.opacity(style.fillEndOpacity)],
                 startPoint: style.fillStart, endPoint: style.fillEnd
@@ -68,7 +83,9 @@ struct GlassPanel: ViewModifier {
     }
 
     private var border: some View {
-        Rectangle().strokeBorder(style.tint.opacity(style.borderOpacity), lineWidth: Theme.Glass.borderWidth * scale)
+        let opacity = increaseContrast ? Theme.Glass.highContrastBorderOpacity : style.borderOpacity
+        let width = increaseContrast ? Theme.Glass.highContrastBorderWidth : Theme.Glass.borderWidth
+        return Rectangle().strokeBorder(style.tint.opacity(opacity), lineWidth: width * scale)
     }
 
     /// Just outside the border, like the mockup's `top: -2px; left: -2px` brackets.

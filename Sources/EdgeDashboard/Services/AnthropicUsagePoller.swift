@@ -14,8 +14,11 @@ final class AnthropicUsagePoller {
             defaults.set(isEnabled, forKey: ShellSettings.anthropicLimitsKey)
             let enabled = isEnabled
             send { await $0.setEnabled(enabled) }
+            onEnabledChange?(enabled)
         }
     }
+    /// Each toggle change (Ruling R2: the engine's `setAnthropicAPIEnabled`).
+    @ObservationIgnored var onEnabledChange: ((Bool) -> Void)?
     private(set) var status: UsagePollStatus
     /// Time of the last stored answer; kept, and shown, when a later poll fails.
     private(set) var lastSuccess: Date?

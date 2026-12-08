@@ -15,18 +15,23 @@ public struct RecentTokens: Equatable, Sendable {
 public struct ArchiveFigures: Equatable, Sendable {
     /// `AppConstants.statsDays` buckets ending with today, oldest first.
     public var daily: [DailyTokens]
+    /// Every project of today, not cut to a top N: `TopProjects.rank` does that for the providers shown.
     public var topProjectsToday: [ProjectShare]
-    public var limits: [Provider: ProviderLimits]
+    /// Every reading per provider (one per source); a provider without readings is absent.
+    public var limits: [Provider: [ProviderLimits]]
     /// Only for providers with a missing limit window.
     public var recentTokens: [Provider: RecentTokens]
 
     public init(
         daily: [DailyTokens], topProjectsToday: [ProjectShare],
-        limits: [Provider: ProviderLimits], recentTokens: [Provider: RecentTokens]
+        limits: [Provider: [ProviderLimits]], recentTokens: [Provider: RecentTokens]
     ) {
         self.daily = daily
         self.topProjectsToday = topProjectsToday
         self.limits = limits
         self.recentTokens = recentTokens
     }
+
+    /// Nothing read yet: shown while the first ingestion pass is still filling the archive.
+    public static let none = ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:])
 }

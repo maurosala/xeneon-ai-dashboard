@@ -2,12 +2,16 @@ import Foundation
 
 /// Owns ingestion, the session state machine and the archive figures, serialized by the actor.
 ///
-/// - `refresh(now:scope:)`: one incremental ingestion pass (slow on the very first run: the whole history), then a
-///   rebuild. `scope` `.changed(paths)` reads only the files FSEvents reported (plus the hook log and limits file).
+/// - `ingest(now:scope:)`: one incremental ingestion pass (slow on the very first run: the whole history). It runs
+///   on `IngestionWorker`, so the actor is free meanwhile: `claude agents` reads, limits and rebuilds are served at
+///   once instead of waiting behind the first import. `scope` `.changed(paths)` reads only the files FSEvents
+///   reported (plus the hook log and limits file).
 /// - `rebuild(now:)`: recomputes the state from what is already known — session expiry, limits, statistics —
 ///   without reading the sources. Cheap: meant for the clock tick; it reads the archive only on a day rollover.
 /// - Statistics and limits are cached (`ArchiveFiguresCache`) and re-read only after a pass that stored new rows
-///   or limits.
+///   or limits, by the first state computed after it. While a pass runs, states use the figures already cached, so a
+///   half-imported archive is never shown or cached. The first pass reads them right before it starts: on a restart
+///   the archive is whole and its figures show at once; on a first launch it is empty and cheap to read.
 /// - Ingestion errors never throw: they end up, summarized, in `DashboardState.ingestionError` and stay there
 ///   (also in rebuilt states) until a refresh succeeds. Only a failing archive query throws.
 /// - Session state persistence: offsets are stored, so events already read are never read again. The state machine
@@ -15,14 +19,29 @@ import Foundation
 ///   reloaded at init — otherwise a session waiting for permission at restart would never reappear (it emits
 ///   nothing until answered). Sessions that no longer show are pruned, so the file stays small.
 ///   A missing file is a first run; an unreadable one gives an empty machine (logged). Expiry still applies at read.
+/// - `claude agents`: `applyClaudeAgents(_:now:)` folds each poll into the agents view (`ClaudeAgentsReconciler`),
+///   which is merged with the hook sessions at every state (`ClaudeSessionMerger`). The view is saved apart, to
+///   `paths.claudeAgentsState` (`ClaudeAgentsRecord`), whenever its sessions change; `sessions.json` keeps its format,
+///   so old files load as before and a missing agents file is an empty view.
+/// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents` and by
+///   `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
     private let store: UsageStore
-    private let ingestion: IngestionService
+    private let ingestion: IngestionWorker
     private var figures: ArchiveFiguresCache
     private let sessionStateURL: URL
+    private let claudeAgentsURL: URL
     private let log: @Sendable (String) -> Void
     private var sessions: SessionStateMachine
+    private var claudeAgents: ClaudeAgentsRecord
+    /// In memory only: a successful read that changed nothing is not saved.
+    private var claudeAgentsReceivedAt: Date?
+    private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
     private var ingestionError: String?
+    private var anthropicAPIEnabled = true
+    private var passesInFlight = 0
+    /// What the passes (and stored limits) changed since the figures were last read; nil when nothing did.
+    private var pendingChanges: ArchiveChanges?
 
     public init(
         paths: SourcePaths,
@@ -30,12 +49,23 @@ public actor DashboardEngine {
         calendar: Calendar = .current,
         log: @escaping @Sendable (String) -> Void = DashboardEngine.logToStandardError
     ) {
+        self.init(paths: paths, store: store, calendar: calendar, log: log, willRunPass: nil)
+    }
+
+    /// `willRunPass`: test seam, called on the ingestion queue right before each pass.
+    init(
+        paths: SourcePaths, store: UsageStore, calendar: Calendar, log: @escaping @Sendable (String) -> Void,
+        willRunPass: (@Sendable () -> Void)?
+    ) {
         self.store = store
-        ingestion = IngestionService(paths: paths, store: store)
+        ingestion = IngestionWorker(service: IngestionService(paths: paths, store: store), willRunPass: willRunPass)
         figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
+        claudeAgentsURL = paths.claudeAgentsState
         self.log = log
-        sessions = Self.loadSessions(from: paths.sessionState, log: log)
+        sessions = JSONStateFile.load(SessionStateMachine.self, from: paths.sessionState, log: log) ?? SessionStateMachine()
+        claudeAgents = Self.loadClaudeAgents(from: paths.claudeAgentsState, log: log)
+        claudeAgentsReceivedAt = claudeAgents.lastReceivedAt
     }
 
     /// Opens (creating it if needed) the archive in `paths.dataDir`.
@@ -47,66 +77,131 @@ public actor DashboardEngine {
         FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 
-    public func refresh(now: Date, scope: IngestionScope = .all) throws -> DashboardState {
-        let changes = ingest(now: now, scope: scope)
-        return state(figures: try figures.figures(now: now, after: changes), now: now)
-    }
-
     public func rebuild(now: Date) throws -> DashboardState {
-        state(figures: try figures.figures(now: now), now: now)
+        state(figures: try currentFigures(now: now), now: now)
     }
 
-    /// Stores limits that did not come from the sources (the Anthropic API), merged window by window with the
-    /// stored ones, and returns the state with them shown at once.
+    /// Stores a reading that did not come from the sources (the Anthropic API poller's, source `anthropicAPI`) beside
+    /// the other sources' readings, and returns the state with it shown at once (once the running pass ends, if any).
     public func storeLimits(_ limits: ProviderLimits, now: Date) throws -> DashboardState {
-        try store.saveMergingLimits(limits)
-        return state(figures: try figures.figures(now: now, after: ArchiveChanges(hasNewLimits: true)), now: now)
+        try store.saveReading(limits)
+        record(ArchiveChanges(hasNewLimits: true))
+        return try rebuild(now: now)
+    }
+
+    /// Folds one `claude agents` read into the agents view: a valid list reconciles it, a failure keeps it as stale.
+    public func applyClaudeAgents(_ result: Result<[ClaudeAgentEntry], Error>, now: Date) throws -> DashboardState {
+        try applyClaudeAgents(.read(result), now: now)
+    }
+
+    /// Folds one poll into the agents view: only a valid list reconciles it; a failed read or a missing binary keeps
+    /// it, marked stale, until `deadSessionRetention` after the last valid read. Either way expired entries leave the
+    /// saved file too. The Claude integration status reports the outcome (`ClaudeAgentsPollOutcome.integrationStatus`).
+    public func applyClaudeAgents(_ outcome: ClaudeAgentsPollOutcome, now: Date) throws -> DashboardState {
+        var next = claudeAgents
+        if case .read(.success(let entries)) = outcome {
+            next.sessions = ClaudeAgentsReconciler.reconcile(previous: claudeAgents.sessions, entries: entries, now: now)
+            claudeAgentsReceivedAt = now
+        } else {
+            next.sessions = ClaudeAgentsReconciler.markStale(
+                previous: claudeAgents.sessions, lastReceivedAt: claudeAgentsReceivedAt ?? now, now: now
+            )
+        }
+        reportedIntegrations[.claude] = outcome.integrationStatus
+        if next.sessions != claudeAgents.sessions {
+            next.lastReceivedAt = claudeAgentsReceivedAt
+            claudeAgents = next
+            JSONStateFile.save(claudeAgents, to: claudeAgentsURL, log: log)
+        }
+        return try rebuild(now: now)
+    }
+
+    /// Reports a status found outside the engine (e.g. `notInstalled` when no `claude` binary is found).
+    /// Shown from the next state on.
+    public func setIntegrationStatus(_ status: IntegrationStatus, for provider: Provider) {
+        reportedIntegrations[provider] = status
+    }
+
+    /// Ruling R2: whether the Anthropic API reading takes precedence in `QuotaSelection` (the app's Anthropic toggle).
+    /// Defaults to enabled; shown from the next state on.
+    public func setAnthropicAPIEnabled(_ enabled: Bool) {
+        anthropicAPIEnabled = enabled
     }
 
     private func state(figures: ArchiveFigures, now: Date) -> DashboardState {
-        DashboardStateBuilder.build(sessions: sessions.snapshots(at: now), figures: figures, now: now)
+        let hookSessions = sessions.snapshots(at: now)
+        let merged = ClaudeSessionMerger.merge(
+            hook: hookSessions, activity: sessions.activity, agents: Array(claudeAgents.sessions.values), now: now
+        )
+        let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
+            .merging(reportedIntegrations) { _, reported in reported }
+        return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
+                                          apiEnabled: anthropicAPIEnabled)
             .withIngestionError(ingestionError)
     }
 
-    /// - Returns: what the pass stored in the archive.
-    private func ingest(now: Date, scope: IngestionScope) -> ArchiveChanges {
+    /// Any Codex limit, token or session known.
+    private static func hasCodexData(figures: ArchiveFigures, sessions: [SessionSnapshot]) -> Bool {
+        figures.limits[.codex]?.isEmpty == false
+            || figures.daily.contains { ($0.byProvider[.codex] ?? 0) > 0 }
+            || sessions.contains { $0.provider == .codex }
+    }
+
+    /// One ingestion pass: its events go to the session state machine, what it stored to the next figures read.
+    /// The actor is free while the pass runs.
+    public func ingest(now: Date, scope: IngestionScope = .all) async {
+        readFiguresBeforeFirstPass(now: now)
+        passesInFlight += 1
+        let pass = await ingestion.run(scope)
+        passesInFlight -= 1
         let before = sessions
         do {
-            let events = SessionEventFilter.recent(try ingestion.ingest(scope), now: now)
+            let events = SessionEventFilter.recent(try pass.events.get(), now: now)
             for event in events { sessions.apply(event) }
-            ingestionError = Self.summary(of: ingestion.lastErrors)
+            ingestionError = Self.summary(of: pass.errors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
         } catch {
             ingestionError = ErrorText.short(error)
         }
         sessions.prune(at: now)
-        if sessions != before { saveSessions() }
-        return ingestion.lastChanges
+        if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
+        record(pass.changes)
     }
 
-    // MARK: Session state file
-
-    private static func loadSessions(from url: URL, log: (String) -> Void) -> SessionStateMachine {
-        guard FileManager.default.fileExists(atPath: url.path) else { return SessionStateMachine() }
+    /// Nothing cached and no pass writing the archive: it is consistent, so its figures are read now, to be shown
+    /// while the pass runs. A failure leaves the cache empty (the pass and the next state read again).
+    private func readFiguresBeforeFirstPass(now: Date) {
+        guard passesInFlight == 0, figures.cached == nil else { return }
         do {
-            return try JSONDecoder().decode(SessionStateMachine.self, from: Data(contentsOf: url))
+            _ = try figures.figures(now: now)
         } catch {
-            log("\(url.lastPathComponent): ignored, starting with no sessions: \(ErrorText.short(error))")
-            return SessionStateMachine()
+            log("archive figures before the first pass: \(ErrorText.short(error))")
         }
     }
 
-    /// Atomic (write to a temporary file, then rename): a crash never leaves a half-written file.
-    private func saveSessions() {
-        do {
-            try FileManager.default.createDirectory(
-                at: sessionStateURL.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            try JSONEncoder().encode(sessions).write(to: sessionStateURL, options: .atomic)
-        } catch {
-            log("\(sessionStateURL.lastPathComponent): not saved: \(ErrorText.short(error))")
+    private func record(_ changes: ArchiveChanges) {
+        pendingChanges = pendingChanges?.merged(with: changes) ?? changes
+    }
+
+    /// The cached figures while a pass runs; otherwise re-read as the pending changes require (cached when none).
+    private func currentFigures(now: Date) throws -> ArchiveFigures {
+        guard passesInFlight == 0 else { return figures.cached ?? .none }
+        guard let changes = pendingChanges else { return try figures.figures(now: now) }
+        let updated = try figures.figures(now: now, after: changes)
+        pendingChanges = nil
+        return updated
+    }
+
+    // MARK: Agents state file
+
+    private static func loadClaudeAgents(from url: URL, log: (String) -> Void) -> ClaudeAgentsRecord {
+        guard let record = JSONStateFile.load(ClaudeAgentsRecord.self, from: url, log: log) else { return ClaudeAgentsRecord() }
+        guard record.version == AppConstants.claudeAgentsStateVersion else {
+            log("\(url.lastPathComponent): version \(record.version) ignored, starting empty")
+            return ClaudeAgentsRecord()
         }
+        return record
     }
 
     // MARK: Errors

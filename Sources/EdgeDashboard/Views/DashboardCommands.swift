@@ -1,4 +1,5 @@
 import SwiftUI
+import DashboardCore
 
 /// Main-menu commands, so their shortcuts work while a dashboard or settings window is key: a menu bar extra's
 /// shortcuts only fire while its menu is open. "Impostazioni…" (⌘,) is already there: SwiftUI adds it for the
@@ -10,7 +11,7 @@ struct DashboardCommands: Commands {
         CommandGroup(after: .sidebar) {
             Button(Copy.fullScreen) { controller.toggleFullScreen() }
                 .keyboardShortcut(ShellSettings.fullScreenShortcut)
-                .disabled(controller.windowMode != .window)
+                .disabled(!DisplayRules.allowsFullScreen(controller.windowMode))
         }
     }
 }

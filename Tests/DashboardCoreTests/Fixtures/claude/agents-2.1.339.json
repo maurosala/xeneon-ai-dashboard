@@ -1,0 +1,47 @@
+[
+  {
+    "pid": 40001,
+    "cwd": "/Users/example/dev/project-a",
+    "kind": "interactive",
+    "startedAt": 1796731200000,
+    "sessionId": "00000000-0000-4000-8000-000000000001",
+    "name": "session-1",
+    "status": "idle"
+  },
+  {
+    "pid": 40018,
+    "cwd": "/Users/example/dev/project-b",
+    "kind": "interactive",
+    "startedAt": 1796731800000,
+    "sessionId": "00000000-0000-4000-8000-000000000002",
+    "name": "session-2",
+    "status": "idle"
+  },
+  {
+    "pid": 40035,
+    "cwd": "/Users/example/dev/project-c",
+    "kind": "interactive",
+    "startedAt": 1796732400000,
+    "sessionId": "00000000-0000-4000-8000-000000000003",
+    "name": "session-3",
+    "status": "idle"
+  },
+  {
+    "pid": 40052,
+    "cwd": "/Users/example/dev/project-d",
+    "kind": "interactive",
+    "startedAt": 1796733000000,
+    "sessionId": "00000000-0000-4000-8000-000000000004",
+    "name": "session-4",
+    "status": "busy"
+  },
+  {
+    "pid": 40069,
+    "cwd": "/Users/example/dev/project-e",
+    "kind": "interactive",
+    "startedAt": 1796733600000,
+    "sessionId": "00000000-0000-4000-8000-000000000005",
+    "name": "session-5",
+    "status": "idle"
+  }
+]

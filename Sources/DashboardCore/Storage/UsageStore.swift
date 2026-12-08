@@ -1,6 +1,6 @@
 import Foundation
 
-/// SQLite archive of token usage, file offsets and provider limits.
+/// SQLite archive of token usage, file offsets and quota readings (one per provider and source).
 /// All database access runs synchronously on one private serial queue.
 public final class UsageStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.maurosala.edge-dashboard.usage-store")
@@ -62,23 +62,18 @@ public final class UsageStore: @unchecked Sendable {
         return rows.reduce(0) { $0 + $1.effectiveTokens }
     }
 
-    /// Projects of `day` by effective tokens, descending; fraction is relative to the day's total (all projects).
-    public func topProjects(on day: Date, calendar: Calendar, limit: Int) throws -> [ProjectShare] {
+    /// Every project of `day` with tokens, by provider; ordered and with fractions over all providers (`TopProjects`).
+    /// Not cut to a top N: hiding a provider can bring a lower project into the list.
+    public func projects(on day: Date, calendar: Calendar) throws -> [ProjectShare] {
         let start = calendar.startOfDay(for: day)
-        guard limit > 0, let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
 
-        var byProject: [String: Int] = [:]
+        var byProject: [String: [Provider: Int]] = [:]
         for entry in try entries(from: start, to: end) {
-            byProject[entry.project, default: 0] += entry.effectiveTokens
+            byProject[entry.project, default: [:]][entry.provider, default: 0] += entry.effectiveTokens
         }
-        let dayTotal = byProject.values.reduce(0, +)
-        guard dayTotal > 0 else { return [] }
-
-        return byProject
-            .filter { $0.value > 0 }
-            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-            .prefix(limit)
-            .map { ProjectShare(project: $0.key, fraction: Double($0.value) / Double(dayTotal)) }
+        let shares = byProject.map { ProjectShare(project: $0.key, fraction: 0, tokensByProvider: $0.value) }
+        return TopProjects.rank(shares, visible: Set(Provider.allCases), limit: .max)
     }
 
     // MARK: Offsets
@@ -106,21 +101,28 @@ public final class UsageStore: @unchecked Sendable {
 
     // MARK: Limits
 
-    public func saveLimits(_ limits: ProviderLimits) throws {
+    /// Keeps the reading under its own (provider, source); readings of other sources are untouched.
+    public func saveReading(_ limits: ProviderLimits) throws {
         let json = String(decoding: try JSONEncoder().encode(limits), as: UTF8.self)
         try queue.sync {
             try connection.run(
-                UsageStoreSQL.upsertLimits,
-                [.text(limits.provider.rawValue), .text(json), .real(limits.observedAt.timeIntervalSince1970)]
+                UsageStoreSQL.upsertReading,
+                [.text(limits.provider.rawValue), .text(limits.quotaSource.rawValue), .text(json),
+                 .real(limits.observedAt.timeIntervalSince1970)]
             )
         }
     }
 
-    public func latestLimits(for provider: Provider) throws -> ProviderLimits? {
-        let rows = try queue.sync {
-            try connection.query(UsageStoreSQL.selectLimits, [.text(provider.rawValue)]) { $0.text(0) }
-        }
-        return try rows.first.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
+    /// Every stored reading of `provider`, newest first. Without any, the old single row of the `limits` table (if
+    /// there is one) is returned once, as a reading of source `unknown`.
+    public func readings(for provider: Provider) throws -> [ProviderLimits] {
+        let current = try decodeLimits(UsageStoreSQL.selectReadings, provider)
+        return try current.isEmpty ? decodeLimits(UsageStoreSQL.selectLegacyLimits, provider) : current
+    }
+
+    private func decodeLimits(_ sql: String, _ provider: Provider) throws -> [ProviderLimits] {
+        let rows = try queue.sync { try connection.query(sql, [.text(provider.rawValue)]) { $0.text(0) } }
+        return try rows.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
     }
 
     // MARK: Row mapping

@@ -1,22 +1,20 @@
 import SwiftUI
 
 /// HUD section heading: a luminous dash, then uppercase mono text with wide tracking.
-/// "SESSIONI // 2 ASPETTANO TE · 3 AL LAVORO": `title`, then the `hot` segment in the warm color (the waiting
-/// count), then the `rest`. Each part is optional; the narrow layout's headers have no title.
+/// "SESSIONI DI QUESTO MAC // 1 ASPETTA TE · 1 PRONTA · 2 AL LAVORO": `title`, then the `counts`, each in its tone
+/// (amber only for "aspetta te"). Both parts are optional; the title goes first when the line does not fit.
 struct SectionLabel: View {
     let title: String?
-    let hot: String?
-    let rest: [String]
+    let counts: [LabelCount]
     let scale: CGFloat
 
     init(_ title: String, scale: CGFloat) {
         self.init(title: title, scale: scale)
     }
 
-    init(title: String?, hot: String? = nil, rest: [String] = [], scale: CGFloat) {
+    init(title: String?, counts: [LabelCount] = [], scale: CGFloat) {
         self.title = title
-        self.hot = hot
-        self.rest = rest
+        self.counts = counts
         self.scale = scale
     }
 
@@ -26,10 +24,9 @@ struct SectionLabel: View {
                 .fill(Theme.Palette.label)
                 .frame(width: Theme.Size.labelDashWidth * scale, height: Theme.Size.labelDashHeight * scale)
                 .shadow(color: Theme.Palette.label, radius: Theme.Size.labelDashGlow * scale)
-            HStack(spacing: 0) {
-                ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-                    text(segment)
-                }
+            ViewThatFits(in: .horizontal) {
+                line(segments(withTitle: true))
+                line(segments(withTitle: false))
             }
             .font(.hudMono(size: Theme.FontSize.label, scale: scale))
             .tracking(Theme.tracking(Theme.Tracking.label, size: Theme.FontSize.label, scale: scale))
@@ -39,22 +36,30 @@ struct SectionLabel: View {
     }
 
     private enum Segment {
-        case plain(String)
-        case hot(String)
+        case text(String, LabelTone)
         case separator(String)
     }
 
-    /// Title, then " // " before the counts, which are separated by " · ".
-    private var segments: [Segment] {
-        let counts: [Segment] = (hot.map { [.hot($0)] } ?? []) + rest.map(Segment.plain)
-        var segments: [Segment] = title.map { [.plain($0)] } ?? []
+    private func line(_ segments: [Segment]) -> some View {
+        HStack(spacing: 0) {
+            ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
+                text(segment)
+            }
+        }
+    }
+
+    /// Title, then " // " before the counts, which are separated by " · ". Without the title when the line does not
+    /// fit (narrow zones): the counts matter more than the zone's name.
+    private func segments(withTitle: Bool) -> [Segment] {
+        let showsTitle = withTitle || counts.isEmpty
+        var segments: [Segment] = showsTitle ? title.map { [.text($0, .plain)] } ?? [] : []
         for (index, count) in counts.enumerated() {
             if index > 0 {
                 segments.append(.separator(Copy.separator))
             } else if !segments.isEmpty {
                 segments.append(.separator(Copy.labelSeparator))
             }
-            segments.append(count)
+            segments.append(.text(count.text, count.tone))
         }
         return segments
     }
@@ -62,16 +67,22 @@ struct SectionLabel: View {
     @ViewBuilder
     private func text(_ segment: Segment) -> some View {
         switch segment {
-        case .plain(let value):
+        case .text(let value, let tone):
+            let color = Self.color(tone)
             Text(value)
-                .foregroundStyle(Theme.Palette.label)
-                .shadow(color: Theme.Palette.labelGlow, radius: Theme.Size.labelTextGlow * scale)
-        case .hot(let value):
-            Text(value)
-                .foregroundStyle(Theme.Palette.waiting)
-                .shadow(color: Theme.Palette.hotGlow, radius: Theme.Size.labelHotGlow * scale)
+                .foregroundStyle(color)
+                .shadow(color: color.opacity(Theme.Opacity.labelGlow), radius: Theme.Size.labelTextGlow * scale)
         case .separator(let value):
             Text(value).foregroundStyle(Theme.Palette.textMuted)
+        }
+    }
+
+    private static func color(_ tone: LabelTone) -> Color {
+        switch tone {
+        case .plain: Theme.Palette.label
+        case .hot: Theme.Palette.waiting
+        case .ready: Theme.Palette.ready
+        case .error: Theme.Palette.error
         }
     }
 }

@@ -16,10 +16,26 @@ public struct ArchiveChanges: Equatable, Sendable {
 
     public var hasNewUsage: Bool { earliestUsage != nil }
 
+    /// What two passes stored together.
+    public func merged(with other: ArchiveChanges) -> ArchiveChanges {
+        ArchiveChanges(
+            earliestUsage: [earliestUsage, other.earliestUsage].compactMap { $0 }.min(),
+            hasNewLimits: hasNewLimits || other.hasNewLimits
+        )
+    }
+
     mutating func recordUsage(_ records: [UsageRecord]) {
         guard let earliest = records.lazy.map(\.timestamp).min() else { return }
         earliestUsage = min(earliestUsage ?? earliest, earliest)
     }
+}
+
+/// The outcome of one ingestion pass (`IngestionWorker`): the new events (or why no source could be read), the
+/// non-fatal errors and what the pass stored.
+struct IngestionPassResult: Sendable {
+    let events: Result<[SessionEvent], Error>
+    let errors: [String]
+    let changes: ArchiveChanges
 }
 
 /// Which files one ingestion pass reads.

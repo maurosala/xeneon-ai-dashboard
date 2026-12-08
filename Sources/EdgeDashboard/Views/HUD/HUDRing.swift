@@ -1,8 +1,11 @@
 import SwiftUI
+import DashboardCore
 
 /// Limit gauge ring: a rotating crown of ticks, counter-rotating inner segments, a glowing progress arc on a faint
-/// track and the value in the center with its unit ("5H") below. Mockup geometry (`Theme.Ring`) scaled so the
-/// 190-point box becomes `box` points; the frame includes the ticks that reach past the box, so nothing clips.
+/// track and the value in the center with its unit ("5H") below; an empty value leaves the unit alone. Mockup
+/// geometry (`Theme.Ring`) scaled so the 190-point box becomes `box` points; the frame includes the ticks that
+/// reach past the box, so nothing clips. The crown and the segments turn on Core Animation (`MotionLayer`); the arc
+/// moves only on a value change (event transition).
 struct HUDRing: View {
     let fraction: Double
     let value: String
@@ -18,9 +21,12 @@ struct HUDRing: View {
     var body: some View {
         let extent = Theme.Ring.extent * factor
         ZStack {
-            PhaseRotation(\.tickRotationDegrees) { ticks }
-            PhaseRotation(\.segmentRotationDegrees) { segments }
+            MotionLayer(motion: .rotation(.tickRotation), key: RingLayerKey(color: color, factor: factor)) { ticks }
+            MotionLayer(motion: .rotation(.segmentRotation), key: RingLayerKey(color: color, factor: factor)) {
+                segments
+            }
             progress
+                .eventAnimation(value: fraction)
             label
         }
         .frame(width: extent, height: extent)
@@ -55,10 +61,12 @@ struct HUDRing: View {
     private var label: some View {
         VStack(spacing: Theme.Gauge.unitGap * scale) {
             // Sized with the ring (`factor` already includes the layout scale).
-            Text(value)
-                .hudDisplay(Theme.FontSize.ringValue, tracking: Theme.Tracking.ringValue, scale: factor)
-                .foregroundStyle(color)
-                .shadow(color: color, radius: Theme.Ring.valueGlow * factor)
+            if !value.isEmpty {
+                Text(value)
+                    .hudDisplay(Theme.FontSize.ringValue, tracking: Theme.Tracking.ringValue, scale: factor)
+                    .foregroundStyle(color)
+                    .shadow(color: color, radius: Theme.Ring.valueGlow * factor)
+            }
             Text(unit)
                 .hudMono(Theme.FontSize.ringUnit, tracking: Theme.Tracking.ringUnit, scale: scale)
                 .foregroundStyle(Theme.Palette.textMuted)
@@ -68,4 +76,10 @@ struct HUDRing: View {
         .minimumScaleFactor(Theme.Ring.valueMinimumScale)
         .frame(width: 2 * Theme.Ring.segmentRadius * factor)
     }
+}
+
+/// What a ring's rotating layers look like: their snapshot is redrawn only when this changes.
+private struct RingLayerKey: Hashable {
+    let color: Color
+    let factor: CGFloat
 }

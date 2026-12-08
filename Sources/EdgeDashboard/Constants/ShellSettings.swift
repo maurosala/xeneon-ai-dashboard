@@ -5,8 +5,8 @@ import SwiftUI
 enum ShellSettings {
     // Window
     static let windowAutosaveName = "EdgeDashboardWindow"
-    /// Smallest content in window mode: the single-column layout fits unclipped (limits side by side, one working
-    /// row, statistics). Checked with `--render-preview`, which also renders this size.
+    /// Smallest content in window mode: the single-column layout (quota cards, then the sessions, which scroll; the
+    /// detail full height). Checked with `--render-preview`, which also renders this size.
     static let windowMinContentSize = CGSize(width: 500, height: 600)
     /// First-launch size in window mode (wide enough for the three-column layout).
     static let windowDefaultSize = CGSize(width: 1440, height: 600)
@@ -18,12 +18,15 @@ enum ShellSettings {
     static let windowAppearance: NSAppearance.Name = .darkAqua
     static let edgeStyle: NSWindow.StyleMask = .borderless
     static let edgeCollectionBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary]
-    /// Window mode can go full screen (green button, "Tutto schermo"); the Edge strip never does.
+    /// Standard and Floating can go full screen (green button, "Tutto schermo"); the Edge strip never does.
+    /// No `.canJoinAllSpaces`: floating does not imply "Su tutte le Scrivanie".
     static let windowCollectionBehavior: NSWindow.CollectionBehavior = [.fullScreenPrimary]
     /// Above the menu bar: with "Displays have separate Spaces" every screen has its own menu bar, which would
     /// otherwise hide the top of the Edge strip. The frame is confined to the Edge, so other screens are unaffected.
     static let edgeWindowLevel: NSWindow.Level = .statusBar
     static let windowLevel: NSWindow.Level = .normal
+    /// Floating: above other apps' windows; back to `windowLevel` while full screen.
+    static let floatingWindowLevel: NSWindow.Level = .floating
 
     // Translucent background (spec "Pannello Impostazioni"): the desktop behind the window, blurred and dark.
     static let blurMaterial: NSVisualEffectView.Material = .hudWindow
@@ -37,7 +40,6 @@ enum ShellSettings {
     static let anthropicLimitsKey = "readAnthropicLimits"
 
     // Menu bar
-    static let menuBarSymbol = "gauge.with.dots.needle.33percent"
     static let settingsShortcut = KeyboardShortcut(",", modifiers: .command)
     static let fullScreenShortcut = KeyboardShortcut("f", modifiers: [.control, .command])
 

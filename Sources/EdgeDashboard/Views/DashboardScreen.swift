@@ -1,21 +1,33 @@
 import SwiftUI
 import DashboardCore
 
-/// The live dashboard: `DashboardView` driven by the HUD clock, which runs only while `AnimationGate` allows it,
-/// with its base fill at the opacity of the appearance settings.
+/// The live dashboard: `DashboardView` on the visible providers' state. `AnimationGate` decides, once here, whether
+/// the continuous animations run (`\.hudMotion`): the ring, the pulse and the ticker, replayed by Core Animation
+/// (`MotionLayer`); nothing in the SwiftUI tree ticks. Its base fill follows the appearance settings, shown solid
+/// while "Riduci trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency`,
+/// `\.increaseContrast` and `\.stopsMotion` (with "Statiche").
+/// The console's controls act through `AppController.consoleActions`.
 struct DashboardScreen: View {
-    let model: DashboardViewModel
-    let usagePoller: AnthropicUsagePoller
-    let animationGate: AnimationGate
-    let appearance: AppearanceStore
+    /// The app-lifetime controller, which owns this screen's window: unowned, so the window does not retain it.
+    unowned let controller: AppController
 
     var body: some View {
-        HUDClockView(isAnimating: animationGate.isAnimating, startedAt: animationGate.startedAt) {
-            DashboardView(
-                state: model.state, now: model.now,
-                anthropicUpdatedAt: usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
-                baseFillOpacity: appearance.settings.effectiveBaseFillOpacity
-            )
-        }
+        let model = controller.viewModel
+        let animationGate = controller.animationGate
+        let accessibility = animationGate.accessibility
+        let shown = controller.appearance.settings.adapted(reduceTransparency: accessibility.reduceTransparency)
+        DashboardView(
+            state: model.visibleState, preferences: controller.preferences.preferences, now: model.now,
+            macName: MacName.current, actions: controller.consoleActions,
+            detail: model.detail, detailMode: model.detailMode,
+            anthropicUpdatedAt: controller.usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
+            baseFillOpacity: shown.effectiveBaseFillOpacity
+        )
+        .environment(\.hudMotion, HUDMotion(isAnimating: animationGate.isAnimating, startedAt: animationGate.startedAt))
+        .environment(\.stopsMotion, !AnimationPolicy.allowsEventTransitions(
+            reduceMotion: accessibility.reduceMotion, style: controller.appearance.settings.animation
+        ))
+        .environment(\.reduceTransparency, accessibility.reduceTransparency)
+        .environment(\.increaseContrast, accessibility.increaseContrast)
     }
 }

@@ -1,0 +1,145 @@
+import Foundation
+import DashboardCore
+
+/// The console's words (Italian UI): top bar, quota cards, sessions zone and detail panel. Split from `Copy` like
+/// `ThemeConsole` from `Theme`.
+extension Copy {
+    // Console top bar
+    /// Before each count: "◆ 3 AL LAVORO".
+    static let countMarker = "◆"
+    static let statistics = "Statistiche"
+    /// Top bar, when the computer name cannot be read.
+    static let unknownMac = "Mac"
+    /// Accessibility label of the ⚙ button.
+    static let settingsButton = "Impostazioni"
+    /// Between the names of the providers with degraded data: "CLAUDE · CODEX DATI DATATI".
+    static let providerListSeparator = " · "
+    /// The top bar's degraded-data note.
+    static func staleProviders(_ providers: [Provider]) -> String {
+        "\(providers.map(providerName).joined(separator: providerListSeparator)) dati datati"
+    }
+
+    // Quota cards
+    static let quotaZoneTitle = "Disponibilità"
+    /// The cards show what is left of each window, explicitly labelled.
+    static let remaining = "Residuo"
+    /// A window without data: "—" where the value goes, "Non disponibile" where the reset goes.
+    static let missingValue = "—"
+    static let notAvailable = "Non disponibile"
+    /// A window whose reset has passed: no percentage until a new reading arrives.
+    static let awaitingUpdate = "in attesa di aggiornamento"
+    static let divergentSources = "fonti divergenti"
+    /// Source line of a provider with no reading at all.
+    static let noReading = "nessuna lettura"
+    /// Accessibility hint of a card's secondary row.
+    static let switchWindowHint = "Mostra questa finestra nella ciambella"
+
+    static func windowLabel(_ kind: LimitWindowKind) -> String {
+        switch kind {
+        case .fiveHour: "5h"
+        case .weekly: "7g"
+        }
+    }
+
+    /// Where the card's reading comes from (Global Constraints).
+    static func quotaSource(_ source: QuotaSource) -> String {
+        switch source {
+        case .statusLine, .codexRollout: "rilevata dalle sessioni"
+        case .anthropicAPI: "letta da Anthropic · endpoint non documentato"
+        case .unknown: "origine non nota"
+        }
+    }
+
+    /// The card of a provider that cannot be read yet (`IntegrationStatus.needsSetup`).
+    static func needsSetup(_ provider: Provider) -> String {
+        switch provider {
+        case .claude: "Da configurare: installa la CLI claude"
+        case .codex: "Da configurare: installa la CLI codex"
+        case .antigravity: "Da configurare: installa la CLI agy"
+        }
+    }
+
+    static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
+    static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
+
+    // Sessions zone
+    static let sessionsZoneTitle = "Sessioni di questo Mac"
+    static let noSessions = "Nessuna sessione"
+    static let processEnded = "processo terminato"
+    /// Tag of a row whose source stopped answering (its state is the last one read).
+    static let staleSession = "dati datati"
+    /// Disclosure marks of the inactive group: collapsed, expanded.
+    static let groupCollapsed = "▸"
+    static let groupExpanded = "▾"
+
+    static func inactiveGroup(_ count: Int) -> String { "Inattive e concluse (\(count))" }
+
+    /// The state of a session, always written out (Global Constraints).
+    static func sessionState(_ kind: SessionStatusKind) -> String {
+        switch kind {
+        case .working: "Al lavoro"
+        case .awaitingAnswer: "Attende risposta"
+        case .awaitingApproval: "Attende autorizzazione"
+        case .ready: "Risposta pronta"
+        case .idle: "Inattiva"
+        case .failed: "Errore"
+        case .unknown: "Stato non aggiornato"
+        }
+    }
+
+    /// "da 6m"; "rilevata in attesa da 6m" when the wait was already under way when first seen.
+    static func timeInState(_ time: TimeInState) -> String {
+        switch time {
+        case .inState(let elapsed): "da \(elapsed)"
+        case .observedWaiting(let elapsed): "rilevata in attesa da \(elapsed)"
+        }
+    }
+
+    /// Counts in the zone header and beside the inactive group (Ruling R3).
+    static func sessionCount(_ count: SessionCount) -> String {
+        let value = count.value
+        return switch count.kind {
+        case .waiting: waitingCount(value)
+        case .ready: value == 1 ? "1 pronta" : "\(value) pronte"
+        case .working: workingCount(value)
+        case .failed: value == 1 ? "1 errore" : "\(value) errori"
+        case .unknown: value == 1 ? "1 non aggiornata" : "\(value) non aggiornate"
+        }
+    }
+
+    // Detail panel
+    static let detailTitle = "Dettaglio"
+    static let following = "In evidenza: segue la richiesta più urgente"
+    static let followAutomatically = "Segui automaticamente"
+    static let closeDetail = "Chiudi"
+    /// Back from the full-height detail of the single-column layout.
+    static let backToSessions = "Sessioni"
+    static let openInApp = "Apri nell'app"
+    /// A request whose text or command the source did not give.
+    static let contentInSourceApp = "Il contenuto è disponibile nell'app di origine"
+    static let noProviders = "Nessun provider selezionato"
+    static let openSettings = "Apri impostazioni"
+    static let factReason = "Motivo"
+    /// The tool a permission request is about: the hooks give its name only, not the command.
+    static let factTool = "Strumento"
+    static let factLastAction = "Ultima attività"
+    static let factFolder = "Cartella"
+    static let factProcess = "Processo"
+    static let factName = "Nome"
+
+    /// "pid 4242 · avviato alle 14:58".
+    static func process(pid: Int32, startedAt: Date?, now: Date) -> String {
+        let pidText = "pid \(pid)"
+        guard let startedAt else { return pidText }
+        return "\(pidText)\(separator)avviato \(updateTime(startedAt, now: now))"
+    }
+
+    static func waitReason(_ reason: WaitReason) -> String {
+        switch reason {
+        case .permission: "chiede permesso"
+        case .question: "ha una domanda"
+        case .sandbox: "chiede accesso sandbox"
+        case .dialog: "ha un dialogo aperto"
+        }
+    }
+}

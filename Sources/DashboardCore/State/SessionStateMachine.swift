@@ -3,7 +3,7 @@ import Foundation
 /// Folds `SessionEvent`s into per-session state and derives time-based expiry at read time.
 /// Codable so the engine can save it and restore it after a restart; Equatable so the engine saves only changes.
 ///
-/// Expiry (read time): working with no event for `workingIdleExpiry` → idle; finished wait older than
+/// Expiry (read time): working with no event for `workingIdleExpiry` → idle; ready answer older than
 /// `finishedWaitExpiry` → idle; permission/question wait with no event for `blockedWaitExpiry` → idle (Ruling R10).
 /// A session is kept while it is blocked on the user and not expired, or had an event in `recentSessionWindow`.
 public struct SessionStateMachine: Sendable, Codable, Equatable {
@@ -48,10 +48,15 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         endedAt = endedAt.filter { $0.value >= cutoff }
     }
 
+    /// When each known session last had an event, and when ended ones ended.
+    var activity: HookActivity {
+        HookActivity(lastEventAt: entries.mapValues(\.lastEventAt), endedAt: endedAt)
+    }
+
     public func snapshots(at now: Date) -> [SessionSnapshot] {
         entries.values
             .compactMap { Self.snapshot(of: $0, at: now) }
-            .sorted(by: Self.isOrderedBefore)
+            .sorted(by: SessionSnapshot.isOrderedBefore)
     }
 
     // MARK: - Applying events
@@ -66,7 +71,7 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
     private static func isIgnored(_ event: SessionEvent, by existing: Entry?) -> Bool {
         guard let state = existing?.state else { return false }
         if event.kind == .heartbeat, !state.isWorking { return true }
-        return event.isFromSubagent && state.isBlockedOnUser
+        return event.isFromSubagent && state.isWaiting
     }
 
     private static func updated(_ existing: Entry?, by event: SessionEvent) -> Entry {
@@ -93,18 +98,20 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         case .notification(let reason):
             return waiting(reason, from: state, at: event.timestamp)
         case .stopped:
-            return waiting(.finished, from: state, at: event.timestamp)
+            if case .ready = state { return state }
+            return .ready(since: event.timestamp)
         case .ended:
             return state   // handled by `apply`: the entry is removed
         }
     }
 
-    /// A question never replaces a wait already shown: after `Stop` it is Claude's "waiting for your input" reminder,
-    /// during a permission wait the permission (and its `since`) is what still blocks the session.
+    /// A question never replaces a wait or a ready answer already shown: after `Stop` it is Claude's "waiting for your
+    /// input" reminder, during a permission wait the permission (and its `since`) is what still blocks the session.
     private static func waiting(_ reason: WaitReason, from state: SessionState, at timestamp: Date) -> SessionState {
         if case .waiting(let current, let since) = state, current == reason || reason == .question {
             return .waiting(current, since: since)
         }
+        if case .ready = state, reason == .question { return state }
         return .waiting(reason, since: timestamp)
     }
 
@@ -120,7 +127,7 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
 
     private static func isRetained(_ entry: Entry, at now: Date) -> Bool {
         let silence = now.timeIntervalSince(entry.lastEventAt)
-        if entry.state.isBlockedOnUser, silence < AppConstants.blockedWaitExpiry { return true }
+        if entry.state.isWaiting, silence < AppConstants.blockedWaitExpiry { return true }
         return silence <= AppConstants.recentSessionWindow
     }
 
@@ -128,32 +135,14 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         guard isRetained(entry, at: now) else { return nil }
         let silence = now.timeIntervalSince(entry.lastEventAt)
         switch entry.state {
-        case .waiting(.finished, let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
+        case .ready(let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
             return .idle(since: since.addingTimeInterval(AppConstants.finishedWaitExpiry))
-        case .waiting(let reason, _) where reason != .finished && silence >= AppConstants.blockedWaitExpiry:
+        case .waiting where silence >= AppConstants.blockedWaitExpiry:
             return .idle(since: entry.lastEventAt.addingTimeInterval(AppConstants.blockedWaitExpiry))
         case .working where silence >= AppConstants.workingIdleExpiry:
             return .idle(since: entry.lastEventAt.addingTimeInterval(AppConstants.workingIdleExpiry))
         default:
             return entry.state
-        }
-    }
-
-    // MARK: - Ordering
-
-    private static func isOrderedBefore(_ lhs: SessionSnapshot, _ rhs: SessionSnapshot) -> Bool {
-        let (lRank, lDate) = sortKey(lhs.state)
-        let (rRank, rDate) = sortKey(rhs.state)
-        if lRank != rRank { return lRank < rRank }
-        if lDate != rDate { return lRank == 0 ? lDate < rDate : lDate > rDate }
-        return lhs.id < rhs.id
-    }
-
-    private static func sortKey(_ state: SessionState) -> (rank: Int, since: Date) {
-        switch state {
-        case .waiting(_, let since): return (0, since)
-        case .working(let since): return (1, since)
-        case .idle(let since): return (2, since)
         }
     }
 }

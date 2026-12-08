@@ -3,9 +3,11 @@ import SwiftUI
 import DashboardCore
 
 /// The one dashboard window, restyled for the current mode (spec §6).
-/// `.edge`: borderless over the whole Edge screen, on every Space. `.window`: a normal resizable window whose
-/// frame is remembered under `ShellSettings.windowAutosaveName`; it can go full screen. Closing it only hides it.
-/// `animationGate` follows this window's visibility, so the HUD clock stops while it cannot be seen.
+/// `.edge`: borderless over the whole Edge screen, on every Space. `.window` (Standard): a normal resizable window
+/// whose frame is remembered under `ShellSettings.windowAutosaveName`; it can go full screen. Closing it only hides
+/// it. `.floating`: the same window at `ShellSettings.floatingWindowLevel`; placing it never activates the app (no
+/// focus stealing), and full screen drops it to the normal level until it exits.
+/// `animationGate` follows this window's visibility, so the HUD animations stop while it cannot be seen.
 /// The appearance (solid or translucent, blur) is kept across mode switches and full screen.
 @MainActor
 final class EdgeWindowController {
@@ -16,6 +18,7 @@ final class EdgeWindowController {
     private let contentView: TranslucentContentView
     private let fullScreen: FullScreenTracker
     private var appearance = AppearanceSettings.standard
+    private var mode: WindowMode?
 
     init(rootView: some View, animationGate: AnimationGate) {
         window = NSWindow(
@@ -30,16 +33,19 @@ final class EdgeWindowController {
         fullScreen = FullScreenTracker(window: window)
         applyAppearance(appearance)
         animationGate.track(window)
+        fullScreen.onWillEnter = { [weak self] in self?.applyLevel(isFullScreen: true) }
         fullScreen.onChange = { [weak self] isFullScreen in
             guard let self else { return }
             applyAppearance(appearance)
+            applyLevel(isFullScreen: isFullScreen)
             onFullScreenChange?(isFullScreen)
         }
     }
 
-    /// Restyles the window for `mode` and shows it, activating the app only when `activates`.
-    /// `.edge` needs the Edge screen; without it nothing changes. From full screen, `.edge` first leaves full
-    /// screen and is placed once that has finished.
+    /// Restyles the window for `mode` and shows it, activating the app only when `activates` (never for
+    /// `.floating`). `.edge` needs the Edge screen; without it nothing changes. From full screen, `.edge` first leaves
+    /// full screen and is placed once that has finished. Standard and Floating are brought on-screen
+    /// (`moveOnScreenIfNeeded`) before showing: every placement — launch, a mode switch, the Edge fallback — passes here.
     func apply(_ mode: WindowMode, edgeScreen: NSScreen?, activates: Bool) {
         fullScreen.cancelPendingAction()
         switch mode {
@@ -55,9 +61,15 @@ final class EdgeWindowController {
         case .window:
             // Already a window while full screen: restyling would fight AppKit's full-screen style and frame.
             if !fullScreen.isBusy { placeAsWindow() }
+        case .floating:
+            // While full screen the level stays normal; leaving full screen restores floating (`applyLevel`).
+            if !fullScreen.isBusy { placeAsFloating() }
         }
+        self.mode = mode
+        // The remembered frame may sit on a display that is gone (launch, or back from the Edge).
+        moveOnScreenIfNeeded()
         applyAppearance(appearance)
-        if activates { show() } else { window.orderFrontRegardless() }
+        if activates, mode != .floating { show() } else { window.orderFrontRegardless() }
     }
 
     /// Activates the app and brings the window to the front.
@@ -71,8 +83,20 @@ final class EdgeWindowController {
     func toggleFullScreen() {
         guard window.collectionBehavior.contains(.fullScreenPrimary) else { return }
         fullScreen.cancelPendingAction()
+        if !fullScreen.isBusy { applyLevel(isFullScreen: true) }
         show()
         window.toggleFullScreen(nil)
+    }
+
+    /// A Standard or Floating window left out of reach (`WindowRescue`), e.g. on a display that is gone, moves to the
+    /// centre of the main screen. The Edge strip and a full-screen window are left alone. Called by every placement
+    /// and after a display change.
+    func moveOnScreenIfNeeded() {
+        guard mode != .edge, !fullScreen.isBusy, let main = NSScreen.screens.first,
+              let frame = WindowRescue.relocated(
+                  window.frame, screens: NSScreen.screens.map(\.visibleFrame), target: main.visibleFrame
+              ) else { return }
+        window.setFrame(frame, display: true)
     }
 
     /// Solid: an opaque window in the HUD background color, with the standard (dark) titlebar. Translucent: a clear
@@ -115,6 +139,18 @@ final class EdgeWindowController {
             window.center()
         }
         window.setFrameAutosaveName(ShellSettings.windowAutosaveName)
+    }
+
+    private func placeAsFloating() {
+        placeAsWindow()
+        window.level = ShellSettings.floatingWindowLevel
+    }
+
+    /// Standard and Floating only (the Edge keeps its own level): floating level except while full screen.
+    private func applyLevel(isFullScreen: Bool) {
+        guard let mode, mode != .edge else { return }
+        let floats = DisplayRules.floatsAboveOthers(mode, isFullScreen: isFullScreen)
+        window.level = floats ? ShellSettings.floatingWindowLevel : ShellSettings.windowLevel
     }
 
     /// The content now includes the titlebar: a size for the dashboard below it, plus the titlebar height.

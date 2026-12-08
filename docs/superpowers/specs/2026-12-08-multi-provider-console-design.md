@@ -1,6 +1,6 @@
 # Console agenti multi-provider: design
 
-**Fonte dei requisiti:** `~/Downloads/Specifica_Dashboard_Agenti_Mac.md` v1.0 dell'8 dicembre 2026, consegnata da Mauro. Qui la chiamo "la specifica". Va salvata nel repo come `docs/superpowers/specs/2026-12-08-specifica-agenti-mac.md`: il file originale non è più in Downloads, quindi aspetto la copia da Mauro.
+**Fonte dei requisiti:** `~/Downloads/Specifica_Dashboard_Agenti_Mac.md` v1.0 dell'8 dicembre 2026, consegnata da Mauro. Qui la chiamo "la specifica". Copia salvata nel repo: [`2026-12-08-specifica-agenti-mac.md`](2026-12-08-specifica-agenti-mac.md).
 
 **Cosa raccoglie questo documento:**
 - le decisioni prese con Mauro;

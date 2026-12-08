@@ -6,21 +6,9 @@ extension Theme {
     enum Size {
         static let padding: CGFloat = 36
         static let columnGap: CGFloat = 30
-        static let sectionGap: CGFloat = 30
         static let labelGap: CGFloat = 16
         static let textLineGap: CGFloat = 6
-        static let rowHeight: CGFloat = 64
-        static let rowSpacing: CGFloat = 12
-        static let rowPadding: CGFloat = 22
-        static let rowItemGap: CGFloat = 20
-        /// Longest a project name may grow before truncating, so the action text keeps room.
-        static let projectMaxWidth: CGFloat = 520
-        /// Room always left to the action text (enough for a few letters and the ellipsis).
-        static let detailMinWidth: CGFloat = 80
-        static let overflowHeight: CGFloat = 26
         static let legendGap: CGFloat = 8
-        /// Statistics block height in the single-column layout.
-        static let narrowStatsHeight: CGFloat = 340
 
         // Section label: luminous dash, then mono text.
         static let labelDashWidth: CGFloat = 26
@@ -28,13 +16,12 @@ extension Theme {
         static let labelDashGap: CGFloat = 14
         static let labelDashGlow: CGFloat = 4
         static let labelTextGlow: CGFloat = 5
-        static let labelHotGlow: CGFloat = 6
 
         // Bottom strip, inside the bottom padding: telemetry ticker and status note (import / stale data).
         static let tickerHeight: CGFloat = 20
-        /// Copies of the telemetry line laid end to end: enough to cover the widest wide-layout window at the
-        /// smallest scale.
-        static let tickerCopies = 8
+        /// Copies of the telemetry line laid end to end in the `--render-preview` snapshots, enough for the widest
+        /// one. The live ticker renders one copy and repeats it as needed (`StripTiling`).
+        static let tickerSnapshotCopies = 8
         static let footerInset: CGFloat = 10
     }
 
@@ -58,6 +45,16 @@ extension Theme {
         static let hotFillStartOpacity = 0.22
         static let hotFillEndOpacity = 0.04
         static let hotGlowOpacity = 0.2
+
+        // Ready panel ("Risposta pronta"): green, between cool and hot, no pulse.
+        static let readyBorderOpacity = 0.7
+        static let readyFillStartOpacity = 0.14
+        static let readyFillEndOpacity = 0.03
+        static let readyGlowOpacity = 0.1
+
+        // "Aumenta contrasto": full, thicker border.
+        static let highContrastBorderOpacity = 1.0
+        static let highContrastBorderWidth: CGFloat = 2
     }
 
     /// Background layers (`HUDBackground`). Radial gradients follow CSS `radial-gradient(ellipse at …)` with the
@@ -72,12 +69,14 @@ extension Theme {
         static let gridMaskEndStop = 0.8
         static let gridLineWidth: CGFloat = 1
         static let scanBandHeight: CGFloat = 140
+        /// Center of the static scan band, as a fraction of the height (upper third, behind the zone headers).
+        static let scanBandPosition: CGFloat = 0.3
         /// Scanlines: one dark line of `scanlineThickness` every `scanlinePeriod` points (not scaled: a screen texture).
         static let scanlinePeriod: CGFloat = 3
         static let scanlineThickness: CGFloat = 1
     }
 
-    /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to `GaugeMetrics.ringBox`.
+    /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to its `box`.
     enum Ring {
         static let box: CGFloat = 190
         /// Progress starts at 12 o'clock.

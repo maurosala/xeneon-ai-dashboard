@@ -84,10 +84,10 @@ private func today(_ figures: ArchiveFigures) -> Int {
         var cache = ArchiveFiguresCache(store: store, calendar: calendar)
         _ = try cache.figures(now: now, after: .none)
         let window = LimitWindow(usedPercent: 12, windowMinutes: AppConstants.fiveHourMinutes, resetsAt: now.addingTimeInterval(3600))
-        try store.saveLimits(ProviderLimits(provider: .codex, fiveHour: window, weekly: nil, observedAt: now))
+        try store.saveReading(ProviderLimits(provider: .codex, fiveHour: window, weekly: nil, observedAt: now))
 
         #expect(try cache.figures(now: now, after: .none).limits[.codex] == nil)
-        #expect(try cache.figures(now: now, after: ArchiveChanges(hasNewLimits: true)).limits[.codex]?.fiveHour == window)
+        #expect(try cache.figures(now: now, after: ArchiveChanges(hasNewLimits: true)).limits[.codex]?.first?.fiveHour == window)
     }
 
     @Test func recentTokensAreRereadAfterTheMaxAgeOrNewUsage() throws {
@@ -104,4 +104,12 @@ private func today(_ figures: ArchiveFigures) -> Int {
         try store.insert([record("b", at: later, output: 1)])
         #expect(try cache.figures(now: later, after: ArchiveChanges(earliestUsage: later)).recentTokens[.claude]?.fiveHour == 5)
     }
+}
+
+@Test func archiveChangesMergeKeepsTheEarliestUsageAndAnyNewLimits() {
+    let early = now.addingTimeInterval(-3600)
+    let merged = ArchiveChanges(earliestUsage: now).merged(with: ArchiveChanges(earliestUsage: early, hasNewLimits: true))
+    #expect(merged == ArchiveChanges(earliestUsage: early, hasNewLimits: true))
+    #expect(ArchiveChanges.none.merged(with: .none) == .none)
+    #expect(ArchiveChanges(hasNewLimits: true).merged(with: ArchiveChanges(earliestUsage: now)).hasNewUsage)
 }

@@ -1,19 +1,11 @@
 import SwiftUI
 
-/// Base sizes inside the three columns (mockup "B · Vivo"), for the 2560×720 strip at scale 1. Glow radii are
+/// Base sizes inside the zones (mockup "B · Vivo"), for the 2560×720 strip at scale 1. Glow radii are
 /// SwiftUI shadow/blur radii, about half the mockup's CSS blur values.
 extension Theme {
-    /// Limit gauges: ring, name, reset time, segmented weekly bar.
+    /// Pieces shared by the quota cards: the ring's unit gap and the segmented bar.
     enum Gauge {
-        /// The mockup's gauge.
-        static let regular = GaugeMetrics(ringBox: Ring.box, ringTextGap: 30, weekBarWidth: 220)
-        /// Smaller ring and bar: two gauges side by side in the narrow layout, or one in a thin limits column.
-        static let compact = GaugeMetrics(ringBox: 120, ringTextGap: 18, weekBarWidth: 120)
-        static let spacing: CGFloat = 34
         static let unitGap: CGFloat = 2
-        static let nameGap: CGFloat = 8
-        static let metaGap: CGFloat = 14
-        static let weekItemGap: CGFloat = 14
         static let weekBarHeight: CGFloat = 10
         static let weekSegment: CGFloat = 8
         static let weekSegmentGap: CGFloat = 3
@@ -27,9 +19,6 @@ extension Theme {
         static let workingGlow: CGFloat = 6
         static let waitingGlow: CGFloat = 8
         static let timeGlow: CGFloat = 5
-        static let tagPaddingH: CGFloat = 10
-        static let tagPaddingV: CGFloat = 4
-        static let tagBorder: CGFloat = 1
     }
 
     /// Glow of a waiting row (mockup `hotPulse`): fixed radii and colors at the mockup's peak, the whole glow
@@ -45,6 +34,11 @@ extension Theme {
         /// The mockup's rest opacities are about 45% of the peak ones (0.22 of 0.5, 0.10 of 0.22).
         static let restOpacity = 0.45
         static let peakOpacity = 1.0
+        /// The one-shot glow of a request row that just arrived, over its pulse: as strong again as the peak.
+        static let arrivalPeakOpacity = 1.0
+        /// How far the glow spills past the row: half the outer stroke plus three blur radii (where a Gaussian blur
+        /// has faded out). The pulse layer reaches this far, so its snapshot does not cut the glow.
+        static let bleed: CGFloat = outerWidth / 2 + 3 * outerRadius
     }
 
     /// Token chart and the text under it.
@@ -58,10 +52,6 @@ extension Theme {
         static let guideSpacing: CGFloat = 82
         static let lineWidth: CGFloat = 1
         static let dayLabelHeight: CGFloat = 26
-        static let sweepWidth: CGFloat = 3
-        static let sweepGlow: CGFloat = 11
-        /// The glow is wider than the beam by this much on each side (the mockup's box-shadow spread).
-        static let sweepHalo: CGFloat = 6
         static let todayValueGlow: CGFloat = 9
         static let todayGap: CGFloat = 18
         static let topRowGap: CGFloat = 6

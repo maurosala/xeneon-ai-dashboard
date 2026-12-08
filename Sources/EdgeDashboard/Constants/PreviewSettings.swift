@@ -9,23 +9,37 @@ enum PreviewSettings {
     /// per 2560×720 frame even at 1×), so the docs screenshots would bloat the repository.
     static let fileType: NSBitmapImageRep.FileType = .jpeg
     static let fileExtension = "jpg"
-    /// High quality: no visible artifacts on the thin HUD lines.
-    static let jpegQuality = 0.9
-    static let unavailableSuffix = "-unavailable"
+    /// No visible artifacts on the thin HUD lines (checked on native-pixel crops) and the ten snapshots stay near 2 MB.
+    static let jpegQuality = 0.8
     /// Pixel density of the snapshots: 1 pixel per point keeps the docs screenshots small.
     static let displayScale: CGFloat = 1
-    static let sizes: [CGSize] = [
-        CGSize(width: 2560, height: 720),
-        CGSize(width: 1280, height: 360),
-        CGSize(width: 1440, height: 900),
-        CGSize(width: 600, height: 900),
-        ShellSettings.windowMinContentSize,
+    /// In-memory defaults of the snapshots (`register` only, never written): the views' `@AppStorage` reads the
+    /// variant's group state from here, not from the app's preferences.
+    static let appStorageSuite = "EdgeDashboardPreview"
+
+    static let wide = CGSize(width: 2560, height: 720)
+    static let medium = CGSize(width: 1440, height: 900)
+    static let narrow = CGSize(width: 600, height: 900)
+
+    /// Every layout with the sample data following the most urgent request (group open, so ended and failed rows
+    /// show), plus: the degraded data; the peak of the waiting pulse (half of `HUDTiming.pulsePeriod`); the detail of
+    /// a pinned request (group closed, showing its header); the medium panel over the sessions on the statistics
+    /// (STATISTICHE lit); the single-column detail of a working session.
+    static let variants: [PreviewVariant] = [
+        PreviewVariant(size: wide),
+        PreviewVariant(size: CGSize(width: 1280, height: 360)),
+        PreviewVariant(size: medium),
+        PreviewVariant(size: narrow),
+        PreviewVariant(size: ShellSettings.windowMinContentSize),
+        PreviewVariant(size: wide, suffix: "-unavailable", state: .sampleDegraded),
+        PreviewVariant(size: wide, suffix: "-pulse", phase: HUDPhase(elapsed: HUDTiming.pulsePeriod / 2)),
+        PreviewVariant(
+            size: wide, suffix: "-detail-request", detailMode: .pinned(sessionID: PreviewData.questionID),
+            expandsInactiveGroup: false
+        ),
+        PreviewVariant(size: medium, suffix: "-detail", detailMode: .statistics, presentsDetail: true),
+        PreviewVariant(
+            size: narrow, suffix: "-detail", detailMode: .pinned(sessionID: PreviewData.workingID), presentsDetail: true
+        ),
     ]
-    /// Size used for the extra snapshot with unavailable / reset limits.
-    static let unavailableSize = CGSize(width: 2560, height: 720)
-    /// Extra snapshot at the peak of the waiting pulse (half of `HUDTiming.pulsePeriod`); every other snapshot is
-    /// the still frame (phase 0).
-    static let pulsePhase = HUDPhase(elapsed: HUDTiming.pulsePeriod / 2)
-    static let pulseSize = CGSize(width: 2560, height: 720)
-    static let pulseSuffix = "-pulse"
 }

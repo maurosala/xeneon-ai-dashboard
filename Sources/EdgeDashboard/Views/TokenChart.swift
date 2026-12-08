@@ -2,10 +2,9 @@ import SwiftUI
 import DashboardCore
 
 /// Daily token bars, oldest day first: Claude at the bottom, Codex on top, today's bar lighter with "OGGI" under
-/// it, faint horizontal guides, a baseline and, when `showsSweep`, the moving beam.
+/// it, faint horizontal guides and a baseline. Static: it changes only with the data.
 struct TokenChart: View {
     let daily: [DailyTokens]
-    let showsSweep: Bool
     let scale: CGFloat
 
     var body: some View {
@@ -31,7 +30,6 @@ struct TokenChart: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Theme.Palette.chartBaseline).frame(height: Theme.Chart.lineWidth * scale)
         }
-        .overlay { if showsSweep { ChartSweep(scale: scale) } }
     }
 
     /// Same columns as the bars, with "OGGI" centered under the last one.

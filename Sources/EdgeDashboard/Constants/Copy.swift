@@ -3,29 +3,20 @@ import DashboardCore
 
 /// Every user-visible string of the dashboard (Italian UI).
 enum Copy {
-    static let limitsTitle = "Limiti abbonamento"
-    static let sessionsTitle = "Sessioni"
     static let statsTitle = "Token ultimi \(AppConstants.statsDays) giorni"
     static let today = "Oggi"
     static let topProjects = "top"
-    static let fiveHourWindow = "5h"
-    /// Beside the weekly bar of a limit gauge.
-    static let weekWindow = "7g"
-    static let unavailable = "n/d"
     /// Marks an estimated value: "~42%" (spec §7b).
     static let approximatePrefix = "~"
-    static let resetDone = "reset avvenuto"
-    static let noSessions = "Nessuna sessione"
-    static let idle = "ferma"
     static let separator = " · "
+    /// Between items laid out with their own spacing: "66% · RESET TRA 3G".
+    static let middleDot = "·"
     /// Between a section title and its counts: "Sessioni // 2 aspettano te".
     static let labelSeparator = " // "
 
     // App shell
     static let appName = "Edge Agent Dashboard"
     static let firstImport = "Primo import dei log…"
-    static let modeEdge = "Modalità: Edge a tutto schermo"
-    static let modeWindow = "Modalità: Finestra"
     static let showWindow = "Mostra finestra"
     static let keepDisplaysAwake = "Schermi sempre accesi"
     static let refreshNow = "Aggiorna ora"
@@ -34,8 +25,13 @@ enum Copy {
     static let settings = "Impostazioni…"
     static let fullScreen = "Tutto schermo"
 
-    // Settings window (appearance)
+    // Settings window
     static let settingsTitle = "Impostazioni"
+    static let appearanceSection = "Aspetto"
+    static let providersSection = "Provider"
+    /// Window mode picker (settings) and the menu section of the mode items.
+    static let windowSetting = "Finestra"
+    static let fullOpacity = "Opacità piena"
     static let backgroundSetting = "Sfondo"
     static let opacitySetting = "Opacità"
     static let blurSetting = "Sfocatura"
@@ -50,6 +46,17 @@ enum Copy {
         }
     }
 
+    /// `.window` keeps its saved raw value and is called "Standard".
+    static func windowMode(_ mode: WindowMode) -> String {
+        switch mode {
+        case .edge: "Edge"
+        case .window: "Standard"
+        case .floating: "Flottante"
+        }
+    }
+
+    static func showProvider(_ provider: Provider) -> String { "Mostra \(providerName(provider))" }
+
     static func animationStyle(_ style: AnimationStyle) -> String {
         switch style {
         case .live: "Vive"
@@ -61,6 +68,7 @@ enum Copy {
         switch provider {
         case .claude: "Claude"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
         }
     }
 
@@ -86,7 +94,7 @@ enum Copy {
     }
 
     /// "alle 09:05", "ieri alle 23:59", "il 30/11 alle 14:07" (`UsageUpdateStampFormatter` decides the day).
-    private static func updateTime(_ date: Date, now: Date) -> String {
+    static func updateTime(_ date: Date, now: Date) -> String {
         let stamp = UsageUpdateStampFormatter.stamp(for: date, now: now)
         switch stamp.day {
         case .today: return "alle \(stamp.time)"
@@ -97,25 +105,4 @@ enum Copy {
 
     static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
     static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
-    static func recentFiveHourTokens(_ tokens: String) -> String { "\(tokens) tok ultime 5h" }
-    static func recentWeekTokens(_ tokens: String) -> String { "\(tokens) tok ultimi 7g" }
-    static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
-    static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
-    static func idleCount(_ count: Int) -> String { count == 1 ? "1 ferma" : "\(count) ferme" }
-    static func waitingFor(_ duration: String) -> String { "da \(duration)" }
-    static func moreSessions(_ count: Int) -> String { count == 1 ? "+1 altra" : "+\(count) altre" }
-
-    static func waitReason(_ reason: WaitReason) -> String {
-        switch reason {
-        case .permission: "chiede permesso"
-        case .question: "ha una domanda"
-        case .finished: "ha finito"
-        }
-    }
-
-    /// "chiede permesso: Bash npm test" — the reason, plus the last action when known.
-    static func waitDetail(_ reason: WaitReason, lastAction: String?) -> String {
-        guard let lastAction, reason == .permission else { return waitReason(reason) }
-        return "\(waitReason(reason)): \(lastAction)"
-    }
 }

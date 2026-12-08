@@ -25,25 +25,25 @@ enum PreviewRenderer {
 
     private static func renderAll(to directory: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        for size in PreviewSettings.sizes {
-            try render(.sample, size: size, to: directory.appending(path: fileName(size)))
+        for variant in PreviewSettings.variants {
+            try render(variant, to: directory.appending(path: fileName(variant.size, suffix: variant.suffix)))
         }
-        let degraded = PreviewSettings.unavailableSize
-        try render(.sampleDegraded, size: degraded, to: directory.appending(path: fileName(degraded, suffix: PreviewSettings.unavailableSuffix)))
-        let pulse = PreviewSettings.pulseSize
-        try render(
-            .sample, size: pulse, phase: PreviewSettings.pulsePhase,
-            to: directory.appending(path: fileName(pulse, suffix: PreviewSettings.pulseSuffix))
-        )
     }
 
-    /// No clock: a fixed phase (the still frame by default), so the snapshots are reproducible.
-    private static func render(_ state: DashboardState, size: CGSize, phase: HUDPhase = .still, to url: URL) throws {
+    /// Animations paused on a fixed phase (`HUDMotion.restingPhase`), so the snapshots are reproducible.
+    private static func render(_ variant: PreviewVariant, to url: URL) throws {
+        let preferences = ConsolePreferences()
+        let state = VisibleProjection.project(variant.state, visible: preferences.visibleProviders)
+        let detail = DetailSelection.resolve(mode: variant.detailMode, state: state, visible: preferences.visibleProviders)
         let view = DashboardView(
-            state: state, now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
+            state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
+            actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,
+            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail
         )
-            .environment(\.hudPhase, phase)
-            .frame(width: size.width, height: size.height)
+            .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
+            .environment(\.isSnapshot, true)
+            .defaultAppStorage(appStorage(expandsInactiveGroup: variant.expandsInactiveGroup))
+            .frame(width: variant.size.width, height: variant.size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale
         guard let image = renderer.cgImage else { throw RenderError.renderFailed(url.lastPathComponent) }
@@ -53,6 +53,13 @@ enum PreviewRenderer {
         }
         try data.write(to: url)
         print(url.path)
+    }
+
+    /// Registered values only (the volatile registration domain): nothing is written to any defaults domain.
+    private static func appStorage(expandsInactiveGroup: Bool) -> UserDefaults {
+        let store = UserDefaults(suiteName: PreviewSettings.appStorageSuite) ?? .standard
+        store.register(defaults: [ConsolePreferencesKeys.inactiveGroupExpanded: expandsInactiveGroup])
+        return store
     }
 
     private static func fileName(_ size: CGSize, suffix: String = "") -> String {
