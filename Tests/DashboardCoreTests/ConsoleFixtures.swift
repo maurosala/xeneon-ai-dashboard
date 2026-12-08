@@ -12,9 +12,6 @@ func consoleState(_ sessions: [SessionSnapshot]) -> DashboardState {
     return DashboardState(
         limits: Dictionary(uniqueKeysWithValues: Provider.allCases.map { ($0, display) }),
         sessions: sessions,
-        waitingCount: sessions.filter(\.state.isWaiting).count,
-        workingCount: sessions.filter(\.state.isWorking).count,
-        readyCount: sessions.filter(\.state.isReady).count,
         daily: [DailyTokens(day: consoleT0, byProvider: [.claude: 10, .codex: 5])],
         todayTotal: 15,
         topProjectsToday: [

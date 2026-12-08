@@ -38,6 +38,20 @@ public struct DashboardState: Equatable, Sendable {
 }
 
 extension DashboardState {
+    /// A state whose counts come from `sessions` as the sessions zone groups them (`SessionGroups`), so the top bar,
+    /// the ticker and the zone header always agree: a session whose process ended counts in none of them.
+    public init(
+        limits: [Provider: ProviderLimitDisplay], sessions: [SessionSnapshot], daily: [DailyTokens], todayTotal: Int,
+        topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:]
+    ) {
+        let groups = SessionGroups.make(sessions)
+        self.init(
+            limits: limits, sessions: sessions, waitingCount: groups.requests.count, workingCount: groups.working.count,
+            readyCount: groups.ready.count, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            ingestionError: ingestionError, integrations: integrations
+        )
+    }
+
     /// Nothing known yet (before the first import completes).
     public static let empty = DashboardState(
         limits: [:], sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0, topProjectsToday: []

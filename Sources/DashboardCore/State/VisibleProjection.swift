@@ -11,9 +11,6 @@ public enum VisibleProjection {
         return DashboardState(
             limits: state.limits.filter { visible.contains($0.key) },
             sessions: sessions,
-            waitingCount: sessions.filter(\.state.isWaiting).count,
-            workingCount: sessions.filter(\.state.isWorking).count,
-            readyCount: sessions.filter(\.state.isReady).count,
             daily: daily,
             todayTotal: daily.last?.byProvider.values.reduce(0, +) ?? 0,
             topProjectsToday: TopProjects.rank(state.topProjectsToday, visible: visible),

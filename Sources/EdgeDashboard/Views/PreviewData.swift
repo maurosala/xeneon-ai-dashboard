@@ -82,9 +82,6 @@ enum PreviewData {
         DashboardState(
             limits: limits,
             sessions: sessions,
-            waitingCount: sessions.filter(\.state.isWaiting).count,
-            workingCount: sessions.filter(\.state.isWorking).count,
-            readyCount: sessions.filter(\.state.isReady).count,
             daily: daily,
             todayTotal: daily.last.map { $0.byProvider.values.reduce(0, +) } ?? 0,
             topProjectsToday: [

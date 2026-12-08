@@ -3,7 +3,8 @@ import Foundation
 /// Merges the `claude agents` view with the hook-derived sessions (pure), for the same Claude `sessionId`:
 /// - agents win on liveness, name, pid and cwd, always;
 /// - agents win on state, except (Ruling R5) when agents say `.unknown` (the hook state stands) or `.idle` while the
-///   hooks say `.ready` (the ready answer stands: agents report a finished turn as idle);
+///   hooks say `.ready` while the process lives (the ready answer stands: agents report a finished turn as idle; once
+///   the process is gone the session stays idle);
 /// - a stale agents snapshot (the last read failed) no longer overrides a hook state that changed after the last valid
 ///   read: the hooks kept working and know better;
 /// - hooks lend `lastAction`, and `project` when they have one (else the agents cwd's last component stays);
@@ -43,7 +44,8 @@ enum ClaudeSessionMerger {
     private static func hookStateWins(_ hook: SessionState, over agents: SessionSnapshot) -> Bool {
         if case .stale(let lastReceivedAt) = agents.freshness, hook.since > lastReceivedAt { return true }
         switch (hook, agents.state) {
-        case (_, .unknown), (.ready, .idle): return true
+        case (_, .unknown): return true
+        case (.ready, .idle): return !agents.hasEndedProcess
         default: return hook.hasSameKind(as: agents.state) && hook.since < agents.state.since
         }
     }

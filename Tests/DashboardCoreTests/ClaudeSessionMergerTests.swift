@@ -46,6 +46,15 @@ struct ClaudeSessionMergerTests {
         #expect(session.state == .idle(since: now))
     }
 
+    @Test func hookReadyDoesNotRefineIdleOnAnEndedProcess() throws {
+        var dead = agents(.idle(since: now))
+        dead.liveness = .noProcess(since: now)
+
+        let session = try merge(hook: hook(.ready(since: now.addingTimeInterval(-300))), agents: dead)
+
+        #expect(session.state == .idle(since: now))
+    }
+
     @Test func agentsUnknownDoesNotOverrideHookWaiting() throws {
         let waitSince = now.addingTimeInterval(-120)
         let session = try merge(

@@ -127,6 +127,22 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(state.ingestionError == nil)
 }
 
+@Test func countsSkipSessionsWhoseProcessEndedLikeTheZoneHeader() throws {
+    var deadReady = session("dead", .ready(since: now))
+    deadReady.liveness = .noProcess(since: now)
+    var deadWaiting = session("gone", .waiting(.question, since: now))
+    deadWaiting.liveness = .noProcess(since: now)
+    let sessions = [deadReady, deadWaiting, session("live", .ready(since: now))]
+
+    let state = DashboardStateBuilder.build(sessions: sessions, figures: ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:]), now: now)
+
+    let groups = SessionGroups.make(state.sessions)
+    #expect(state.readyCount == groups.ready.count)
+    #expect(state.readyCount == 1)
+    #expect(state.waitingCount == groups.requests.count)
+    #expect(state.waitingCount == 0)
+}
+
 @Test func buildHasFourteenDailyBucketsAndTodayTotal() throws {
     let store = try UsageStore(inMemory: ())
     try store.insert([

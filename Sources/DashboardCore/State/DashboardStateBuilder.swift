@@ -30,9 +30,6 @@ public struct DashboardStateBuilder: Sendable {
         return DashboardState(
             limits: limits,
             sessions: sessions.sorted(by: SessionSnapshot.isOrderedBefore),
-            waitingCount: sessions.filter(\.state.isWaiting).count,
-            workingCount: sessions.filter(\.state.isWorking).count,
-            readyCount: sessions.filter(\.state.isReady).count,
             daily: figures.daily,
             todayTotal: figures.daily.last?.byProvider.values.reduce(0, +) ?? 0,
             topProjectsToday: figures.topProjectsToday,
