@@ -28,6 +28,8 @@ enum Theme {
         // Text
         static let textPrimary = Color(hex: 0xDFF9FF)
         static let textMuted = Color(hex: 0xBEEBFF).opacity(Opacity.secondaryText)
+        /// `textMuted` under "Aumenta contrasto".
+        static let textMutedHighContrast = Color(hex: 0xBEEBFF).opacity(Opacity.secondaryTextHighContrast)
         /// Section labels and the counts beside them.
         static let label = cyan
         static let labelGlow = cyan.opacity(Opacity.labelGlow)
@@ -50,10 +52,19 @@ enum Theme {
         static let claude = ice
         static let codex = violet
         static let antigravity = Color(red: 0x6D / 255, green: 0xE3 / 255, blue: 0xD0 / 255)
+        /// Opaque panel surface under "Riduci trasparenza" (design token "Superficie pannelli").
+        static let panelSolid = Color(hex: 0x0B1726)
+        /// The top bar's discreet degraded-data note: cool, never warm (amber is for "aspetta te", coral for errors).
+        static let staleNote = ice
         static let working = cyan
         static let waiting = hot
         /// Outline of the idle diamond; the whole idle row is drawn at `Opacity.idleRow`.
         static let idle = textMuted
+
+        /// Secondary text: brighter under "Aumenta contrasto".
+        static func secondaryText(highContrast: Bool) -> Color {
+            highContrast ? textMutedHighContrast : textMuted
+        }
 
         static func provider(_ provider: Provider) -> Color {
             switch provider {
@@ -67,6 +78,7 @@ enum Theme {
     /// Opacities of the mockup's rgba() colors and layers.
     enum Opacity {
         static let secondaryText = 0.55
+        static let secondaryTextHighContrast = 0.9
         static let labelGlow = 0.35
         static let hotGlow = 0.55
         static let ticker = 0.45
@@ -106,9 +118,22 @@ enum Theme {
         /// Percentage in a regular ring; a compact ring shrinks it with the ring.
         static let ringValue: CGFloat = 54
         static let ringUnit: CGFloat = 13
-        static let gaugeName: CGFloat = 34
-        static let gaugeMeta: CGFloat = 16
-        static let gaugeWeek: CGFloat = 15
+        // Top bar
+        static let macName: CGFloat = 24
+        static let topBarCount: CGFloat = 16
+        static let staleNote: CGFloat = 14
+        static let hudButton: CGFloat = 14
+        // Quota cards
+        static let quotaName: CGFloat = 24
+        static let quotaTag: CGFloat = 11
+        static let remainingLabel: CGFloat = 14
+        /// The remaining percentage: the card's most prominent element, larger than its ring.
+        static let remainingValue: CGFloat = 64
+        static let quotaMeta: CGFloat = 15
+        static let quotaAwaiting: CGFloat = 19
+        static let quotaSecondary: CGFloat = 15
+        static let quotaSource: CGFloat = 13
+        static let quotaSetup: CGFloat = 16
         // Session rows
         static let project: CGFloat = 27
         static let tag: CGFloat = 13
@@ -129,9 +154,18 @@ enum Theme {
         static let ticker: CGFloat = 0.3
         static let ringValue: CGFloat = 0.02
         static let ringUnit: CGFloat = 0.3
-        static let gaugeName: CGFloat = 0.12
-        static let gaugeMeta: CGFloat = 0.08
-        static let gaugeWeek: CGFloat = 0.1
+        static let macName: CGFloat = 0.14
+        static let topBarCount: CGFloat = 0.2
+        static let staleNote: CGFloat = 0.16
+        static let hudButton: CGFloat = 0.22
+        static let quotaName: CGFloat = 0.12
+        static let quotaTag: CGFloat = 0.2
+        static let remainingLabel: CGFloat = 0.24
+        static let remainingValue: CGFloat = 0.02
+        static let quotaMeta: CGFloat = 0.06
+        static let quotaSecondary: CGFloat = 0.08
+        static let quotaSource: CGFloat = 0.02
+        static let quotaSetup: CGFloat = 0.04
         static let project: CGFloat = 0.06
         static let action: CGFloat = 0.04
         static let time: CGFloat = 0.06
@@ -144,7 +178,8 @@ enum Theme {
 
     /// Column proportions of the layouts (fractions of the content width or height).
     enum Proportion {
-        static let wideLimits: CGFloat = 0.24
+        /// Quota zone of the wide layout (the design's 20%).
+        static let wideQuotas: CGFloat = 0.20
         static let wideStats: CGFloat = 0.30
         static let mediumLeft: CGFloat = 0.42
         static let narrowWaitingMax: CGFloat = 0.3
@@ -156,6 +191,18 @@ enum Theme {
 
     enum Symbol {
         static let warning = "exclamationmark.triangle"
+        static let settings = "gearshape"
+        static let statistics = "chart.bar"
+        /// Beside a quota card's secondary row: tapping it swaps the windows.
+        static let swapWindow = "arrow.left.arrow.right"
+
+        static func windowMode(_ mode: WindowMode) -> String {
+            switch mode {
+            case .edge: "rectangle.split.3x1"
+            case .window: "macwindow"
+            case .floating: "square.on.square"
+            }
+        }
     }
 
     /// Letter spacing in points for `em` at a base font size and layout scale.

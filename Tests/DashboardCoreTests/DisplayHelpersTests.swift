@@ -25,11 +25,3 @@ private let since = Date(timeIntervalSince1970: 1_000)
     #expect(SessionFilter.notWaiting.includes(working))
     #expect(SessionFilter.notWaiting.includes(idle))
 }
-
-@Test func limitFillFractionIsClampedOfficialPercent() {
-    #expect(LimitDisplay.official(62, resetsAt: since).fillFraction == 0.62)
-    #expect(LimitDisplay.official(140, resetsAt: since).fillFraction == 1)
-    #expect(LimitDisplay.official(-3, resetsAt: since).fillFraction == 0)
-    #expect(LimitDisplay.resetSinceObserved(resetsAt: since).fillFraction == 0)
-    #expect(LimitDisplay.unavailable(recentEffectiveTokens: 5).fillFraction == 0)
-}

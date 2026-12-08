@@ -50,7 +50,7 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
         == .official(42, resetsAt: reset))
     #expect(DashboardStateBuilder.display(for: limit, observedAt: older, recentEffectiveTokens: 0, now: now)
         == .estimated(42, resetsAt: reset))
-    #expect(LimitDisplay.estimated(42, resetsAt: reset).fillFraction == 0.42)
+    #expect(LimitDisplay.estimated(42, resetsAt: reset).remainingFraction == 0.58)
     #expect(AppConstants.staleLimitsAge == 30 * 60)
 }
 

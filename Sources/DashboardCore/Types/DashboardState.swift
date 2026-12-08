@@ -43,6 +43,18 @@ extension DashboardState {
         limits: [:], sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0, topProjectsToday: []
     )
 
+    /// Providers with a quota card, in `Provider` order: those the (projected) state knows limits or an integration
+    /// status for. Hidden providers are already gone from a projected state.
+    public var quotaProviders: [Provider] {
+        Provider.allCases.filter { limits[$0] != nil || integrations[$0] != nil }
+    }
+
+    /// Providers in the token chart legend, in `Provider` order: those with tokens on any day (Ruling R4: no legend
+    /// for a provider that has no data, such as Antigravity in phase 1).
+    public var chartProviders: [Provider] {
+        Provider.allCases.filter { provider in daily.contains { ($0.byProvider[provider] ?? 0) > 0 } }
+    }
+
     public var idleCount: Int {
         sessions.filter { if case .idle = $0.state { true } else { false } }.count
     }

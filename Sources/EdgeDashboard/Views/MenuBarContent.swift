@@ -9,10 +9,7 @@ struct MenuBarContent: View {
 
     var body: some View {
         Section(Copy.windowSetting) {
-            ForEach(WindowMode.allCases, id: \.self) { mode in
-                Toggle(Copy.windowMode(mode), isOn: modeBinding(mode))
-                    .disabled(mode == .edge && !controller.isEdgeConnected)
-            }
+            WindowModeItems(choice: controller.windowModeChoice)
         }
         Divider()
         Button(Copy.showWindow) { controller.showWindow() }
@@ -35,13 +32,5 @@ struct MenuBarContent: View {
         Button(Copy.settings) { controller.showSettings { openSettings() } }
             .keyboardShortcut(ShellSettings.settingsShortcut)
         Button(Copy.quit) { NSApp.terminate(nil) }
-    }
-
-    /// Checked when `mode` is current; choosing the checked item again keeps it.
-    private func modeBinding(_ mode: WindowMode) -> Binding<Bool> {
-        Binding(
-            get: { controller.windowMode == mode },
-            set: { isOn in if isOn { controller.select(mode) } }
-        )
     }
 }

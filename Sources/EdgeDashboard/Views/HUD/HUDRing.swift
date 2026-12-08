@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Limit gauge ring: a rotating crown of ticks, counter-rotating inner segments, a glowing progress arc on a faint
-/// track and the value in the center with its unit ("5H") below. Mockup geometry (`Theme.Ring`) scaled so the
+/// track and the value in the center with its unit ("5H") below; an empty value leaves the unit alone. Mockup geometry (`Theme.Ring`) scaled so the
 /// 190-point box becomes `box` points; the frame includes the ticks that reach past the box, so nothing clips.
 struct HUDRing: View {
     let fraction: Double
@@ -55,10 +55,12 @@ struct HUDRing: View {
     private var label: some View {
         VStack(spacing: Theme.Gauge.unitGap * scale) {
             // Sized with the ring (`factor` already includes the layout scale).
-            Text(value)
-                .hudDisplay(Theme.FontSize.ringValue, tracking: Theme.Tracking.ringValue, scale: factor)
-                .foregroundStyle(color)
-                .shadow(color: color, radius: Theme.Ring.valueGlow * factor)
+            if !value.isEmpty {
+                Text(value)
+                    .hudDisplay(Theme.FontSize.ringValue, tracking: Theme.Tracking.ringValue, scale: factor)
+                    .foregroundStyle(color)
+                    .shadow(color: color, radius: Theme.Ring.valueGlow * factor)
+            }
             Text(unit)
                 .hudMono(Theme.FontSize.ringUnit, tracking: Theme.Tracking.ringUnit, scale: scale)
                 .foregroundStyle(Theme.Palette.textMuted)

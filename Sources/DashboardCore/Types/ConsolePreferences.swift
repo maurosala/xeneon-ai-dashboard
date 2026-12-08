@@ -2,6 +2,14 @@
 public enum LimitWindowKind: String, CaseIterable, Sendable {
     case fiveHour
     case weekly
+
+    /// The window a card shows in its secondary row; tapping that row selects it.
+    public var other: LimitWindowKind {
+        switch self {
+        case .fiveHour: .weekly
+        case .weekly: .fiveHour
+        }
+    }
 }
 
 /// What the user chose for the console: which providers are shown and which quota window each card shows.

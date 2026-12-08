@@ -58,6 +58,10 @@ extension Theme {
         static let hotFillStartOpacity = 0.22
         static let hotFillEndOpacity = 0.04
         static let hotGlowOpacity = 0.2
+
+        // "Aumenta contrasto": full, thicker border.
+        static let highContrastBorderOpacity = 1.0
+        static let highContrastBorderWidth: CGFloat = 2
     }
 
     /// Background layers (`HUDBackground`). Radial gradients follow CSS `radial-gradient(ellipse at …)` with the
@@ -77,7 +81,7 @@ extension Theme {
         static let scanlineThickness: CGFloat = 1
     }
 
-    /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to `GaugeMetrics.ringBox`.
+    /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to its `box`.
     enum Ring {
         static let box: CGFloat = 190
         /// Progress starts at 12 o'clock.

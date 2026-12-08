@@ -39,12 +39,14 @@ enum PreviewRenderer {
 
     /// No clock: a fixed phase (the still frame by default), so the snapshots are reproducible.
     private static func render(_ state: DashboardState, size: CGSize, phase: HUDPhase = .still, to url: URL) throws {
-        let visible = ConsolePreferences().visibleProviders
+        let preferences = ConsolePreferences()
         let view = DashboardView(
-            state: VisibleProjection.project(state, visible: visible), visibleProviders: visible,
-            now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
+            state: VisibleProjection.project(state, visible: preferences.visibleProviders), preferences: preferences,
+            now: PreviewData.referenceDate, macName: PreviewData.macName, actions: PreviewData.actions,
+            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
         )
             .environment(\.hudPhase, phase)
+            .environment(\.isSnapshot, true)
             .frame(width: size.width, height: size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale

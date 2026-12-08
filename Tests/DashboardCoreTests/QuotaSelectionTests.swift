@@ -70,7 +70,7 @@ private func reading(
     )
     #expect(display == .resetSinceObserved(resetsAt: now.addingTimeInterval(-1)))
     #expect(display.remainingPercent == nil)
-    #expect(display.fillFraction == 0)
+    #expect(display.remainingFraction == 0)
 }
 
 @Test func remainingIsHundredMinusUsedClamped() {

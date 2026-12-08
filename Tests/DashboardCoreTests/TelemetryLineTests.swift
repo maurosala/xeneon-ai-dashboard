@@ -31,7 +31,7 @@ private func localTime(hour: Int, minute: Int) -> Date {
 @Test func telemetryEstimatedLimits() {
     let line = TelemetryLine.text(state: state(claude: .estimated(42, resetsAt: reset), codex: .resetSinceObserved(resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H ~42% // CODEX 5H IN ATTESA // "))
+    #expect(line.hasPrefix("CLAUDE 5H ~42% // CODEX 5H DA AGGIORNARE // "))
 }
 
 @Test func telemetryWithoutAnthropicTime() {
@@ -80,10 +80,12 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
     #expect(text(nil) == "none")
 }
 
-@Test func tickerShowsInAttesaForPassedReset() {
+/// A passed reset reads "DA AGGIORNARE", so it is never confused with the waiting count ("2 IN ATTESA").
+@Test func tickerShowsDaAggiornareForPassedReset() {
     let line = TelemetryLine.text(state: state(claude: .resetSinceObserved(resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H IN ATTESA // CODEX 5H 12% // "))
+    #expect(line.hasPrefix("CLAUDE 5H DA AGGIORNARE // CODEX 5H 12% // "))
+    #expect(TelemetryCopy.awaitingUpdate != TelemetryCopy.waiting)
     #expect(!line.contains("~0%"))
 }
 

@@ -7,11 +7,12 @@ struct WindowModePicker: View {
     let controller: AppController
 
     var body: some View {
-        Picker(Copy.windowSetting, selection: Binding(get: { controller.windowMode }, set: { controller.select($0) })) {
+        let choice = controller.windowModeChoice
+        Picker(Copy.windowSetting, selection: Binding(get: { choice.current }, set: { choice.select($0) })) {
             ForEach(WindowMode.allCases, id: \.self) { mode in
                 Text(Copy.windowMode(mode))
                     .tag(mode)
-                    .disabled(mode == .edge && !controller.isEdgeConnected)
+                    .disabled(!choice.isSelectable(mode))
             }
         }
         .pickerStyle(.segmented)

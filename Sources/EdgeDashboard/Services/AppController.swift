@@ -52,12 +52,7 @@ final class AppController {
 
         animationGate.style = appearance.settings.animation
         animationGate.start()
-        let controller = EdgeWindowController(
-            rootView: DashboardScreen(
-                model: viewModel, usagePoller: usagePoller, animationGate: animationGate, appearance: appearance
-            ),
-            animationGate: animationGate
-        )
+        let controller = EdgeWindowController(rootView: DashboardScreen(controller: self), animationGate: animationGate)
         controller.onFullScreenChange = { [weak self] in self?.isFullScreen = $0 }
         windowController = controller
         applyAppearance(appearance.settings)
@@ -93,10 +88,25 @@ final class AppController {
         keepsDisplaysAwake = false
     }
 
-    /// Chosen from the menu or the settings: saved as the preference. The Edge needs its screen.
+    /// The window modes as the menu, the settings and the top bar offer them.
+    var windowModeChoice: WindowModeChoice {
+        WindowModeChoice(current: windowMode, isEdgeConnected: isEdgeConnected) { [weak self] in self?.select($0) }
+    }
+
+    /// What the console's controls do (top bar, quota cards).
+    var consoleActions: ConsoleActions {
+        ConsoleActions(
+            showStatistics: { [weak self] in self?.viewModel.showStatistics() },
+            showSettings: { [weak self] open in self?.showSettings(open: open) },
+            selectLimit: { [weak self] kind, provider in self?.preferences.selectLimit(kind, for: provider) },
+            windowMode: windowModeChoice
+        )
+    }
+
+    /// Chosen from the menu, the settings or the top bar: saved as the preference. The Edge needs its screen.
     func select(_ mode: WindowMode) {
         let edge = DisplayLocator.edgeScreen()
-        guard mode != .edge || edge != nil else { return }
+        guard DisplayRules.isSelectable(mode, isEdgeConnected: edge != nil) else { return }
         defaults.set(mode.rawValue, forKey: ShellSettings.windowModeKey)
         place(WindowPlacement(mode: mode), edgeScreen: edge)
     }

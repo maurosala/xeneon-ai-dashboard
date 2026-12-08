@@ -3,26 +3,75 @@ import DashboardCore
 
 /// Every user-visible string of the dashboard (Italian UI).
 enum Copy {
-    static let limitsTitle = "Limiti abbonamento"
     static let sessionsTitle = "Sessioni"
     static let statsTitle = "Token ultimi \(AppConstants.statsDays) giorni"
     static let today = "Oggi"
     static let topProjects = "top"
-    static let fiveHourWindow = "5h"
-    /// Beside the weekly bar of a limit gauge.
-    static let weekWindow = "7g"
-    static let unavailable = "n/d"
     /// Marks an estimated value: "~42%" (spec §7b).
     static let approximatePrefix = "~"
-    /// Ring and weekly value of a window whose reset has passed (Task 6 spells it "in attesa di aggiornamento").
-    static let awaitingUpdate = "in attesa"
-    static let resetDone = "reset avvenuto"
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"
     static let readyAnswer = "risposta pronta"
     static let separator = " · "
+    /// Between items laid out with their own spacing: "66% · RESET TRA 3G".
+    static let middleDot = "·"
     /// Between a section title and its counts: "Sessioni // 2 aspettano te".
     static let labelSeparator = " // "
+
+    // Console top bar
+    /// Before each count: "◆ 3 AL LAVORO".
+    static let countMarker = "◆"
+    static let statistics = "Statistiche"
+    /// Top bar, when the computer name cannot be read.
+    static let unknownMac = "Mac"
+    /// Accessibility label of the ⚙ button.
+    static let settingsButton = "Impostazioni"
+    /// Between the names of the providers with degraded data: "CLAUDE · CODEX DATI DATATI".
+    static let providerListSeparator = " · "
+    /// The top bar's degraded-data note.
+    static func staleProviders(_ providers: [Provider]) -> String {
+        "\(providers.map(providerName).joined(separator: providerListSeparator)) dati datati"
+    }
+
+    // Quota cards
+    static let quotaZoneTitle = "Disponibilità"
+    /// The cards show what is left of each window, explicitly labelled.
+    static let remaining = "Residuo"
+    /// A window without data: "—" where the value goes, "Non disponibile" where the reset goes.
+    static let missingValue = "—"
+    static let notAvailable = "Non disponibile"
+    /// A window whose reset has passed: no percentage until a new reading arrives.
+    static let awaitingUpdate = "in attesa di aggiornamento"
+    static let divergentSources = "fonti divergenti"
+    /// Source line of a provider with no reading at all.
+    static let noReading = "nessuna lettura"
+    /// Accessibility hint of a card's secondary row.
+    static let switchWindowHint = "Mostra questa finestra nella ciambella"
+
+    static func windowLabel(_ kind: LimitWindowKind) -> String {
+        switch kind {
+        case .fiveHour: "5h"
+        case .weekly: "7g"
+        }
+    }
+
+    /// Where the card's reading comes from (Global Constraints).
+    static func quotaSource(_ source: QuotaSource) -> String {
+        switch source {
+        case .statusLine, .codexRollout: "rilevata dalle sessioni"
+        case .anthropicAPI: "letta da Anthropic · endpoint non documentato"
+        case .unknown: "origine non nota"
+        }
+    }
+
+    /// The card of a provider that cannot be read yet (`IntegrationStatus.needsSetup`).
+    static func needsSetup(_ provider: Provider) -> String {
+        switch provider {
+        case .claude: "Da configurare: installa la CLI claude"
+        case .codex: "Da configurare: installa la CLI codex"
+        case .antigravity: "Da configurare: installa la CLI agy"
+        }
+    }
 
     // App shell
     static let appName = "Edge Agent Dashboard"
@@ -115,8 +164,6 @@ enum Copy {
 
     static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
     static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
-    static func recentFiveHourTokens(_ tokens: String) -> String { "\(tokens) tok ultime 5h" }
-    static func recentWeekTokens(_ tokens: String) -> String { "\(tokens) tok ultimi 7g" }
     static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
     static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
     static func idleCount(_ count: Int) -> String { count == 1 ? "1 ferma" : "\(count) ferme" }

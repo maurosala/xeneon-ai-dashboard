@@ -47,6 +47,11 @@ public enum DisplayRules {
         mode != .edge
     }
 
+    /// Whether a mode can be chosen now (menu, settings, top bar): the Edge needs its screen; the others always can.
+    public static func isSelectable(_ mode: WindowMode, isEdgeConnected: Bool) -> Bool {
+        mode != .edge || isEdgeConnected
+    }
+
     /// Floating keeps the window above the others, except while full screen (restored on exit).
     public static func floatsAboveOthers(_ mode: WindowMode, isFullScreen: Bool) -> Bool {
         mode == .floating && !isFullScreen

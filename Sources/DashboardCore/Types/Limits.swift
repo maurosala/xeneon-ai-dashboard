@@ -84,12 +84,10 @@ public struct ProviderLimitDisplay: Equatable, Sendable {
 extension LimitDisplay {
     private static let percentScale: Double = 100
 
-    /// Share of the window used (0...1); only official values (fresh or estimated) fill a ring or bar.
-    public var fillFraction: Double {
-        switch self {
-        case .official(let percent, _), .estimated(let percent, _): min(max(percent / Self.percentScale, 0), 1)
-        case .resetSinceObserved, .unavailable: 0
-        }
+    /// Share of the window still available (0...1): what the quota cards' ring and bar fill. Only official values
+    /// (fresh or estimated) fill; 0 without one, never an invented level.
+    public var remainingFraction: Double {
+        (remainingPercent ?? 0) / Self.percentScale
     }
 
     /// Share of the window still available (0...100); `nil` without an official value.
@@ -97,6 +95,16 @@ extension LimitDisplay {
         switch self {
         case .official(let percent, _), .estimated(let percent, _): min(max(Self.percentScale - percent, 0), Self.percentScale)
         case .resetSinceObserved, .unavailable: nil
+        }
+    }
+}
+
+extension ProviderLimitDisplay {
+    /// The display of one window: the card's ring shows the chosen one, its secondary row the other.
+    public func window(_ kind: LimitWindowKind) -> LimitDisplay {
+        switch kind {
+        case .fiveHour: fiveHour
+        case .weekly: weekly
         }
     }
 }

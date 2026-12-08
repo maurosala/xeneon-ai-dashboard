@@ -13,7 +13,7 @@ struct StatsColumn: View {
             HStack {
                 SectionLabel(Copy.statsTitle, scale: scale)
                 Spacer(minLength: Theme.Size.labelGap * scale)
-                ProviderLegend(scale: scale)
+                ProviderLegend(providers: state.chartProviders, scale: scale)
             }
             TokenChart(daily: state.daily, showsSweep: showsSweep, scale: scale)
                 .frame(maxHeight: .infinity)
@@ -51,13 +51,15 @@ struct StatsColumn: View {
     }
 }
 
-/// "◆ CLAUDE  ◆ CODEX"
+/// "◆ CLAUDE  ◆ CODEX": the providers with tokens in the (projected) chart, so Antigravity gets no entry until it has
+/// data (Ruling R4).
 private struct ProviderLegend: View {
+    let providers: [Provider]
     let scale: CGFloat
 
     var body: some View {
         HStack(spacing: Theme.Chart.legendItemGap * scale) {
-            ForEach(Provider.allCases, id: \.self) { provider in
+            ForEach(providers, id: \.self) { provider in
                 HStack(spacing: Theme.Chart.legendDiamondGap * scale) {
                     Diamond()
                         .fill(Theme.Palette.provider(provider))

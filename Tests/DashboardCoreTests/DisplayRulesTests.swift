@@ -94,6 +94,14 @@ import Testing
         #expect(!DisplayRules.allowsFullScreen(.edge))
     }
 
+    /// The menu, the settings picker and the top bar share this rule: Edge needs its screen.
+    @Test func edgeIsSelectableOnlyWithItsScreen() {
+        #expect(DisplayRules.isSelectable(.edge, isEdgeConnected: true))
+        #expect(!DisplayRules.isSelectable(.edge, isEdgeConnected: false))
+        #expect(DisplayRules.isSelectable(.window, isEdgeConnected: false))
+        #expect(DisplayRules.isSelectable(.floating, isEdgeConnected: false))
+    }
+
     @Test func floatingIsSuspendedWhileFullScreen() {
         #expect(DisplayRules.floatsAboveOthers(.floating, isFullScreen: false))
         #expect(!DisplayRules.floatsAboveOthers(.floating, isFullScreen: true))

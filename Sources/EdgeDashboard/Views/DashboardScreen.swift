@@ -4,19 +4,21 @@ import DashboardCore
 /// The live dashboard: `DashboardView` on the visible providers' state, driven by the HUD clock, which runs only
 /// while `AnimationGate` allows it. Its base fill follows the appearance settings, shown solid while "Riduci
 /// trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency` / `\.increaseContrast`.
+/// The console's controls act through `AppController.consoleActions`.
 struct DashboardScreen: View {
-    let model: DashboardViewModel
-    let usagePoller: AnthropicUsagePoller
-    let animationGate: AnimationGate
-    let appearance: AppearanceStore
+    /// The app-lifetime controller, which owns this screen's window: unowned, so the window does not retain it.
+    unowned let controller: AppController
 
     var body: some View {
+        let model = controller.viewModel
+        let animationGate = controller.animationGate
         let accessibility = animationGate.accessibility
-        let shown = appearance.settings.adapted(reduceTransparency: accessibility.reduceTransparency)
+        let shown = controller.appearance.settings.adapted(reduceTransparency: accessibility.reduceTransparency)
         HUDClockView(isAnimating: animationGate.isAnimating, startedAt: animationGate.startedAt) {
             DashboardView(
-                state: model.visibleState, visibleProviders: model.visibleProviders, now: model.now,
-                anthropicUpdatedAt: usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
+                state: model.visibleState, preferences: controller.preferences.preferences, now: model.now,
+                macName: MacName.current, actions: controller.consoleActions,
+                anthropicUpdatedAt: controller.usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
                 baseFillOpacity: shown.effectiveBaseFillOpacity
             )
         }
