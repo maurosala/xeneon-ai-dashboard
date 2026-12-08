@@ -27,7 +27,7 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 
 | Provider | Sessioni | Quote | Stato |
 |---|---|---|---|
-| Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "dati datati", mai "zero sessioni": uno stato degli hook cambiato dopo l'ultima lettura riuscita prevale, e senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano fonte e ora della lettura |
+| Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "dati datati", mai "zero sessioni". Se gli hook sentono la sessione dopo l'ultima lettura riuscita prevale quello che sanno loro (una chiusura la mostra "processo terminato") e la riga non e' piu' segnata; senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano fonte e ora della lettura |
 | Codex | dai rollout in `~/.codex/sessions` (solo *Al lavoro*, *Risposta pronta*, *Inattiva*: le richieste di permesso non sono rilevate) | dai rollout (passive: si aggiornano solo quando Codex lavora) | parziale: hook di Codex e `codex app-server` arrivano in fase 2 |
 | Antigravity | nessuna | nessuna | "Da configurare: installa la CLI agy"; l'integrazione arriva in fase 3 |
 
