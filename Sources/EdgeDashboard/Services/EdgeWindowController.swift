@@ -75,10 +75,13 @@ final class EdgeWindowController {
         window.toggleFullScreen(nil)
     }
 
-    /// Solid: an opaque window in the HUD background color. Translucent: a clear window, with the desktop blurred
-    /// behind the dashboard when blur is on; the dashboard draws its base fill at the chosen opacity.
+    /// Solid: an opaque window in the HUD background color, with the standard (dark) titlebar. Translucent: a clear
+    /// window with a transparent titlebar, with the desktop blurred behind the dashboard when blur is on; the
+    /// dashboard draws its base fill at the chosen opacity. Only the titlebar's look changes here, never the style
+    /// mask: `.fullSizeContentView` stays, so the safe area does not move and full screen is left alone.
     func applyAppearance(_ settings: AppearanceSettings) {
         appearance = settings
+        window.titlebarAppearsTransparent = settings.isTranslucent
         window.isOpaque = !settings.isTranslucent
         window.backgroundColor = settings.isTranslucent ? .clear : NSColor(Theme.Palette.background)
         contentView.setBlur(settings.showsBlur)
@@ -102,7 +105,6 @@ final class EdgeWindowController {
 
     private func placeAsWindow() {
         window.styleMask = ShellSettings.windowStyle.union(ShellSettings.windowContentStyle)
-        window.titlebarAppearsTransparent = true
         window.collectionBehavior = ShellSettings.windowCollectionBehavior
         window.level = ShellSettings.windowLevel
         window.hasShadow = true

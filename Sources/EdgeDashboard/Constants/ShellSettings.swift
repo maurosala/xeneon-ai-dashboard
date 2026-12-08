@@ -11,8 +11,8 @@ enum ShellSettings {
     /// First-launch size in window mode (wide enough for the three-column layout).
     static let windowDefaultSize = CGSize(width: 1440, height: 600)
     static let windowStyle: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
-    /// Window mode: the dashboard (and the translucent background) runs under a transparent titlebar, so the
-    /// titlebar never shows through to the desktop on its own. The layout keeps out of it (safe area).
+    /// Window mode: the dashboard background runs under the titlebar (transparent when translucent, so the
+    /// titlebar never shows through to the desktop on its own). The layout keeps out of it (safe area).
     static let windowContentStyle: NSWindow.StyleMask = .fullSizeContentView
     /// The dashboard is always dark: the title and the blur must read as dark whatever the system appearance.
     static let windowAppearance: NSAppearance.Name = .darkAqua

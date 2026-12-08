@@ -32,6 +32,7 @@ final class AppController {
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
     @ObservationIgnored private var safetyTask: Task<Void, Never>?
     @ObservationIgnored private var launchedAt = Date()
+    @ObservationIgnored private weak var settingsWindow: NSWindow?
 
     /// Starts everything. Kept out of `init` so `--render-preview` (handled before launch) starts nothing.
     func start() {
@@ -91,13 +92,20 @@ final class AppController {
 
     /// "Impostazioni…": `open` shows the settings window (SwiftUI `openSettings`, the `Settings` scene); this puts it
     /// in front of other apps. A menu-bar app is not active, and macOS may refuse to activate it, so the window is
-    /// also ordered front on its own.
+    /// also ordered front on its own: here when it already exists, from `settingsWindowAppeared` when `open` has
+    /// just created it.
     func showSettings(open: () -> Void) {
         NSApp.activate()
         open()
-        Task { @MainActor in
-            NSApp.windows.first { $0.title == Copy.settingsTitle }?.orderFrontRegardless()
+        Task { @MainActor [weak self] in
+            self?.settingsWindow.map(Self.bringToFront)
         }
+    }
+
+    /// From `SettingsView` (`WindowAccessor`): its window, each time the view joins one.
+    func settingsWindowAppeared(_ window: NSWindow) {
+        settingsWindow = window
+        Self.bringToFront(window)
     }
 
     /// "Tutto schermo": window mode only.
@@ -116,6 +124,11 @@ final class AppController {
     }
 
     // MARK: Private
+
+    private static func bringToFront(_ window: NSWindow) {
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
 
     private func applyAppearance(_ settings: AppearanceSettings) {
         animationGate.style = settings.animation
