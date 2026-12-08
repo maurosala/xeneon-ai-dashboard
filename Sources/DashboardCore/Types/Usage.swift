@@ -1,0 +1,58 @@
+import Foundation
+
+public struct TokenUsage: Codable, Equatable, Sendable {
+    public var input: Int
+    public var cacheCreation: Int
+    public var cacheRead: Int
+    public var output: Int
+    public var reasoning: Int
+
+    public init(input: Int = 0, cacheCreation: Int = 0, cacheRead: Int = 0, output: Int = 0, reasoning: Int = 0) {
+        self.input = input
+        self.cacheCreation = cacheCreation
+        self.cacheRead = cacheRead
+        self.output = output
+        self.reasoning = reasoning
+    }
+
+    /// Cache reads are excluded; reasoning is already counted inside output.
+    public var effectiveTotal: Int { input + cacheCreation + output }
+}
+
+public struct UsageRecord: Equatable, Sendable {
+    public let id: String
+    public let provider: Provider
+    public let sessionId: String
+    public let project: String
+    public let timestamp: Date
+    public let tokens: TokenUsage
+
+    public init(id: String, provider: Provider, sessionId: String, project: String, timestamp: Date, tokens: TokenUsage) {
+        self.id = id
+        self.provider = provider
+        self.sessionId = sessionId
+        self.project = project
+        self.timestamp = timestamp
+        self.tokens = tokens
+    }
+}
+
+public struct DailyTokens: Equatable, Sendable {
+    public let day: Date
+    public let byProvider: [Provider: Int]
+
+    public init(day: Date, byProvider: [Provider: Int]) {
+        self.day = day
+        self.byProvider = byProvider
+    }
+}
+
+public struct ProjectShare: Equatable, Sendable {
+    public let project: String
+    public let fraction: Double
+
+    public init(project: String, fraction: Double) {
+        self.project = project
+        self.fraction = fraction
+    }
+}
