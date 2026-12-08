@@ -27,8 +27,8 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 
 | Provider | Sessioni | Quote | Stato |
 |---|---|---|---|
-| Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, segnato "Stato non aggiornato", mai "zero sessioni"; le quote mostrano fonte e ora della lettura |
-| Codex | dai rollout in `~/.codex/sessions` (solo *al lavoro*, *ha finito*, *ferma*: le richieste di permesso non sono rilevate) | dai rollout (passive: si aggiornano solo quando Codex lavora) | parziale: hook di Codex e `codex app-server` arrivano in fase 2 |
+| Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "dati datati", mai "zero sessioni": uno stato degli hook cambiato dopo l'ultima lettura riuscita prevale, e senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano fonte e ora della lettura |
+| Codex | dai rollout in `~/.codex/sessions` (solo *Al lavoro*, *Risposta pronta*, *Inattiva*: le richieste di permesso non sono rilevate) | dai rollout (passive: si aggiornano solo quando Codex lavora) | parziale: hook di Codex e `codex app-server` arrivano in fase 2 |
 | Antigravity | nessuna | nessuna | "Da configurare: installa la CLI agy"; l'integrazione arriva in fase 3 |
 
 ## Requisiti
@@ -63,7 +63,7 @@ Lo script, nell'ordine:
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
 Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
 
-Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Dopo, ogni aggiornamento legge solo le righe nuove.
+Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito. Dopo, ogni aggiornamento legge solo le righe nuove.
 
 ## Disinstallare
 
@@ -143,7 +143,8 @@ Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra
   - Con `Vive` si muovono solo tre cose: la rotazione degli anelli delle quote, la pulsazione arancio delle righe che aspettano te e il ticker in basso. Le muove Core Animation, non SwiftUI: l'app non ridisegna nulla a ogni fotogramma. L'app chiede 20 fotogrammi al secondo, ma macOS puo' non rispettarlo.
   - Con `Vive` i cambiamenti (una riga che cambia stato, il valore di un anello, il dettaglio che passa a un'altra sessione, una richiesta appena arrivata che si illumina una volta) hanno una transizione di 0,2 s; l'aggiornamento ogni 5 s non anima nulla se non cambia un valore.
   - `Statiche` e "Riduci movimento" di macOS fermano tutto: le animazioni continue, le transizioni e l'illuminazione delle richieste appena arrivate. Le animazioni continue si fermano anche con la finestra coperta o nascosta e con gli schermi spenti.
-  - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Vive` sia con `Statiche` (obiettivo: sotto il 5%). Con `Vive` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava circa 20 punti in piu' che con `Statiche`. Su un Mac sempre acceso `Statiche` resta la scelta piu' leggera.
+  - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Vive` sia con `Statiche` (obiettivo: sotto il 5%). Con `Vive` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava 15–20 punti in piu' che con `Statiche`. Su un Mac sempre acceso `Statiche` resta la scelta piu' leggera.
+  - Costo complessivo con la finestra visibile: app circa 0,4%; letture di `claude agents` ogni 2 s circa il 3,5% di un core, nei processi figli (circa 0,07 s di CPU a lettura, non contati nello 0,4% dell'app); WindowServer 15–20 punti in piu' con `Vive`.
 
 Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cambiare la preferenza salvata), "Aumenta contrasto" rinforza bordi e testi.
 
@@ -169,8 +170,9 @@ Le letture restano separate per fonte, mai mescolate. Si mostra quella dell'ulti
 
 - Antigravity non e' ancora integrato: la scheda dice solo "Da configurare" (fase 3).
 - Codex: quote solo dai rollout, quindi ferme finche' Codex non lavora; l'app server arriva in fase 2.
-- Codex: le richieste di permesso non sono rilevate (i rollout non le scrivono in modo affidabile, spec §8). Una sessione Codex e' solo *al lavoro*, *ha finito* o *ferma*.
-- Dopo che approvi un permesso, la riga resta arancio ("chiede permesso") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
-- Una richiesta di permesso o una domanda senza risposta passa a *ferma* dopo 12 ore senza eventi di quella sessione.
+- Codex: le richieste di permesso non sono rilevate (i rollout non le scrivono in modo affidabile, spec §8). Una sessione Codex e' solo *Al lavoro*, *Risposta pronta* o *Inattiva*.
+- Per le sessioni elencate da `claude agents` lo stato viene da li' e si aggiorna a ogni lettura. Per una sessione nota solo dagli hook, dopo che approvi un permesso la riga resta arancio ("Attende autorizzazione") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
+- Il dettaglio di una richiesta di permesso mostra lo strumento ("Strumento: Bash"), non il comando: gli hook non ne salvano il testo.
+- Una richiesta di permesso o una domanda nota solo dagli hook, senza risposta, passa a *Inattiva* dopo 12 ore senza eventi di quella sessione.
 - L'attivita' dei subagent non chiude un'attesa di permesso della sessione principale.
 - I limiti di Claude sono "n/d" se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
