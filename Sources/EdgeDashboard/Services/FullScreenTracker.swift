@@ -2,6 +2,8 @@ import AppKit
 
 /// Full screen of the dashboard window: whether it is full screen or moving in or out (AppKit drops
 /// `.fullScreen` from the style mask as soon as the exit starts), and an action to run once it has left.
+/// Successful transitions arrive as notifications; a failed one only through the window delegate, which this
+/// tracker installs (the dashboard window has no other delegate).
 @MainActor
 final class FullScreenTracker {
     /// After each finished transition: `true` when the window is now full screen.
@@ -11,10 +13,14 @@ final class FullScreenTracker {
     private var isInTransition = false
     private var actionAfterExit: (() -> Void)?
     private var observers: [NSObjectProtocol] = []
+    /// Held here: `NSWindow.delegate` is weak.
+    private let failureDelegate = TransitionFailureDelegate()
 
     init(window: NSWindow) {
         self.window = window
         observe()
+        failureDelegate.onFailure = { [weak self] in self?.transitionFailed() }
+        window.delegate = failureDelegate
     }
 
     isolated deinit {
@@ -57,6 +63,12 @@ final class FullScreenTracker {
         }
     }
 
+    /// AppKit gave up entering or leaving: the window stays as it was, so settle on its actual state.
+    private func transitionFailed() {
+        isInTransition = false
+        finished(isFullScreen: isFullScreen)
+    }
+
     private func finished(isFullScreen: Bool) {
         isInTransition = false
         onChange?(isFullScreen)
@@ -74,4 +86,13 @@ final class FullScreenTracker {
             action?()
         }
     }
+}
+
+/// Window delegate that only reports a failed full-screen transition, which AppKit posts no notification for.
+@MainActor
+private final class TransitionFailureDelegate: NSObject, NSWindowDelegate {
+    var onFailure: (() -> Void)?
+
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { onFailure?() }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { onFailure?() }
 }
