@@ -237,6 +237,70 @@ struct CodexQuotaServiceTests {
         }
     }
 
+    /// A result that decodes with no window to show (both null) is no failure: ready, nothing stored, no backoff.
+    @Test func nullWindowsAreReadyWithoutReading() async throws {
+        try await withHarness("nullWindows") { harness in
+            await harness.service.readNow()
+
+            #expect(harness.applied == [.account(.chatgpt(plan: "team"))])
+            #expect(harness.applied.first?.integrationStatus == .ready)
+            #expect(await harness.service.failures == 0)
+        }
+    }
+
+    /// Other durations are not shown and a window without reset is dropped: the last reading stays (it ages under the
+    /// stale rules), the status is ready and the backoff does not grow.
+    @Test func undisplayableWindowsKeepTheLastReadingWithoutFailure() async throws {
+        try await withHarness("otherWindows") { harness in
+            await harness.service.readNow()
+            await harness.service.readNow()
+
+            #expect(harness.applied == [.limits(fixtureLimits), .account(.chatgpt(plan: "team"))])
+            #expect(harness.applied.allSatisfy { $0.integrationStatus == .ready })
+            #expect(await harness.service.failures == 0)
+        }
+    }
+
+    /// Quitting must not wait behind a hung request: `shutDown()` closes at once, the read in flight applies nothing.
+    @Test func shutDownDuringAHungReadClosesAtOnce() async throws {
+        try await withHarness("silent") { harness in
+            let read = Task { await harness.service.readNow() }
+            #expect(await harness.fake.waitForLine(containing: [#""method":"account/read""#]) != nil)
+            let connection = try #require(harness.opened.first)
+
+            let started = Date()
+            await harness.service.shutDown()
+
+            #expect(Date().timeIntervalSince(started) < 2)
+            #expect(await !connection.isRunning)
+            await read.value
+            #expect(harness.applied.isEmpty)
+            await harness.service.readNow()
+            #expect(harness.opened.count == 1)
+        }
+    }
+
+    /// The quit path runs the whole close sequence: the server's process group (a grandchild included) is gone.
+    @Test func shutDownTerminatesTheServerProcessGroup() async throws {
+        try await withHarness("spawnChild") { harness in
+            await harness.service.readNow()
+            let line = try #require(await harness.fake.waitForLine(containing: [#"OUT {"method":"fake/pid""#]))
+            let pid = try #require(line.split(separator: ":").last.flatMap { Int32($0.filter(\.isNumber)) })
+            #expect(kill(-pid, 0) == 0)
+
+            await harness.service.shutDown()
+
+            // Signals are delivered asynchronously: poll, bounded, until no process of the group is left.
+            let deadline = Date().addingTimeInterval(2)
+            var isGone = false
+            while !isGone, Date() < deadline {
+                isGone = kill(-pid, 0) != 0 && errno == ESRCH
+                if !isGone { try await Task.sleep(for: .milliseconds(20)) }
+            }
+            #expect(isGone)
+        }
+    }
+
     @Test func suspendClosesTheProcess() async throws {
         try await withHarness("ok") { harness in
             await harness.service.readNow()

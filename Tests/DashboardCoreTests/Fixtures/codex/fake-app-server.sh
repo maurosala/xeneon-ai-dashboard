@@ -26,6 +26,9 @@
 #   badEnvelope    a ChatGPT account, but a rate-limits result of an unknown shape (no `rateLimits` member)
 #   garbage        a ChatGPT account, then a line that is not JSON instead of the rate-limits reply
 #   signIn         signed out at the first `account/read`, then `account/updated`; signed in (ChatGPT) afterwards
+#   nullWindows    a ChatGPT account whose `codex` bucket has both windows null
+#   otherWindows   like ok for the first rate-limits read; afterwards a 300 min window without `resetsAt` and a
+#                  1440 min one (decodable, nothing the dashboard shows)
 #
 # At stdin's end the script logs "END" and exits.
 
@@ -87,6 +90,14 @@ on_limits_read() {
     case "$FAKE_MODE" in
         badEnvelope) send "{\"id\":$1,\"result\":{\"rateLimitsV3\":{}}}" ;;
         garbage) send 'not json' ;;
+        nullWindows) send "{\"id\":$1,\"result\":{\"rateLimitsByLimitId\":{\"codex\":{\"limitId\":\"codex\",\"primary\":null,\"secondary\":null}}}}" ;;
+        otherWindows)
+            if [ "$limits_reads" -eq 1 ]; then
+                fixture_reply "$1" rate-limits-read-0.174.0-alpha.17.json
+            else
+                send "{\"id\":$1,\"result\":{\"rateLimitsByLimitId\":{\"codex\":{\"limitId\":\"codex\",\"primary\":{\"usedPercent\":5,\"windowDurationMins\":300},\"secondary\":{\"usedPercent\":30,\"windowDurationMins\":1440,\"resetsAt\":1796981097}}}}}"
+            fi
+            ;;
         *)
             fixture_reply "$1" rate-limits-read-0.174.0-alpha.17.json
             if [ "$FAKE_MODE" = sparseUpdate ]; then send "$(fixture_line rate-limits-updated-sparse.json)"; fi
@@ -96,7 +107,7 @@ on_limits_read() {
 
 is_quota_mode() {
     case "$FAKE_MODE" in
-        ok|signedOut|apiKey|exitAfterInit|sparseUpdate|badEnvelope|garbage|signIn) return 0 ;;
+        ok|signedOut|apiKey|exitAfterInit|sparseUpdate|badEnvelope|garbage|signIn|nullWindows|otherWindows) return 0 ;;
         *) return 1 ;;
     esac
 }

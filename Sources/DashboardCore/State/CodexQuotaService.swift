@@ -6,12 +6,16 @@ import Foundation
 /// - `readNow()`: connect if needed (the binary from `locate`; none gives `.binaryMissing`); `account/read`
 ///   `{"refreshToken":false}` on each new connection, and again at each read while the account has no subscription
 ///   quota (so a later sign-in is noticed); a non-ChatGPT account gives `.account` and stops there; otherwise
-///   `account/rateLimits/read` `{"excludeResetCreditDetails":true}` gives `.limits`, or `.failure`.
+///   `account/rateLimits/read` `{"excludeResetCreditDetails":true}` gives `.limits`, or `.failure`. A result that
+///   decodes but has no five-hour or weekly window to show (null windows, other durations, no reset time) is no
+///   failure: it gives `.account(.chatgpt)` (ready, no reading stored), so the last reading ages normally.
 /// - Notifications: `account/rateLimits/updated` merges into the last snapshot (absent or null windows keep their
 ///   value) and applies `.limits`; `account/updated` reads the account again.
 /// - Serialized: every piece of work (read, notification, suspend) runs alone, in arrival order (`enqueue`), so at
 ///   most one connection starts at a time, no request goes out before `start()` returned and one read is in flight.
 ///   A `readNow()` that arrives while a read is queued or running joins it: no second read, no second connection.
+/// - `suspend()` waits for the queued work; `shutDown()` (quitting) does not: it closes the server at once, bounded
+///   by the connection's close sequence, and nothing is applied or started after it.
 /// - Failures: a broken exchange (launch, handshake, exit, timeout, unreadable line) drops the connection, so the next
 ///   read starts a new server; an RPC error or an undecodable result keeps it. `.unsupportedFormat` (an unsupported
 ///   version) only ever comes from decoding a request's result; the connection's own `.unsupportedFormat` (a bad line
@@ -44,6 +48,8 @@ public actor CodexQuotaService {
     private var tail: Task<Void, Never>?
     /// The read a `readNow()` joins while it is queued or running.
     private var pendingRead: Task<Void, Never>?
+    /// Set by `shutDown()`: no read, outcome or server from then on.
+    private var isShutDown = false
 
     public init(
         locate: @escaping @Sendable () -> URL? = { CodexBinaryLocator.locate() },
@@ -73,6 +79,15 @@ public actor CodexQuotaService {
         await enqueue { await $0.disconnect() }.value
     }
 
+    /// Quitting: closes the server now, without waiting for queued work (a hung request must not hold the quit), so
+    /// it returns within the close sequence (stdin closed, `codexShutdownGrace`, SIGTERM and SIGKILL to the process
+    /// group, `credentialReadKillGrace` after each). A read in flight then fails without being applied, and no
+    /// server starts again.
+    public func shutDown() async {
+        isShutDown = true
+        await disconnect()
+    }
+
     // MARK: Serialized work
 
     private func enqueue(_ work: @escaping @Sendable (CodexQuotaService) async -> Void) -> Task<Void, Never> {
@@ -90,24 +105,28 @@ public actor CodexQuotaService {
     }
 
     private func read() async {
+        guard !isShutDown else { return }
         await report(await fetch())
     }
 
     private func fetch() async -> CodexQuotaOutcome {
         do throws(CodexAppServerError) {
             guard let server = try await connected() else { return .binaryMissing }
-            if !hasSubscriptionAccount {
+            let subscription: CodexAccountState
+            if let account, hasSubscriptionAccount {
+                subscription = account
+            } else {
                 let result = try await call(Keys.accountReadMethod, params: Self.accountParams, on: server)
                 let state = try CodexAppServerDecoder.account(from: result)
                 account = state
                 guard case .chatgpt = state else { return .account(state) }
+                subscription = state
             }
             let result = try await call(Keys.rateLimitsReadMethod, params: Self.rateLimitsParams, on: server)
             let reading = try CodexAppServerDecoder.rateLimits(from: result)
             snapshot = reading
-            guard let limits = reading.providerLimits(observedAt: now()) else {
-                throw .unsupportedFormat("no five-hour or weekly window")
-            }
+            // Decoded but nothing to show (other windows are not shown, one without reset is dropped): not a failure.
+            guard let limits = reading.providerLimits(observedAt: now()) else { return .account(subscription) }
             return .limits(limits)
         } catch {
             return .failure(error)
@@ -115,6 +134,7 @@ public actor CodexQuotaService {
     }
 
     private func report(_ outcome: CodexQuotaOutcome) async {
+        guard !isShutDown else { return }
         if case .failure = outcome { failures += 1 } else { failures = 0 }
         await apply(outcome)
     }
@@ -129,6 +149,7 @@ public actor CodexQuotaService {
     /// The running connection, or a new one past its handshake; `nil` when no binary is found.
     private func connected() async throws(CodexAppServerError) -> CodexAppServerConnection? {
         if let connection { return connection }
+        guard !isShutDown else { throw .processExited(ProcessRunner.launchFailureStatus) }
         guard let binary = locate() else { return nil }
         let server = connect(binary)
         do throws(CodexAppServerError) {
@@ -136,6 +157,11 @@ public actor CodexQuotaService {
         } catch {
             // `start()` already ended the failed connection.
             throw Self.exchangeFailure(error)
+        }
+        guard !isShutDown else {
+            // Shut down during the handshake: this server is not kept.
+            await server.close()
+            throw .processExited(ProcessRunner.launchFailureStatus)
         }
         connection = server
         account = nil

@@ -2,7 +2,8 @@
 public enum CodexQuotaOutcome: Equatable, Sendable {
     /// No `codex` executable found.
     case binaryMissing
-    /// An account without subscription quotas (signed out, API key, another provider): nothing more to read.
+    /// An account without subscription quotas (signed out, API key, another provider): nothing more to read. Also a
+    /// ChatGPT account whose rate limits decoded with no five-hour or weekly window to show: ready, no new reading.
     case account(CodexAccountState)
     /// A reading of the `codex` bucket, source `codexAppServer`.
     case limits(ProviderLimits)

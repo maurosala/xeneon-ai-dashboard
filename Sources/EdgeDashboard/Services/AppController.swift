@@ -84,6 +84,12 @@ final class AppController {
         }
     }
 
+    /// Before the app terminates: closes the Codex app-server and waits for it, so its close sequence (stdin, grace,
+    /// SIGTERM and SIGKILL to its process group) runs before the process exits. Bounded by that sequence.
+    func prepareToQuit() async {
+        await codexPoller.shutDown()
+    }
+
     /// Releases the display assertion and stops watching (app termination).
     func stop() {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }

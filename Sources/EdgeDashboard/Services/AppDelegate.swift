@@ -10,6 +10,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
     }
 
+    /// Terminates once the Codex app-server is closed (`AppController.prepareToQuit`, bounded by its close
+    /// sequence): `applicationWillTerminate` comes too late to await it, the process would exit first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task {
+            await controller.prepareToQuit()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         controller.stop()
     }
