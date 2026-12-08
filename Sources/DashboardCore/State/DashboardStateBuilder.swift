@@ -54,14 +54,14 @@ public struct DashboardStateBuilder: Sendable {
     private static func limitDisplay(
         _ readings: [ProviderLimits], recent: RecentTokens?, apiEnabled: Bool, now: Date
     ) -> ProviderLimitDisplay {
-        let primary = QuotaSelection.primary(readings: readings, apiEnabled: apiEnabled)
+        let primary = QuotaSelection.primary(readings: readings, apiEnabled: apiEnabled, now: now)
         let observedAt = primary?.observedAt ?? now
         return ProviderLimitDisplay(
             fiveHour: display(for: primary?.fiveHour, observedAt: observedAt, recentEffectiveTokens: recent?.fiveHour ?? 0, now: now),
             weekly: display(for: primary?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now),
             source: primary?.quotaSource ?? .unknown,
             observedAt: primary?.observedAt,
-            isDivergent: QuotaSelection.divergence(readings: readings, now: now)
+            isDivergent: QuotaSelection.divergence(readings: readings, apiEnabled: apiEnabled, now: now)
         )
     }
 }
