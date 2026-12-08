@@ -18,19 +18,62 @@ struct WindowModeChoice {
     }
 }
 
+/// The app a session runs under ("Apri nell'app"): its name, and bringing it to the front (a click only).
+struct HostApplication {
+    let name: String
+    let activate: @MainActor () -> Void
+}
+
 /// What the console's controls do, handed down from `AppController`; the snapshots use `.inert`.
 struct ConsoleActions {
     /// STATISTICHE: pins the detail on the statistics.
     let showStatistics: @MainActor () -> Void
-    /// ⚙: `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
+    /// ⚙ and "Apri impostazioni": `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
     let showSettings: @MainActor (_ open: () -> Void) -> Void
     /// A quota card's secondary row: that window becomes the card's ring (saved in `ConsolePreferences`).
     let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
     let windowMode: WindowModeChoice
+    /// A row tap: the detail shows that session until "Segui automaticamente" (`SessionSnapshot.id`).
+    var pin: @MainActor (String) -> Void = { _ in }
+    /// "Segui automaticamente".
+    var followAutomatically: @MainActor () -> Void = {}
+    /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Apri nell'app" button.
+    var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
 
     static let inert = ConsoleActions(
         showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.edge)
     )
+
+    /// The same actions, each also running `extra` after it (the layouts open their detail panel this way).
+    func opening(detail extra: @escaping @MainActor () -> Void) -> ConsoleActions {
+        var copy = ConsoleActions(
+            showStatistics: { showStatistics(); extra() }, showSettings: showSettings, selectLimit: selectLimit,
+            windowMode: windowMode
+        )
+        copy.pin = { id in pin(id); extra() }
+        copy.followAutomatically = followAutomatically
+        copy.hostApplication = hostApplication
+        return copy
+    }
+}
+
+/// What the three zones show, built once by `DashboardView` from the projected state.
+struct ConsoleZones {
+    /// Projected (`VisibleProjection`).
+    let state: DashboardState
+    let groups: SessionGroups
+    let quotas: QuotaZoneInput
+    let detail: DetailContent
+    let detailMode: DetailMode
+    /// No provider visible: "Nessun provider selezionato" instead of an empty list.
+    let hasNoProviders: Bool
+    let now: Date
+    let actions: ConsoleActions
+
+    /// The row to highlight: only a session pinned by a tap (following highlights nothing).
+    var pinnedID: String? {
+        if case .pinned(let id) = detailMode { id } else { nil }
+    }
 }
 
 /// What the quota zone shows: the projected state's cards, the window each one shows and what tapping a secondary
@@ -41,4 +84,12 @@ struct QuotaZoneInput {
     let preferences: ConsolePreferences
     let now: Date
     let onSelectLimit: @MainActor (LimitWindowKind, Provider) -> Void
+}
+
+/// How the detail panel is left: not at all (wide layout), ✕ (the panel over the sessions, medium layout) or
+/// "‹ Sessioni" (the full-height detail, single column). Leaving only hides the panel: the selection stays.
+enum DetailDismissal {
+    case none
+    case close(@MainActor () -> Void)
+    case back(@MainActor () -> Void)
 }

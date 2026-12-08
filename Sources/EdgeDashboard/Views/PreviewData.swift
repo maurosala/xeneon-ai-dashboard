@@ -1,13 +1,13 @@
 import Foundation
 import DashboardCore
 
-/// Fake data matching mockup A, for the window placeholder and `--render-preview`. The console cases (Task 6):
-/// a divergent Claude read from the API, a Codex whose 5h reset has passed and whose last rollout snapshot is from
-/// yesterday (passive aging: no top-bar note, Ruling R7), Antigravity needing setup; the degraded state adds a
-/// failing Claude integration ("⚠ CLAUDE DATI DATATI").
+/// Fake data matching mockup A, for the window placeholder and `--render-preview`. The console cases: a divergent
+/// Claude read from the API, a Codex whose 5h reset has passed and whose last rollout snapshot is from yesterday
+/// (passive aging: no top-bar note, Ruling R7), Antigravity needing setup, and every session kind (`sessions`); the
+/// degraded state adds a failing Claude integration with stale sessions ("⚠ CLAUDE DATI DATATI").
 enum PreviewData {
-    private static let minute: TimeInterval = 60
-    private static let hour: TimeInterval = 3600
+    static let minute: TimeInterval = 60
+    static let hour: TimeInterval = 3600
     private static let day: TimeInterval = 86_400
     /// Tokens per "percent" of the mockup bar heights, so that today totals 4,1M.
     private static let tokensPerBarPercent = 74_545
@@ -24,24 +24,10 @@ enum PreviewData {
 
     /// The design sketch's Mac.
     static let macName = "Mau M4 Pro"
-    /// The snapshots show Standard; their controls do nothing.
-    static let actions = ConsoleActions(
-        showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.window)
-    )
-
     /// Mockup bar heights (Claude, Codex), oldest day first.
     private static let barHeights: [(claude: Int, codex: Int)] = [
         (20, 30), (40, 10), (55, 5), (25, 0), (35, 8), (10, 0), (5, 0),
         (60, 12), (70, 6), (48, 4), (52, 9), (66, 2), (20, 0), (45, 10),
-    ]
-
-    static let sessions: [SessionSnapshot] = [
-        session(.claude, "worker.zero-parser", .waiting(.permission, since: ago(6 * minute)), "Bash npm test"),
-        session(.claude, "proqot.com", .ready(since: ago(2 * minute)), nil),
-        session(.claude, "tacticalwasp.com", .working(since: ago(minute)), "WebSearch"),
-        session(.codex, "pdf-order-reader", .working(since: ago(3 * minute)), "running tests"),
-        session(.claude, "libro-prevenzione-bimbi", .working(since: ago(14 * minute)), "Edit capitolo-04.md"),
-        session(.codex, "radews.com", .idle(since: ago(hour + 5 * minute)), "Read README.md"),
     ]
 
     static let officialLimits: [Provider: ProviderLimitDisplay] = [
@@ -90,7 +76,8 @@ enum PreviewData {
     }
 
     static func state(
-        limits: [Provider: ProviderLimitDisplay], integrations: [Provider: IntegrationStatus]
+        limits: [Provider: ProviderLimitDisplay], integrations: [Provider: IntegrationStatus],
+        sessions: [SessionSnapshot] = sessions
     ) -> DashboardState {
         DashboardState(
             limits: limits,
@@ -109,17 +96,14 @@ enum PreviewData {
         )
     }
 
-    private static func ago(_ interval: TimeInterval) -> Date { referenceDate.addingTimeInterval(-interval) }
+    static func ago(_ interval: TimeInterval) -> Date { referenceDate.addingTimeInterval(-interval) }
     private static func ahead(_ interval: TimeInterval) -> Date { referenceDate.addingTimeInterval(interval) }
-
-    private static func session(_ provider: Provider, _ project: String, _ state: SessionState, _ action: String?) -> SessionSnapshot {
-        SessionSnapshot(provider: provider, sessionId: project, project: project, state: state, lastAction: action)
-    }
 }
 
 extension DashboardState {
     static let sample = PreviewData.state(limits: PreviewData.officialLimits, integrations: PreviewData.integrations)
     static let sampleDegraded = PreviewData.state(
-        limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations
+        limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations,
+        sessions: PreviewData.staleSessions
     )
 }

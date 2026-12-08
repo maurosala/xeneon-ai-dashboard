@@ -58,7 +58,15 @@ enum Theme {
         static let staleNote = ice
         static let working = cyan
         static let waiting = hot
-        /// Outline of the idle diamond; the whole idle row is drawn at `Opacity.idleRow`.
+        /// "Risposta pronta": green and static, not a request (design token "conclusa").
+        static let ready = Color(hex: 0x6DE3B1)
+        /// A confirmed error: coral, the one warm-ish tone besides amber, never pulsing.
+        static let error = Color(hex: 0xFF6D7A)
+        /// "Stato non aggiornato": cool, like the degraded-data note.
+        static let unknownState = ice
+        /// Outline around the pinned session row.
+        static let selection = Color.white
+        /// Outline of the idle diamond; idle rows are drawn at `Opacity.idleRow` as a whole.
         static let idle = textMuted
 
         /// Secondary text: brighter under "Aumenta contrasto".
@@ -136,7 +144,6 @@ enum Theme {
         static let quotaSetup: CGFloat = 16
         // Session rows
         static let project: CGFloat = 27
-        static let tag: CGFloat = 13
         static let action: CGFloat = 19
         static let time: CGFloat = 20
         // Statistics
@@ -150,7 +157,6 @@ enum Theme {
     /// Letter spacing of uppercase mono text, as a fraction of its size (em).
     enum Tracking {
         static let label: CGFloat = 0.32
-        static let tag: CGFloat = 0.24
         static let ticker: CGFloat = 0.3
         static let ringValue: CGFloat = 0.02
         static let ringUnit: CGFloat = 0.3
@@ -178,13 +184,6 @@ enum Theme {
 
     /// Column proportions of the layouts (fractions of the content width or height).
     enum Proportion {
-        /// Quota zone of the wide layout (the design's 20%).
-        static let wideQuotas: CGFloat = 0.20
-        static let wideStats: CGFloat = 0.30
-        static let mediumLeft: CGFloat = 0.42
-        static let narrowWaitingMax: CGFloat = 0.3
-        /// Largest share of a session row a project name may take.
-        static let projectMaxOfRow: CGFloat = 0.45
         /// Widest the status note may grow (fraction of the window width) before truncating.
         static let statusNoteMaxWidth: CGFloat = 0.5
     }
@@ -195,6 +194,10 @@ enum Theme {
         static let statistics = "chart.bar"
         /// Beside a quota card's secondary row: tapping it swaps the windows.
         static let swapWindow = "arrow.left.arrow.right"
+        static let openInApp = "arrow.up.forward.app"
+        /// "‹ Sessioni" (single-column detail) and ✕ (the detail panel over the sessions).
+        static let back = "chevron.left"
+        static let close = "xmark"
 
         static func windowMode(_ mode: WindowMode) -> String {
             switch mode {

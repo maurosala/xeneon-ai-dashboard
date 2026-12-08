@@ -1,0 +1,16 @@
+import CoreGraphics
+import DashboardCore
+
+/// One `--render-preview` snapshot: its size, file-name suffix, data and the console state it shows.
+struct PreviewVariant {
+    let size: CGSize
+    var suffix = ""
+    var state = DashboardState.sample
+    /// The still frame by default; the pulse variant renders the peak of the waiting glow.
+    var phase = HUDPhase.still
+    var detailMode = DetailMode.follow
+    /// The "Inattive e concluse" group open (its saved state, collapsed by default in the app).
+    var expandsInactiveGroup = true
+    /// The medium / narrow detail open.
+    var presentsDetail = false
+}

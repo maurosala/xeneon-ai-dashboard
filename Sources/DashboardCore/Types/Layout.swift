@@ -61,21 +61,3 @@ public struct LayoutMetrics: Equatable, Sendable {
         return min(max(raw, AppConstants.minLayoutScale), AppConstants.maxLayoutScale)
     }
 }
-
-/// How many session rows fit in a given height without cutting a row in half.
-public enum SessionListFit {
-    public static func contentHeight(rows: Int, rowHeight: CGFloat, spacing: CGFloat) -> CGFloat {
-        guard rows > 0 else { return 0 }
-        return CGFloat(rows) * rowHeight + CGFloat(rows - 1) * spacing
-    }
-
-    /// All rows if they fit; otherwise as many as fit above an overflow line ("+N altre").
-    public static func visibleCount(
-        total: Int, availableHeight: CGFloat, rowHeight: CGFloat, spacing: CGFloat, overflowHeight: CGFloat
-    ) -> Int {
-        guard total > 0 else { return 0 }
-        if contentHeight(rows: total, rowHeight: rowHeight, spacing: spacing) <= availableHeight { return total }
-        let fitting = Int(((availableHeight - overflowHeight) / (rowHeight + spacing)).rounded(.down))
-        return min(max(fitting, 0), total)
-    }
-}

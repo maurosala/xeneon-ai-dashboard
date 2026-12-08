@@ -3,7 +3,8 @@ import DashboardCore
 
 /// The whole dashboard: the HUD background, the top bar, the layout picked from the available size (spec §5) and,
 /// along the bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only;
-/// animated parts read `\.hudPhase`.
+/// animated parts read `\.hudPhase`. Whether the medium / narrow detail is open is view state: a row tap or
+/// STATISTICHE opens it, ✕ or "‹ Sessioni" closes it (the selection itself lives in `DashboardViewModel`).
 struct DashboardView: View {
     /// Already projected on `preferences.visibleProviders` (`VisibleProjection`).
     let state: DashboardState
@@ -12,11 +13,19 @@ struct DashboardView: View {
     let now: Date
     let macName: String
     var actions = ConsoleActions.inert
+    /// Resolved by `DetailSelection` on `state`.
+    var detail = DetailContent.statistics
+    var detailMode = DetailMode.follow
     /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
     var anthropicUpdatedAt: Date?
     var isImporting = false
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
+    /// The medium / narrow detail starts open (snapshots).
+    var presentsDetail = false
+
+    /// `nil` until the user opens or closes the detail.
+    @State private var detailPresentation: Bool?
 
     var body: some View {
         GeometryReader { proxy in
@@ -24,13 +33,15 @@ struct DashboardView: View {
             let padding = metrics.scaled(Theme.Size.padding)
             let width = max(proxy.size.width - 2 * padding, 0)
             let barHeight = metrics.scaled(Theme.TopBar.height + Theme.TopBar.gap)
-            let zones = CGSize(width: width, height: max(proxy.size.height - 2 * padding - barHeight, 0))
+            let zonesSize = CGSize(width: width, height: max(proxy.size.height - 2 * padding - barHeight, 0))
+            let zones = consoleZones(mode: metrics.mode)
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: metrics.scaled(Theme.TopBar.gap)) {
-                    TopBar(state: state, now: now, macName: macName, actions: actions)
+                    TopBar(state: state, now: now, macName: macName, actions: zones.actions,
+                           isStatisticsActive: detailMode == .statistics)
                         .frame(height: metrics.scaled(Theme.TopBar.height))
-                    layout(metrics: metrics, size: zones)
-                        .frame(width: zones.width, height: zones.height, alignment: .topLeading)
+                    layout(zones, mode: metrics.mode, size: zonesSize, scale: metrics.scale)
+                        .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
                 }
                 .environment(\.hudScale, metrics.scale)
                 .padding(padding)
@@ -50,15 +61,27 @@ struct DashboardView: View {
         .ignoresSafeArea()
     }
 
-    @ViewBuilder
-    private func layout(metrics: LayoutMetrics, size: CGSize) -> some View {
-        let quotas = QuotaZoneInput(
-            state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit
+    private var isDetailPresented: Binding<Bool> {
+        Binding(get: { detailPresentation ?? presentsDetail }, set: { detailPresentation = $0 })
+    }
+
+    /// Outside the wide layout, a row tap and STATISTICHE also open the detail.
+    private func consoleZones(mode: LayoutMode) -> ConsoleZones {
+        let opened = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
+        return ConsoleZones(
+            state: state, groups: SessionGroups.make(state.sessions),
+            quotas: QuotaZoneInput(state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit),
+            detail: detail, detailMode: detailMode, hasNoProviders: preferences.visibleProviders.isEmpty, now: now,
+            actions: opened
         )
-        switch metrics.mode {
-        case .wide: ThreeColumnLayout(state: state, quotas: quotas, now: now, size: size, scale: metrics.scale)
-        case .medium: TwoColumnLayout(state: state, quotas: quotas, now: now, size: size, scale: metrics.scale)
-        case .narrow: SingleColumnLayout(state: state, quotas: quotas, now: now, size: size, scale: metrics.scale)
+    }
+
+    @ViewBuilder
+    private func layout(_ zones: ConsoleZones, mode: LayoutMode, size: CGSize, scale: CGFloat) -> some View {
+        switch mode {
+        case .wide: WideLayout(zones: zones, size: size, scale: scale)
+        case .medium: MediumLayout(zones: zones, size: size, scale: scale, isDetailPresented: isDetailPresented)
+        case .narrow: NarrowLayout(zones: zones, size: size, scale: scale, isDetailPresented: isDetailPresented)
         }
     }
 

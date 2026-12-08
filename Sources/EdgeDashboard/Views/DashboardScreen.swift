@@ -18,6 +18,7 @@ struct DashboardScreen: View {
             DashboardView(
                 state: model.visibleState, preferences: controller.preferences.preferences, now: model.now,
                 macName: MacName.current, actions: controller.consoleActions,
+                detail: model.detail, detailMode: model.detailMode,
                 anthropicUpdatedAt: controller.usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
                 baseFillOpacity: shown.effectiveBaseFillOpacity
             )

@@ -8,8 +8,9 @@ struct ZoneScroll<Content: View>: View {
 
     var body: some View {
         if isSnapshot {
+            // `minHeight: 0` makes the frame the zone's height even when the content is taller, so it clips there.
             content
-                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
                 .clipped()
         } else {
             ScrollView(.vertical, showsIndicators: false) { content }

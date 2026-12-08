@@ -139,27 +139,15 @@ extension SessionState {
     }
 }
 
-/// Which sessions a list shows: the single-column layout splits waiting sessions from the rest.
-public enum SessionFilter: Equatable, Sendable {
-    case all
-    case waiting
-    case notWaiting
-
-    public func includes(_ state: SessionState) -> Bool {
-        switch self {
-        case .all: true
-        case .waiting: state.isWaiting
-        case .notWaiting: !state.isWaiting
-        }
-    }
-}
-
-/// One count in the header of a session list.
+/// One count in a session header: the zone header (requests, ready answers, working) or the inactive group's header
+/// (errors, unknown states); see `SessionGroups`.
 public struct SessionCount: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case waiting
+        case ready
         case working
-        case idle
+        case failed
+        case unknown
     }
 
     public let kind: Kind

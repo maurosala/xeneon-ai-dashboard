@@ -20,6 +20,14 @@ struct PhaseRotation<Content: View>: View {
     }
 }
 
+extension View {
+    /// The amber breathing glow of a request row behind the view, when `isOn`. The one entry point of the pulse, so
+    /// its clock can move (local `TimelineView`, Task 8) without touching the rows.
+    func waitingPulse(_ isOn: Bool, scale: CGFloat) -> some View {
+        background { if isOn { WaitingPulse(scale: scale) } }
+    }
+}
+
 /// Breathing warm glow of a waiting row, outside and inside its border. Radii and colors are fixed, so the blurred
 /// layers are rendered once; only the stack's opacity follows `phase.pulse`, which just re-composites them.
 struct WaitingPulse: View {

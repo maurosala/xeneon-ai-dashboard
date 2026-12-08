@@ -1,12 +1,12 @@
 import SwiftUI
 import DashboardCore
 
-/// Token statistics: the 14-day chart, today's total and the top projects of today.
-struct StatsColumn: View {
+/// Statistics in the detail zone: the 14-day token chart (no sweep: the beam went with the old chart column), its
+/// legend, today's total and the top projects of today, all for the visible providers.
+struct StatisticsDetail: View {
+    /// Projected (`VisibleProjection`).
     let state: DashboardState
     let scale: CGFloat
-    /// The chart's moving beam; off in the narrow layout.
-    var showsSweep = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
@@ -15,7 +15,7 @@ struct StatsColumn: View {
                 Spacer(minLength: Theme.Size.labelGap * scale)
                 ProviderLegend(providers: state.chartProviders, scale: scale)
             }
-            TokenChart(daily: state.daily, showsSweep: showsSweep, scale: scale)
+            TokenChart(daily: state.daily, showsSweep: false, scale: scale)
                 .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: Theme.Chart.topRowGap * scale) {
                 today

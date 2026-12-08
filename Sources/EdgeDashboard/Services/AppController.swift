@@ -93,14 +93,18 @@ final class AppController {
         WindowModeChoice(current: windowMode, isEdgeConnected: isEdgeConnected) { [weak self] in self?.select($0) }
     }
 
-    /// What the console's controls do (top bar, quota cards).
+    /// What the console's controls do (top bar, quota cards, session rows, detail).
     var consoleActions: ConsoleActions {
-        ConsoleActions(
+        var actions = ConsoleActions(
             showStatistics: { [weak self] in self?.viewModel.showStatistics() },
             showSettings: { [weak self] open in self?.showSettings(open: open) },
             selectLimit: { [weak self] kind, provider in self?.preferences.selectLimit(kind, for: provider) },
             windowMode: windowModeChoice
         )
+        actions.pin = { [weak self] id in self?.viewModel.pin(id) }
+        actions.followAutomatically = { [weak self] in self?.viewModel.followAutomatically() }
+        actions.hostApplication = HostApplicationLocator.hostApplication(for:)
+        return actions
     }
 
     /// Chosen from the menu, the settings or the top bar: saved as the preference. The Edge needs its screen.

@@ -1,11 +1,12 @@
 import SwiftUI
 import DashboardCore
 
-/// STATISTICHE, ⚙ and the window-mode menu of the top bar. The menu holds the same items as the menu bar's
+/// STATISTICHE (lit while the detail shows the statistics), ⚙ and the window-mode menu of the top bar. The menu holds the same items as the menu bar's
 /// "Finestra" section (`WindowModeItems`). Compact: symbols only.
 struct TopBarControls: View {
     let actions: ConsoleActions
     let isCompact: Bool
+    var isStatisticsActive = false
 
     @Environment(\.hudScale) private var scale
     @Environment(\.openSettings) private var openSettings
@@ -15,6 +16,8 @@ struct TopBarControls: View {
             Button { actions.showStatistics() } label: {
                 HUDLabel(title: Copy.statistics, symbol: Theme.Symbol.statistics, showsTitle: !isCompact)
             }
+            .buttonStyle(.hud(isActive: isStatisticsActive))
+            .accessibilityAddTraits(isStatisticsActive ? .isSelected : [])
             Button { actions.showSettings { openSettings() } } label: {
                 Image(systemName: Theme.Symbol.settings)
             }

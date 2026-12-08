@@ -31,6 +31,8 @@ struct QuotaRingSection: View {
                 }
             }
             .lineLimit(1)
+            // All the width the ring leaves: without it the stack offers the text an equal share and it shrinks.
+            .layoutPriority(1)
         }
     }
 
@@ -41,7 +43,9 @@ struct QuotaRingSection: View {
                 .hudMono(Theme.FontSize.quotaAwaiting, tracking: Theme.Tracking.quotaMeta, scale: scale)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Palette.ice)
-                .minimumScaleFactor(Theme.Ring.valueMinimumScale)
+                .lineLimit(Theme.Quota.awaitingLineLimit)
+                .minimumScaleFactor(Theme.Quota.awaitingMinimumScale)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Quota.readoutGap * scale) {
                 Text(Copy.remaining)

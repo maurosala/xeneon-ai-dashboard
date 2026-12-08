@@ -19,9 +19,14 @@ extension Theme {
     enum HUDButton {
         static let paddingH: CGFloat = 16
         static let paddingV: CGFloat = 8
+        /// `.hudCompact`: as tall as a section label.
+        static let compactPaddingV: CGFloat = 1
         static let iconGap: CGFloat = 8
         static let fillOpacity = 0.08
         static let pressedFillOpacity = 0.24
+        /// A button showing the current mode (STATISTICHE while the statistics are shown).
+        static let activeFillOpacity = 0.2
+        static let activeGlow: CGFloat = 8
         static let borderOpacity = 0.5
         static let borderWidth: CGFloat = 1
     }
@@ -46,5 +51,8 @@ extension Theme {
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1
         static let tagBorderOpacity = 0.6
+        /// "IN ATTESA DI AGGIORNAMENTO" wraps onto a second line before it shrinks, and never below this.
+        static let awaitingMinimumScale: CGFloat = 0.85
+        static let awaitingLineLimit = 2
     }
 }

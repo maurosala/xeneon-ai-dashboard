@@ -5,8 +5,8 @@ import SwiftUI
 enum ShellSettings {
     // Window
     static let windowAutosaveName = "EdgeDashboardWindow"
-    /// Smallest content in window mode: the single-column layout fits unclipped (limits side by side, one working
-    /// row, statistics). Checked with `--render-preview`, which also renders this size.
+    /// Smallest content in window mode: the single-column layout (quota cards, then the sessions, which scroll; the
+    /// detail full height). Checked with `--render-preview`, which also renders this size.
     static let windowMinContentSize = CGSize(width: 500, height: 600)
     /// First-launch size in window mode (wide enough for the three-column layout).
     static let windowDefaultSize = CGSize(width: 1440, height: 600)

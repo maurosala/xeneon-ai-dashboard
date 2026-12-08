@@ -11,6 +11,8 @@ struct TopBar: View {
     let now: Date
     let macName: String
     let actions: ConsoleActions
+    /// The detail shows the statistics: STATISTICHE is lit.
+    var isStatisticsActive = false
 
     @Environment(\.hudScale) private var scale
     @Environment(\.reduceTransparency) private var reduceTransparency
@@ -42,7 +44,7 @@ struct TopBar: View {
             if let stale = StaleDataIndicator.providers(in: state, now: now) {
                 StaleDataNote(providers: stale, showsText: !isCompact, scale: scale)
             }
-            TopBarControls(actions: actions, isCompact: isCompact)
+            TopBarControls(actions: actions, isCompact: isCompact, isStatisticsActive: isStatisticsActive)
         }
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)

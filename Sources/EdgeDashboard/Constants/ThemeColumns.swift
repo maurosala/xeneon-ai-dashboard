@@ -19,9 +19,6 @@ extension Theme {
         static let workingGlow: CGFloat = 6
         static let waitingGlow: CGFloat = 8
         static let timeGlow: CGFloat = 5
-        static let tagPaddingH: CGFloat = 10
-        static let tagPaddingV: CGFloat = 4
-        static let tagBorder: CGFloat = 1
     }
 
     /// Glow of a waiting row (mockup `hotPulse`): fixed radii and colors at the mockup's peak, the whole glow
