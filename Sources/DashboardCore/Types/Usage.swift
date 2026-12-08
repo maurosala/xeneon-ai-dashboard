@@ -49,11 +49,15 @@ public struct DailyTokens: Equatable, Sendable {
 
 public struct ProjectShare: Equatable, Sendable {
     public let project: String
+    /// Share of the day's total (of the providers the list was built for), 0...1.
     public let fraction: Double
+    /// Effective tokens of the day per provider; lets the list be recomputed for a subset of providers.
+    public let tokensByProvider: [Provider: Int]
 
-    public init(project: String, fraction: Double) {
+    public init(project: String, fraction: Double, tokensByProvider: [Provider: Int] = [:]) {
         self.project = project
         self.fraction = fraction
+        self.tokensByProvider = tokensByProvider
     }
 }
 

@@ -6,6 +6,7 @@ public struct DashboardState: Equatable, Sendable {
     public let readyCount: Int
     public let daily: [DailyTokens]
     public let todayTotal: Int
+    /// Every project of today with its tokens per provider; the top N for display comes from `VisibleProjection`.
     public let topProjectsToday: [ProjectShare]
     public let ingestionError: String?
     /// Whether each provider can be read; see `IntegrationStatus.defaults`.

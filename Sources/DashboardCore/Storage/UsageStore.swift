@@ -62,23 +62,18 @@ public final class UsageStore: @unchecked Sendable {
         return rows.reduce(0) { $0 + $1.effectiveTokens }
     }
 
-    /// Projects of `day` by effective tokens, descending; fraction is relative to the day's total (all projects).
-    public func topProjects(on day: Date, calendar: Calendar, limit: Int) throws -> [ProjectShare] {
+    /// Every project of `day` with tokens, by provider; ordered and with fractions over all providers (`TopProjects`).
+    /// Not cut to a top N: hiding a provider can bring a lower project into the list.
+    public func projects(on day: Date, calendar: Calendar) throws -> [ProjectShare] {
         let start = calendar.startOfDay(for: day)
-        guard limit > 0, let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
 
-        var byProject: [String: Int] = [:]
+        var byProject: [String: [Provider: Int]] = [:]
         for entry in try entries(from: start, to: end) {
-            byProject[entry.project, default: 0] += entry.effectiveTokens
+            byProject[entry.project, default: [:]][entry.provider, default: 0] += entry.effectiveTokens
         }
-        let dayTotal = byProject.values.reduce(0, +)
-        guard dayTotal > 0 else { return [] }
-
-        return byProject
-            .filter { $0.value > 0 }
-            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
-            .prefix(limit)
-            .map { ProjectShare(project: $0.key, fraction: Double($0.value) / Double(dayTotal)) }
+        let shares = byProject.map { ProjectShare(project: $0.key, fraction: 0, tokensByProvider: $0.value) }
+        return TopProjects.rank(shares, visible: Set(Provider.allCases), limit: .max)
     }
 
     // MARK: Offsets

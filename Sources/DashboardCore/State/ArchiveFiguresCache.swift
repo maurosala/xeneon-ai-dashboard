@@ -67,7 +67,7 @@ struct ArchiveFiguresCache {
     }
 
     private func readTopProjects(now: Date) throws -> [ProjectShare] {
-        try store.topProjects(on: now, calendar: calendar, limit: AppConstants.topProjectsCount)
+        try store.projects(on: now, calendar: calendar)
     }
 
     private func readLimits() throws -> [Provider: [ProviderLimits]] {

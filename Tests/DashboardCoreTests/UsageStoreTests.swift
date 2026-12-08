@@ -58,8 +58,9 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
     let day1 = date(2026, 3, 10)
     try store.insert([record("m", project: "first", at: day1, output: 1)])
     try store.insert([record("m", project: "second", at: date(2026, 3, 11), output: 9)])
-    let shares = try store.topProjects(on: day1, calendar: rome, limit: 5)
-    #expect(shares == [ProjectShare(project: "first", fraction: 1)])
+    let shares = try store.projects(on: day1, calendar: rome)
+    #expect(shares.map(\.project) == ["first"])
+    #expect(shares.map(\.fraction) == [1])
 }
 
 @Test func dailyTokensFillsMissingDaysWithZero() throws {
@@ -132,9 +133,9 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
         record("d", project: "tiny", at: day, output: 4),
         record("e", project: "other-day", at: date(2026, 3, 11), output: 500),
     ])
-    let shares = try store.topProjects(on: day, calendar: rome, limit: 3)
-    #expect(shares.map(\.project) == ["big", "mid", "small"])
-    #expect(shares.map(\.fraction) == [0.6, 0.3, 0.06])
+    let shares = try store.projects(on: day, calendar: rome)
+    #expect(shares.map(\.project) == ["big", "mid", "small", "tiny"])
+    #expect(shares.map(\.fraction) == [0.6, 0.3, 0.06, 0.04])
     #expect(shares.reduce(0) { $0 + $1.fraction } <= 1.0 + 1e-9)
 }
 
@@ -142,8 +143,8 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
     let store = try UsageStore(inMemory: ())
     let day = date(2026, 3, 10)
     try store.insert([record("a", at: day, cacheRead: 999)])
-    #expect(try store.topProjects(on: day, calendar: rome, limit: 3).isEmpty)
-    #expect(try store.topProjects(on: date(2026, 3, 20), calendar: rome, limit: 3).isEmpty)
+    #expect(try store.projects(on: day, calendar: rome).isEmpty)
+    #expect(try store.projects(on: date(2026, 3, 20), calendar: rome).isEmpty)
 }
 
 @Test func offsetsAndLimitsRoundTrip() throws {
@@ -225,4 +226,15 @@ private func total(_ store: UsageStore, _ provider: Provider = .claude) throws -
     }
     let reopened = try UsageStore(databaseURL: url)
     #expect(try total(reopened) == 8)
+}
+
+@Test func projectsKeepTokensPerProvider() throws {
+    let store = try UsageStore(inMemory: ())
+    let day = date(2026, 3, 10)
+    try store.insert([
+        record("a", project: "mixed", at: day, output: 30),
+        UsageRecord(id: "b", provider: .codex, sessionId: "s", project: "mixed", timestamp: day, tokens: TokenUsage(output: 10)),
+    ])
+    let shares = try store.projects(on: day, calendar: rome)
+    #expect(shares == [ProjectShare(project: "mixed", fraction: 1, tokensByProvider: [.claude: 30, .codex: 10])])
 }

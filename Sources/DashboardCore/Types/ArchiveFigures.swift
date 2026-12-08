@@ -15,6 +15,7 @@ public struct RecentTokens: Equatable, Sendable {
 public struct ArchiveFigures: Equatable, Sendable {
     /// `AppConstants.statsDays` buckets ending with today, oldest first.
     public var daily: [DailyTokens]
+    /// Every project of today, not cut to a top N: `TopProjects.rank` does that for the providers shown.
     public var topProjectsToday: [ProjectShare]
     /// Every reading per provider (one per source); a provider without readings is absent.
     public var limits: [Provider: [ProviderLimits]]

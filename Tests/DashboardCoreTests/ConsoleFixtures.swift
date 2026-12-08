@@ -17,7 +17,9 @@ func consoleState(_ sessions: [SessionSnapshot]) -> DashboardState {
         readyCount: sessions.filter(\.state.isReady).count,
         daily: [DailyTokens(day: consoleT0, byProvider: [.claude: 10, .codex: 5])],
         todayTotal: 15,
-        topProjectsToday: [ProjectShare(project: "p", fraction: 1)],
+        topProjectsToday: [
+            ProjectShare(project: "p", fraction: 1, tokensByProvider: [.claude: 10, .codex: 5]),
+        ],
         integrations: IntegrationStatus.defaults(codexHasData: true)
     )
 }

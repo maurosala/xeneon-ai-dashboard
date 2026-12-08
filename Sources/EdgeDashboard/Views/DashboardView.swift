@@ -15,6 +15,9 @@ struct DashboardView: View {
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
 
+    /// What the console shows: only the visible providers.
+    private var shown: DashboardState { VisibleProjection.project(state, visible: visibleProviders) }
+
     var body: some View {
         GeometryReader { proxy in
             let metrics = LayoutMetrics.make(for: proxy.size)
@@ -43,9 +46,9 @@ struct DashboardView: View {
     @ViewBuilder
     private func layout(metrics: LayoutMetrics, size: CGSize) -> some View {
         switch metrics.mode {
-        case .wide: ThreeColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
-        case .medium: TwoColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
-        case .narrow: SingleColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
+        case .wide: ThreeColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
+        case .medium: TwoColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
+        case .narrow: SingleColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
         }
     }
 
@@ -57,7 +60,7 @@ struct DashboardView: View {
             if metrics.mode != .narrow {
                 TelemetryTicker(
                     text: TelemetryLine.text(
-                        state: VisibleProjection.project(state, visible: visibleProviders),
+                        state: shown,
                         visible: visibleProviders, anthropicUpdatedAt: anthropicUpdatedAt, now: now
                     ),
                     scale: scale
