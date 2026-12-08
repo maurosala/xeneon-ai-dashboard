@@ -30,6 +30,12 @@ struct AgentsPollDelayTests {
         #expect(AgentsPollSchedule.delay(lastReadAt: last, now: now, visible: true, displaysAsleep: false) == 0)
     }
 
+    @Test func clockSetBackNeverWaitsMoreThanOneInterval() {
+        let last = now.addingTimeInterval(3600)
+        #expect(AgentsPollSchedule.delay(lastReadAt: last, now: now, visible: true, displaysAsleep: false) == 2)
+        #expect(AgentsPollSchedule.delay(lastReadAt: last, now: now, visible: false, displaysAsleep: false) == 15)
+    }
+
     @Test func asleepNeverSchedules() {
         #expect(AgentsPollSchedule.delay(lastReadAt: nil, now: now, visible: true, displaysAsleep: true) == nil)
         #expect(AgentsPollSchedule.delay(lastReadAt: now, now: now, visible: false, displaysAsleep: true) == nil)
