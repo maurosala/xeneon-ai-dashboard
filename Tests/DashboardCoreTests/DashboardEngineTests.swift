@@ -410,6 +410,23 @@ private struct AgentsReadFailure: Error {}
         #expect(!text.isEmpty)
     }
 
+    @Test func missingBinaryKeepsTheListStaleAndReportsNotInstalled() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.read(.success([agent("s1", .busy)])), now: now)
+
+        let missing = try await engine.applyClaudeAgents(.binaryMissing, now: now.addingTimeInterval(2))
+
+        #expect(missing.sessions.map(\.sessionId) == ["s1"])
+        #expect(missing.sessions.first?.freshness == .stale(lastReceivedAt: now))
+        #expect(missing.integrations[.claude] == .notInstalled)
+
+        let back = try await engine.applyClaudeAgents(.read(.success([agent("s1", .busy)])), now: now.addingTimeInterval(4))
+        #expect(back.integrations[.claude] == .ready)
+        #expect(back.sessions.first?.freshness == .fresh)
+    }
+
     @Test func integrationDefaultsAndOverrides() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

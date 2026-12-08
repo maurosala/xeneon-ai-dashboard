@@ -44,6 +44,14 @@ final class AppearanceStore {
         set { update(animation: newValue) }
     }
 
+    /// Whether the opacity is already at its maximum ("Opacità piena" has nothing to do).
+    var isFullyOpaque: Bool { settings.opacity >= AppearanceDefaults.opacityRange.upperBound }
+
+    /// "Opacità piena": the opacity to its maximum (100%).
+    func setFullOpacity() {
+        update(opacity: AppearanceDefaults.opacityRange.upperBound)
+    }
+
     private func update(
         background: BackgroundStyle? = nil, opacity: Double? = nil, isBlurred: Bool? = nil,
         animation: AnimationStyle? = nil

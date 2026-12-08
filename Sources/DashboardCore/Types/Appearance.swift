@@ -40,4 +40,11 @@ public struct AppearanceSettings: Equatable, Sendable {
 
     /// The desktop behind the window is blurred only when the background is translucent and blur is on.
     public var showsBlur: Bool { isTranslucent && isBlurred }
+
+    /// What the window shows: solid while macOS "Riduci trasparenza" is on, otherwise the settings as chosen. The
+    /// chosen opacity and blur are kept, so turning the option off restores them.
+    public func adapted(reduceTransparency: Bool) -> AppearanceSettings {
+        guard reduceTransparency, isTranslucent else { return self }
+        return AppearanceSettings(background: .solid, opacity: opacity, isBlurred: isBlurred, animation: animation)
+    }
 }

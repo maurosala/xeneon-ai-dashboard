@@ -39,8 +39,10 @@ enum PreviewRenderer {
 
     /// No clock: a fixed phase (the still frame by default), so the snapshots are reproducible.
     private static func render(_ state: DashboardState, size: CGSize, phase: HUDPhase = .still, to url: URL) throws {
+        let visible = ConsolePreferences().visibleProviders
         let view = DashboardView(
-            state: state, now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
+            state: VisibleProjection.project(state, visible: visible), visibleProviders: visible,
+            now: PreviewData.referenceDate, anthropicUpdatedAt: PreviewData.anthropicUpdatedAt
         )
             .environment(\.hudPhase, phase)
             .frame(width: size.width, height: size.height)

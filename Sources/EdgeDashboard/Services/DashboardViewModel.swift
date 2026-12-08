@@ -9,13 +9,29 @@ import DashboardCore
 /// - Clock tick (`AppConstants.clockTick`): updates `now` and asks the engine for a rebuild without ingesting,
 ///   so durations and expiry (working → idle, finished → idle) move on even when no file changes.
 /// - Results are applied in the order they were requested, so a slow rebuild cannot overwrite a newer refresh.
+///   A result equal to the shown state changes nothing, so the 2 s `claude agents` reads redraw only on news.
+/// - `visibleState` is `state` for `visibleProviders` (`VisibleProjection`); `detail` is resolved on it by
+///   `DetailSelection`, which also unpins a session that vanished or whose provider was hidden.
 @MainActor
 @Observable
 final class DashboardViewModel {
-    private(set) var state: DashboardState = .empty
+    private(set) var state: DashboardState = .empty {
+        didSet { reproject() }
+    }
     private(set) var now = Date()
     /// `true` until the first refresh completes (the first import of the whole history can take a minute).
     private(set) var isImporting = true
+    /// From `ConsolePreferencesStore`.
+    var visibleProviders = ConsolePreferences().visibleProviders {
+        didSet {
+            guard visibleProviders != oldValue else { return }
+            reproject()
+        }
+    }
+    /// What the console shows: only the visible providers.
+    private(set) var visibleState: DashboardState = .empty
+    private(set) var detailMode: DetailMode = .follow
+    private(set) var detail: DetailContent = .statistics
 
     @ObservationIgnored private var engine: DashboardEngine?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -23,9 +39,13 @@ final class DashboardViewModel {
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     @ObservationIgnored private var requestCount = 0
     @ObservationIgnored private var appliedRequest = 0
+    /// Handed to the engine before its next computation (Ruling R2: the Anthropic toggle).
+    @ObservationIgnored private var pendingAnthropicAPIEnabled: Bool?
 
     /// Opens the archive, starts the first import and the clock. An archive that cannot be opened is shown as an error.
-    func start(paths: SourcePaths) {
+    /// `anthropicAPIEnabled` (the Anthropic toggle) applies from the first state on.
+    func start(paths: SourcePaths, anthropicAPIEnabled: Bool) {
+        pendingAnthropicAPIEnabled = anthropicAPIEnabled
         do {
             engine = try DashboardEngine.open(paths: paths)
         } catch {
@@ -66,6 +86,41 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.storeLimits(limits, now: now) }
     }
 
+    /// Folds a `claude agents` poll into the state, in order with refreshes.
+    func applyClaudeAgents(_ outcome: ClaudeAgentsPollOutcome) async {
+        await update { engine, now in try await engine.applyClaudeAgents(outcome, now: now) }
+    }
+
+    /// Ruling R2: whether the Anthropic API reading may take precedence (`QuotaSelection`). Shown at once.
+    func setAnthropicAPIEnabled(_ enabled: Bool) {
+        pendingAnthropicAPIEnabled = enabled
+        Task { await update { engine, now in try await engine.rebuild(now: now) } }
+    }
+
+    /// Pins the detail on a session (a row tap): updates never move it; only `followAutomatically()`, the session
+    /// disappearing or its provider being hidden release it.
+    func pin(_ sessionID: String) {
+        detailMode = .pinned(sessionID: sessionID)
+        resolveDetail()
+    }
+
+    /// "Segui automaticamente": the most urgent request, else the most recent working session, else statistics.
+    func followAutomatically() {
+        detailMode = .follow
+        resolveDetail()
+    }
+
+    private func reproject() {
+        visibleState = VisibleProjection.project(state, visible: visibleProviders)
+        resolveDetail()
+    }
+
+    private func resolveDetail() {
+        let resolved = DetailSelection.resolve(mode: detailMode, state: visibleState, visible: visibleProviders)
+        if detail != resolved.content { detail = resolved.content }
+        if detailMode != resolved.mode { detailMode = resolved.mode }
+    }
+
     private func startClock() {
         clockTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -86,6 +141,10 @@ final class DashboardViewModel {
     @discardableResult
     private func update(_ compute: (DashboardEngine, Date) async throws -> DashboardState) async -> Bool {
         guard let engine else { return false }
+        if let enabled = pendingAnthropicAPIEnabled {
+            pendingAnthropicAPIEnabled = nil
+            await engine.setAnthropicAPIEnabled(enabled)
+        }
         requestCount += 1
         let request = requestCount
         let requestedAt = Date()
@@ -100,8 +159,10 @@ final class DashboardViewModel {
         }
         guard request > appliedRequest else { return succeeded }
         appliedRequest = request
-        state = result
-        now = requestedAt
+        if result != state {
+            state = result
+            now = requestedAt
+        }
         return succeeded
     }
 }

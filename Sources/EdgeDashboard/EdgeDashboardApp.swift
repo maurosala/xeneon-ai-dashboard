@@ -17,7 +17,7 @@ struct EdgeDashboardApp: App {
             MenuBarContent(controller: appDelegate.controller)
         }
         Settings {
-            SettingsView(store: appDelegate.controller.appearance) { appDelegate.controller.settingsWindowAppeared($0) }
+            SettingsView(controller: appDelegate.controller) { appDelegate.controller.settingsWindowAppeared($0) }
         }
         .commands { DashboardCommands(controller: appDelegate.controller) }
     }

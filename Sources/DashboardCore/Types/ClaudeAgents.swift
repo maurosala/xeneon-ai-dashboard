@@ -70,3 +70,18 @@ struct ClaudeAgentsRecord: Codable, Equatable, Sendable {
     /// When the last valid output was read, as of the last save (saves happen only when `sessions` change).
     var lastReceivedAt: Date?
 }
+
+/// One poll of `claude agents`: no binary found, or the outcome of a read.
+public enum ClaudeAgentsPollOutcome: Sendable {
+    case binaryMissing
+    case read(Result<[ClaudeAgentEntry], Error>)
+
+    /// The Claude integration status it reports. It never empties the agents view: only a valid list replaces it.
+    public var integrationStatus: IntegrationStatus {
+        switch self {
+        case .binaryMissing: .notInstalled
+        case .read(.success): .ready
+        case .read(.failure(let error)): .transientError(ErrorText.short(error))
+        }
+    }
+}

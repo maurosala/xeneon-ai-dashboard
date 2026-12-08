@@ -8,6 +8,8 @@ import AppKit
 final class FullScreenTracker {
     /// After each finished transition: `true` when the window is now full screen.
     var onChange: ((Bool) -> Void)?
+    /// As the window starts entering full screen (green button or "Tutto schermo"), before AppKit moves it.
+    var onWillEnter: (() -> Void)?
 
     private let window: NSWindow
     private var isInTransition = false
@@ -48,7 +50,7 @@ final class FullScreenTracker {
     private func observe() {
         let center = NotificationCenter.default
         let events: [(Notification.Name, @MainActor (FullScreenTracker) -> Void)] = [
-            (NSWindow.willEnterFullScreenNotification, { $0.isInTransition = true }),
+            (NSWindow.willEnterFullScreenNotification, { $0.isInTransition = true; $0.onWillEnter?() }),
             (NSWindow.willExitFullScreenNotification, { $0.isInTransition = true }),
             (NSWindow.didEnterFullScreenNotification, { $0.finished(isFullScreen: true) }),
             (NSWindow.didExitFullScreenNotification, { $0.finished(isFullScreen: false) }),

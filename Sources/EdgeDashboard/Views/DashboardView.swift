@@ -5,18 +5,16 @@ import DashboardCore
 /// bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only; animated parts
 /// read `\.hudPhase`.
 struct DashboardView: View {
+    /// Already projected on `visibleProviders` (`VisibleProjection`).
     let state: DashboardState
+    /// Providers shown (the console preferences); the ticker names only these.
+    let visibleProviders: Set<Provider>
     let now: Date
     /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
     var anthropicUpdatedAt: Date?
     var isImporting = false
-    /// Providers shown; Task 5 reads it from the saved console preferences.
-    private let visibleProviders = ConsolePreferences().visibleProviders
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
-
-    /// What the console shows: only the visible providers.
-    private var shown: DashboardState { VisibleProjection.project(state, visible: visibleProviders) }
 
     var body: some View {
         GeometryReader { proxy in
@@ -46,9 +44,9 @@ struct DashboardView: View {
     @ViewBuilder
     private func layout(metrics: LayoutMetrics, size: CGSize) -> some View {
         switch metrics.mode {
-        case .wide: ThreeColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
-        case .medium: TwoColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
-        case .narrow: SingleColumnLayout(state: shown, now: now, size: size, scale: metrics.scale)
+        case .wide: ThreeColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
+        case .medium: TwoColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
+        case .narrow: SingleColumnLayout(state: state, now: now, size: size, scale: metrics.scale)
         }
     }
 
@@ -60,7 +58,7 @@ struct DashboardView: View {
             if metrics.mode != .narrow {
                 TelemetryTicker(
                     text: TelemetryLine.text(
-                        state: shown,
+                        state: state,
                         visible: visibleProviders, anthropicUpdatedAt: anthropicUpdatedAt, now: now
                     ),
                     scale: scale

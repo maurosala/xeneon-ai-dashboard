@@ -1,16 +1,19 @@
 import SwiftUI
 import DashboardCore
 
-/// Menu bar items: window mode, show window, full screen, displays awake, refresh, Anthropic limits toggle and
+/// Menu bar items: window mode (Edge, Standard, Flottante), show window, full screen, displays awake, refresh, Anthropic limits toggle and
 /// status, settings, quit.
 struct MenuBarContent: View {
     let controller: AppController
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Toggle(Copy.modeEdge, isOn: modeBinding(.edge))
-            .disabled(!controller.isEdgeConnected)
-        Toggle(Copy.modeWindow, isOn: modeBinding(.window))
+        Section(Copy.windowSetting) {
+            ForEach(WindowMode.allCases, id: \.self) { mode in
+                Toggle(Copy.windowMode(mode), isOn: modeBinding(mode))
+                    .disabled(mode == .edge && !controller.isEdgeConnected)
+            }
+        }
         Divider()
         Button(Copy.showWindow) { controller.showWindow() }
         Toggle(Copy.fullScreen, isOn: Binding(
@@ -18,7 +21,7 @@ struct MenuBarContent: View {
             set: { _ in controller.toggleFullScreen() }
         ))
         .keyboardShortcut(ShellSettings.fullScreenShortcut)
-        .disabled(controller.windowMode != .window)
+        .disabled(!DisplayRules.allowsFullScreen(controller.windowMode))
         Toggle(Copy.keepDisplaysAwake, isOn: Binding(
             get: { controller.keepsDisplaysAwake },
             set: { controller.setKeepsDisplaysAwake($0) }

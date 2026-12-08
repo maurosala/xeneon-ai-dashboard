@@ -27,8 +27,6 @@ enum Copy {
     // App shell
     static let appName = "Edge Agent Dashboard"
     static let firstImport = "Primo import dei log…"
-    static let modeEdge = "Modalità: Edge a tutto schermo"
-    static let modeWindow = "Modalità: Finestra"
     static let showWindow = "Mostra finestra"
     static let keepDisplaysAwake = "Schermi sempre accesi"
     static let refreshNow = "Aggiorna ora"
@@ -37,8 +35,13 @@ enum Copy {
     static let settings = "Impostazioni…"
     static let fullScreen = "Tutto schermo"
 
-    // Settings window (appearance)
+    // Settings window
     static let settingsTitle = "Impostazioni"
+    static let appearanceSection = "Aspetto"
+    static let providersSection = "Provider"
+    /// Window mode picker (settings) and the menu section of the mode items.
+    static let windowSetting = "Finestra"
+    static let fullOpacity = "Opacità piena"
     static let backgroundSetting = "Sfondo"
     static let opacitySetting = "Opacità"
     static let blurSetting = "Sfocatura"
@@ -52,6 +55,17 @@ enum Copy {
         case .translucent: "Semitrasparente"
         }
     }
+
+    /// `.window` keeps its saved raw value and is called "Standard".
+    static func windowMode(_ mode: WindowMode) -> String {
+        switch mode {
+        case .edge: "Edge"
+        case .window: "Standard"
+        case .floating: "Flottante"
+        }
+    }
+
+    static func showProvider(_ provider: Provider) -> String { "Mostra \(providerName(provider))" }
 
     static func animationStyle(_ style: AnimationStyle) -> String {
         switch style {

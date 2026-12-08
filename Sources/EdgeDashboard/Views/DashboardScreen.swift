@@ -1,8 +1,9 @@
 import SwiftUI
 import DashboardCore
 
-/// The live dashboard: `DashboardView` driven by the HUD clock, which runs only while `AnimationGate` allows it,
-/// with its base fill at the opacity of the appearance settings.
+/// The live dashboard: `DashboardView` on the visible providers' state, driven by the HUD clock, which runs only
+/// while `AnimationGate` allows it. Its base fill follows the appearance settings, shown solid while "Riduci
+/// trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency` / `\.increaseContrast`.
 struct DashboardScreen: View {
     let model: DashboardViewModel
     let usagePoller: AnthropicUsagePoller
@@ -10,12 +11,16 @@ struct DashboardScreen: View {
     let appearance: AppearanceStore
 
     var body: some View {
+        let accessibility = animationGate.accessibility
+        let shown = appearance.settings.adapted(reduceTransparency: accessibility.reduceTransparency)
         HUDClockView(isAnimating: animationGate.isAnimating, startedAt: animationGate.startedAt) {
             DashboardView(
-                state: model.state, now: model.now,
+                state: model.visibleState, visibleProviders: model.visibleProviders, now: model.now,
                 anthropicUpdatedAt: usagePoller.telemetryUpdatedAt, isImporting: model.isImporting,
-                baseFillOpacity: appearance.settings.effectiveBaseFillOpacity
+                baseFillOpacity: shown.effectiveBaseFillOpacity
             )
         }
+        .environment(\.reduceTransparency, accessibility.reduceTransparency)
+        .environment(\.increaseContrast, accessibility.increaseContrast)
     }
 }

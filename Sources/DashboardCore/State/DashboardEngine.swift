@@ -15,7 +15,7 @@ import Foundation
 ///   reloaded at init — otherwise a session waiting for permission at restart would never reappear (it emits
 ///   nothing until answered). Sessions that no longer show are pruned, so the file stays small.
 ///   A missing file is a first run; an unreadable one gives an empty machine (logged). Expiry still applies at read.
-/// - `claude agents`: `applyClaudeAgents(_:now:)` folds each read into the agents view (`ClaudeAgentsReconciler`),
+/// - `claude agents`: `applyClaudeAgents(_:now:)` folds each poll into the agents view (`ClaudeAgentsReconciler`),
 ///   which is merged with the hook sessions at every state (`ClaudeSessionMerger`). The view is saved apart, to
 ///   `paths.claudeAgentsState` (`ClaudeAgentsRecord`), whenever its sessions change; `sessions.json` keeps its format,
 ///   so old files load as before and a missing agents file is an empty view.
@@ -79,20 +79,23 @@ public actor DashboardEngine {
     }
 
     /// Folds one `claude agents` read into the agents view: a valid list reconciles it, a failure keeps it as stale.
-    /// The Claude integration status reports the outcome (`ready` or `transientError`).
     public func applyClaudeAgents(_ result: Result<[ClaudeAgentEntry], Error>, now: Date) throws -> DashboardState {
+        try applyClaudeAgents(.read(result), now: now)
+    }
+
+    /// Folds one poll into the agents view: only a valid list reconciles it; a failed read or a missing binary keeps
+    /// it, marked stale. The Claude integration status reports the outcome (`ClaudeAgentsPollOutcome.integrationStatus`).
+    public func applyClaudeAgents(_ outcome: ClaudeAgentsPollOutcome, now: Date) throws -> DashboardState {
         var next = claudeAgents
-        switch result {
-        case .success(let entries):
+        if case .read(.success(let entries)) = outcome {
             next.sessions = ClaudeAgentsReconciler.reconcile(previous: claudeAgents.sessions, entries: entries, now: now)
             claudeAgentsReceivedAt = now
-            reportedIntegrations[.claude] = .ready
-        case .failure(let error):
+        } else {
             next.sessions = ClaudeAgentsReconciler.markStale(
                 previous: claudeAgents.sessions, at: claudeAgentsReceivedAt ?? now
             )
-            reportedIntegrations[.claude] = .transientError(ErrorText.short(error))
         }
+        reportedIntegrations[.claude] = outcome.integrationStatus
         if next.sessions != claudeAgents.sessions {
             next.lastReceivedAt = claudeAgentsReceivedAt
             claudeAgents = next

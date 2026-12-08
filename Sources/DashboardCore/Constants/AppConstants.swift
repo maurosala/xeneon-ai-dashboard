@@ -94,6 +94,9 @@ public enum AppConstants {
     /// Ruling R13: an Edge that appears this soon after launch (seconds) still gets the window (late enumeration
     /// at login); later, spec §6 applies and the window never jumps on its own.
     public static let launchEdgeGracePeriod: TimeInterval = 120
+    /// A Standard or Floating window counts as reachable when at least this much of it (points) is on one screen;
+    /// less, and it is moved onto the main screen after a display change.
+    public static let windowMinimumVisibleSpan = CGSize(width: 120, height: 60)
 
     // Compact formatting (Italian conventions)
     public static let decimalSeparator = ","

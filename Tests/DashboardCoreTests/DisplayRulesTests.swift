@@ -32,6 +32,14 @@ import Testing
         #expect(DisplayRules.initialWindowMode(saved: .window, isEdgeConnected: false) == .window)
     }
 
+    @Test func savedFloatingPreferenceWinsWithOrWithoutTheEdge() {
+        #expect(DisplayRules.initialWindowMode(saved: .floating, isEdgeConnected: true) == .floating)
+        #expect(DisplayRules.initialWindowMode(saved: .floating, isEdgeConnected: false) == .floating)
+        let placement = DisplayRules.initialPlacement(saved: .floating, isEdgeConnected: false)
+        #expect(placement == WindowPlacement(mode: .floating))
+        #expect(DisplayRules.placementAfterScreenChange(placement, isEdgeConnected: true, timeSinceLaunch: 0) == placement)
+    }
+
     @Test func edgeDisappearingFallsBackToWindowAndComesBack() {
         let onEdge = WindowPlacement(mode: .edge)
         let displaced = DisplayRules.placementAfterScreenChange(onEdge, isEdgeConnected: false)
@@ -76,5 +84,20 @@ import Testing
         #expect(DisplayRules.initialPlacement(saved: nil, isEdgeConnected: true) == WindowPlacement(mode: .edge))
         let chosen = DisplayRules.initialPlacement(saved: .window, isEdgeConnected: false)
         #expect(DisplayRules.placementAfterScreenChange(chosen, isEdgeConnected: true, timeSinceLaunch: 1) == chosen)
+    }
+}
+
+@Suite struct WindowModeRulesTests {
+    @Test func fullScreenFromStandardOrFloatingOnly() {
+        #expect(DisplayRules.allowsFullScreen(.window))
+        #expect(DisplayRules.allowsFullScreen(.floating))
+        #expect(!DisplayRules.allowsFullScreen(.edge))
+    }
+
+    @Test func floatingIsSuspendedWhileFullScreen() {
+        #expect(DisplayRules.floatsAboveOthers(.floating, isFullScreen: false))
+        #expect(!DisplayRules.floatsAboveOthers(.floating, isFullScreen: true))
+        #expect(!DisplayRules.floatsAboveOthers(.window, isFullScreen: false))
+        #expect(!DisplayRules.floatsAboveOthers(.edge, isFullScreen: false))
     }
 }
