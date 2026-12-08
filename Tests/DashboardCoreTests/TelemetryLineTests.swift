@@ -15,11 +15,12 @@ private func localTime(hour: Int, minute: Int) -> Date {
     Calendar.autoupdatingCurrent.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: hour, minute: minute))!
 }
 
+/// Ruling R8: the limit segments print the remaining share, like the quota cards.
 @Test func telemetryFullLine() {
     let at = localTime(hour: 15, minute: 47)
     let line = TelemetryLine.text(state: state(claude: .official(62, resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: at, now: at)
-    #expect(line == "CLAUDE 5H 62% // CODEX 5H 12% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47")
+    #expect(line == "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47")
 }
 
 @Test func telemetryUnavailableLimit() {
@@ -31,13 +32,13 @@ private func localTime(hour: Int, minute: Int) -> Date {
 @Test func telemetryEstimatedLimits() {
     let line = TelemetryLine.text(state: state(claude: .estimated(42, resetsAt: reset), codex: .resetSinceObserved(resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H ~42% // CODEX 5H DA AGGIORNARE // "))
+    #expect(line.hasPrefix("CLAUDE 5H RES ~58% // CODEX 5H DA AGGIORNARE // "))
 }
 
 @Test func telemetryWithoutAnthropicTime() {
     let line = TelemetryLine.text(state: state(claude: .official(62, resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line == "CLAUDE 5H 62% // CODEX 5H 12% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M")
+    #expect(line == "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M")
 }
 
 @Test func telemetryMissingProviderIsUnavailable() {
@@ -68,13 +69,15 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
     #expect(anthropicSegment(updated: romeTime(day: 30, month: 11, hour: 14, minute: 7), now: now) == "ANTHROPIC 30/11 14:07")
 }
 
+/// Ruling R8: the ticker shows the remaining share, labelled, like the cards ("RESIDUO 38%", "RESIDUO ~91%").
 @Test func limitValueFormatterUsesTheCallersWords() {
-    let words = (prefix: "≈", awaiting: "wait", unavailable: "none")
+    let words = (label: "LEFT", prefix: "≈", awaiting: "wait", unavailable: "none")
     func text(_ display: LimitDisplay?) -> String {
-        LimitValueFormatter.text(display, estimatedPrefix: words.prefix, awaitingUpdate: words.awaiting, unavailable: words.unavailable)
+        LimitValueFormatter.text(display, remainingLabel: words.label, estimatedPrefix: words.prefix,
+                                 awaitingUpdate: words.awaiting, unavailable: words.unavailable)
     }
-    #expect(text(.official(62, resetsAt: reset)) == "62%")
-    #expect(text(.estimated(41.6, resetsAt: reset)) == "≈42%")
+    #expect(text(.official(62, resetsAt: reset)) == "LEFT 38%")
+    #expect(text(.estimated(41.6, resetsAt: reset)) == "LEFT ≈58%")
     #expect(text(.resetSinceObserved(resetsAt: reset)) == "wait")
     #expect(text(.unavailable(recentEffectiveTokens: 9)) == "none")
     #expect(text(nil) == "none")
@@ -84,7 +87,7 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
 @Test func tickerShowsDaAggiornareForPassedReset() {
     let line = TelemetryLine.text(state: state(claude: .resetSinceObserved(resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H DA AGGIORNARE // CODEX 5H 12% // "))
+    #expect(line.hasPrefix("CLAUDE 5H DA AGGIORNARE // CODEX 5H RES 88% // "))
     #expect(TelemetryCopy.awaitingUpdate != TelemetryCopy.waiting)
     #expect(!line.contains("~0%"))
 }

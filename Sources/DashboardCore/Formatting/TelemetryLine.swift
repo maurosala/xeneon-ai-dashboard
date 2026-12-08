@@ -1,6 +1,6 @@
 import Foundation
 
-/// The ticker text: "CLAUDE 5H 62% // CODEX 5H 12% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47".
+/// The ticker text: "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47".
 /// An Anthropic read from before today carries its day, like the menu: "ANTHROPIC IERI 23:59", "ANTHROPIC 30/11 14:07".
 public enum TelemetryLine {
     /// `state` is the projected state (`VisibleProjection`); a provider hidden by `visible` gets no segment.
@@ -27,7 +27,7 @@ public enum TelemetryLine {
     }
 
     private static func limit(_ display: LimitDisplay?) -> String {
-        LimitValueFormatter.text(display, estimatedPrefix: TelemetryCopy.estimatedPrefix,
+        LimitValueFormatter.text(display, remainingLabel: TelemetryCopy.remaining, estimatedPrefix: TelemetryCopy.estimatedPrefix,
                                    awaitingUpdate: TelemetryCopy.awaitingUpdate, unavailable: TelemetryCopy.unavailable)
     }
 

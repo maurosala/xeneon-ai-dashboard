@@ -1,15 +1,15 @@
 /// The percentage shown for a `LimitDisplay`, shared by the quota cards and the telemetry line; each passes its own
 /// words.
 public enum LimitValueFormatter {
-    /// Used share: official "62%", estimated "~42%", reset since observed `awaitingUpdate`, no data (or no provider)
-    /// `unavailable` (the telemetry line).
-    public static func text(_ display: LimitDisplay?, estimatedPrefix: String, awaitingUpdate: String, unavailable: String) -> String {
-        switch display {
-        case .official(let percent, _): PercentFormatter.whole(percent)
-        case .estimated(let percent, _): estimatedPrefix + PercentFormatter.whole(percent)
-        case .resetSinceObserved: awaitingUpdate
-        case .unavailable, nil: unavailable
-        }
+    /// The telemetry line's segment, the remaining share labelled like the cards' "RESIDUO" (Ruling R8): official
+    /// "RES 38%", estimated "RES ~38%", reset since observed `awaitingUpdate`, no data (or no provider) `unavailable`.
+    public static func text(
+        _ display: LimitDisplay?, remainingLabel: String, estimatedPrefix: String, awaitingUpdate: String, unavailable: String
+    ) -> String {
+        guard let display else { return unavailable }
+        if let value = remaining(display, estimatedPrefix: estimatedPrefix) { return "\(remainingLabel) \(value)" }
+        if case .resetSinceObserved = display { return awaitingUpdate }
+        return unavailable
     }
 
     /// Remaining share (the quota cards' "RESIDUO"): official "38%", estimated "~38%"; `nil` without a percentage
