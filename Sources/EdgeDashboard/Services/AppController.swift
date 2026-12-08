@@ -15,7 +15,7 @@ final class AppController {
 
     init() {
         let model = viewModel
-        usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) }
+        usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) ?? false }
     }
 
     @ObservationIgnored private var placement = WindowPlacement(mode: .window)

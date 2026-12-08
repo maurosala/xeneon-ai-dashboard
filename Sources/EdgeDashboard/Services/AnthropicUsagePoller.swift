@@ -1,102 +1,91 @@
 import AppKit
 import DashboardCore
 
-/// Asks Anthropic for the Claude limits every few minutes (spec: anthropic-usage-limits). The token is read from
-/// the Keychain at each poll, off the main thread, and lives only in local variables of that poll.
-/// While `isEnabled` is false the loop does not run: no Keychain read and no network request.
+/// MainActor adapter of `UsagePollLoop` (spec: anthropic-usage-limits): the persisted toggle, the wake observer,
+/// the production closures (Keychain read off the main thread, HTTP client, store, `Task.sleep`) and the status
+/// the menu shows. The polling rules themselves live, tested, in `UsagePollLoop`.
 @MainActor
 @Observable
 final class AnthropicUsagePoller {
-    /// Persisted; turning it off stops the loop, turning it on polls immediately.
+    /// Persisted; off stops the loop (no Keychain read, no request), on polls immediately.
     var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
             defaults.set(isEnabled, forKey: ShellSettings.anthropicLimitsKey)
-            if isStarted { isEnabled ? startLoop() : stopLoop() }
+            let enabled = isEnabled
+            send { await $0.setEnabled(enabled) }
         }
     }
-    /// Time of the last stored answer; kept when a later poll fails.
+    private(set) var status: UsagePollStatus
+    /// Time of the last stored answer; kept, and shown, when a later poll fails.
     private(set) var lastSuccess: Date?
 
-    @ObservationIgnored private let reader: ClaudeCredentialReader
-    @ObservationIgnored private let client: AnthropicUsageClient
-    @ObservationIgnored private let apply: (ProviderLimits) async -> Void
-    @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private var schedule = UsagePollSchedule()
-    @ObservationIgnored private var loopTask: Task<Void, Never>?
+    /// The menu lines for the current status (Italian copy, `Copy.anthropicLimitsLines`).
+    var menuStatusLines: [String] {
+        Copy.anthropicLimitsLines(status: status, lastSuccess: lastSuccess, now: Date())
+    }
+
+    @ObservationIgnored private let loop: UsagePollLoop
+    @ObservationIgnored private let statusUpdates: AsyncStream<UsagePollStatus>
+    @ObservationIgnored private let defaults: UserDefaults
+    /// Commands reach the loop in the order they were given.
+    @ObservationIgnored private var commandTask: Task<Void, Never>?
+    @ObservationIgnored private var statusTask: Task<Void, Never>?
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
-    @ObservationIgnored private var isStarted = false
 
     init(reader: ClaudeCredentialReader = .init(), client: AnthropicUsageClient = .init(),
-         apply: @escaping (ProviderLimits) async -> Void) {
-        self.reader = reader
-        self.client = client
-        self.apply = apply
-        isEnabled = defaults.object(forKey: ShellSettings.anthropicLimitsKey) == nil
+         defaults: UserDefaults = .standard, apply: @escaping UsagePollLoop.Apply) {
+        let enabled = defaults.object(forKey: ShellSettings.anthropicLimitsKey) == nil
             || defaults.bool(forKey: ShellSettings.anthropicLimitsKey)
+        let (statusUpdates, statusSink) = AsyncStream.makeStream(of: UsagePollStatus.self)
+        loop = UsagePollLoop(
+            isEnabled: enabled,
+            // `security` blocks until it exits: never on the loop's executor.
+            read: { await Task.detached { reader.read() }.value },
+            fetch: { token, now in await client.fetch(token: token, now: now) },
+            apply: apply,
+            sleep: { try await Task.sleep(for: .seconds($0)) },
+            now: { Date() },
+            onStatus: { statusSink.yield($0) }
+        )
+        self.statusUpdates = statusUpdates
+        self.defaults = defaults
+        status = enabled ? .waiting : .disabled
+        isEnabled = enabled
     }
 
     func start() {
-        guard !isStarted else { return }
-        isStarted = true
+        guard statusTask == nil else { return }
+        statusTask = Task { [weak self, statusUpdates] in
+            for await status in statusUpdates { self?.receive(status) }
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pollNow() }
+            MainActor.assumeIsolated { self?.send { await $0.wake() } }
         }
-        if isEnabled { startLoop() }
+        send { await $0.start() }
     }
 
     func stop() {
-        isStarted = false
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil
-        stopLoop()
-    }
-
-    /// Cancels the current wait and polls right away. Does nothing while disabled.
-    func pollNow() {
-        guard isStarted, isEnabled else { return }
-        startLoop()
+        send { await $0.stop() }
     }
 
     // MARK: Private
 
-    /// Replaces the loop; the new one first waits for the old one to finish, so two never overlap.
-    private func startLoop() {
-        let previous = loopTask
-        previous?.cancel()
-        loopTask = Task { [weak self] in
+    private func receive(_ newStatus: UsagePollStatus) {
+        status = newStatus
+        if case .updated(let date) = newStatus { lastSuccess = date }
+    }
+
+    private func send(_ command: @escaping @Sendable (UsagePollLoop) async -> Void) {
+        let previous = commandTask
+        let loop = loop
+        commandTask = Task {
             await previous?.value
-            await self?.runLoop()
-        }
-    }
-
-    /// Cancels but keeps the task: the next `startLoop` still awaits it, so a poll cut short never overlaps a new one.
-    private func stopLoop() {
-        loopTask?.cancel()
-    }
-
-    private func runLoop() async {
-        while !Task.isCancelled {
-            await pollOnce()
-            guard !Task.isCancelled else { return }
-            try? await Task.sleep(for: .seconds(schedule.nextDelay))
-        }
-    }
-
-    private func pollOnce() async {
-        let reader = reader
-        let credential = await Task.detached { reader.read() }.value
-        guard !Task.isCancelled, schedule.shouldRequest(credential: credential, now: Date()),
-              let credential else { return }
-        let outcome = await client.fetch(token: credential.accessToken, now: Date())
-        // A cancelled poll (stop, toggle off, pollNow) is not a failure: record nothing.
-        guard !Task.isCancelled else { return }
-        schedule.record(outcome, credential: credential)
-        if case .limits(let limits) = outcome {
-            await apply(limits)
-            lastSuccess = Date()
+            await command(loop)
         }
     }
 }

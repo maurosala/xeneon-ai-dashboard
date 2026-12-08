@@ -29,7 +29,6 @@ enum Copy {
     static let refreshNow = "Aggiorna ora"
     static let quit = "Esci"
     static let anthropicLimitsToggle = "Leggi limiti da Anthropic"
-    static let anthropicLimitsUnavailable = "Limiti Anthropic: non disponibili"
 
     static func providerName(_ provider: Provider) -> String {
         switch provider {
@@ -38,10 +37,35 @@ enum Copy {
         }
     }
 
-    static func anthropicLimitsUpdated(at date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = ShellSettings.updateTimeFormat
-        return "Limiti Anthropic: aggiornati alle \(formatter.string(from: date))"
+    /// Menu status of the Anthropic limits: the status, then — after a failure that followed a success — a second
+    /// line with the last update, so the reason and the age of the shown limits are both visible.
+    static func anthropicLimitsLines(status: UsagePollStatus, lastSuccess: Date?, now: Date) -> [String] {
+        let statusLine = anthropicLimitsStatus(status, now: now)
+        guard let lastUpdate = status.lastUpdateToShow(lastSuccess: lastSuccess) else { return [statusLine] }
+        return [statusLine, "Ultimo aggiornamento \(updateTime(lastUpdate, now: now))"]
+    }
+
+    static func anthropicLimitsStatus(_ status: UsagePollStatus, now: Date) -> String {
+        switch status {
+        case .waiting: "Limiti Anthropic: in attesa…"
+        case .updated(let date): "Limiti Anthropic: aggiornati \(updateTime(date, now: now))"
+        case .tokenMissing: "Limiti Anthropic: token di Claude Code non trovato"
+        case .tokenExpired: "Limiti Anthropic: token scaduto, avvia `claude` per rinnovarlo"
+        case .unauthorized: "Limiti Anthropic: accesso rifiutato, avvia `claude` per rinnovare il login"
+        case .unrecognized: "Limiti Anthropic: risposta non riconosciuta"
+        case .offline: "Limiti Anthropic: rete non disponibile, riprovo"
+        case .disabled: "Limiti Anthropic: disattivati"
+        }
+    }
+
+    /// "alle 09:05", "ieri alle 23:59", "il 30/11 alle 14:07" (`UsageUpdateStampFormatter` decides the day).
+    private static func updateTime(_ date: Date, now: Date) -> String {
+        let stamp = UsageUpdateStampFormatter.stamp(for: date, now: now)
+        switch stamp.day {
+        case .today: return "alle \(stamp.time)"
+        case .yesterday: return "ieri alle \(stamp.time)"
+        case .date(let day): return "il \(day) alle \(stamp.time)"
+        }
     }
 
     /// An estimated value, marked "~" (spec §7b).

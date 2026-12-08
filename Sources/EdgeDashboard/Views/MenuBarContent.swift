@@ -17,13 +17,11 @@ struct MenuBarContent: View {
         ))
         Button(Copy.refreshNow) { controller.refreshNow() }
         Toggle(Copy.anthropicLimitsToggle, isOn: Bindable(controller.usagePoller).isEnabled)
-        Text(limitsStatus).disabled(true)
+        ForEach(controller.usagePoller.menuStatusLines, id: \.self) { line in
+            Text(line).disabled(true)
+        }
         Divider()
         Button(Copy.quit) { NSApp.terminate(nil) }
-    }
-
-    private var limitsStatus: String {
-        controller.usagePoller.lastSuccess.map(Copy.anthropicLimitsUpdated(at:)) ?? Copy.anthropicLimitsUnavailable
     }
 
     /// Checked when `mode` is current; choosing the checked item again keeps it.

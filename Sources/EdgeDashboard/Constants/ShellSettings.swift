@@ -20,8 +20,6 @@ enum ShellSettings {
     // Preferences (UserDefaults keys)
     static let windowModeKey = "windowMode"
     static let anthropicLimitsKey = "readAnthropicLimits"
-    /// 24 h local time, whatever the system locale.
-    static let updateTimeFormat = "HH:mm"
 
     // Menu bar
     static let menuBarSymbol = "gauge.with.dots.needle.33percent"

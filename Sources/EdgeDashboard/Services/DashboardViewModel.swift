@@ -61,7 +61,8 @@ final class DashboardViewModel {
     }
 
     /// Stores limits read from Anthropic and shows the merged result, in order with refreshes.
-    func applyLimits(_ limits: ProviderLimits) async {
+    /// - Returns: true when the limits were stored.
+    func applyLimits(_ limits: ProviderLimits) async -> Bool {
         await update { engine, now in try await engine.storeLimits(limits, now: now) }
     }
 
@@ -81,20 +82,26 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.rebuild(now: now) }
     }
 
-    private func update(_ compute: (DashboardEngine, Date) async throws -> DashboardState) async {
-        guard let engine else { return }
+    /// - Returns: false when there is no engine or `compute` threw.
+    @discardableResult
+    private func update(_ compute: (DashboardEngine, Date) async throws -> DashboardState) async -> Bool {
+        guard let engine else { return false }
         requestCount += 1
         let request = requestCount
         let requestedAt = Date()
         let result: DashboardState
+        let succeeded: Bool
         do {
             result = try await compute(engine, requestedAt)
+            succeeded = true
         } catch {
             result = state.withIngestionError(ErrorText.short(error))
+            succeeded = false
         }
-        guard request > appliedRequest else { return }
+        guard request > appliedRequest else { return succeeded }
         appliedRequest = request
         state = result
         now = requestedAt
+        return succeeded
     }
 }
