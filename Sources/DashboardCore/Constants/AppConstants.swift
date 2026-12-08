@@ -32,6 +32,8 @@ public enum AppConstants {
 
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5
+    /// The serial queue ingestion passes run on (`IngestionWorker`).
+    static let ingestionQueueLabel = "com.maurosala.edge-dashboard.ingestion"
     public static let clockTick: TimeInterval = 5
 
     // Anthropic usage polling (seconds)

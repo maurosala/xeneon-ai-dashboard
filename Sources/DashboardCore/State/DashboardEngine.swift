@@ -2,12 +2,16 @@ import Foundation
 
 /// Owns ingestion, the session state machine and the archive figures, serialized by the actor.
 ///
-/// - `refresh(now:scope:)`: one incremental ingestion pass (slow on the very first run: the whole history), then a
-///   rebuild. `scope` `.changed(paths)` reads only the files FSEvents reported (plus the hook log and limits file).
+/// - `ingest(now:scope:)`: one incremental ingestion pass (slow on the very first run: the whole history). It runs
+///   on `IngestionWorker`, so the actor is free meanwhile: `claude agents` reads, limits and rebuilds are served at
+///   once instead of waiting behind the first import. `scope` `.changed(paths)` reads only the files FSEvents
+///   reported (plus the hook log and limits file).
+/// - `refresh(now:scope:)`: `ingest`, then the state.
 /// - `rebuild(now:)`: recomputes the state from what is already known — session expiry, limits, statistics —
 ///   without reading the sources. Cheap: meant for the clock tick; it reads the archive only on a day rollover.
 /// - Statistics and limits are cached (`ArchiveFiguresCache`) and re-read only after a pass that stored new rows
-///   or limits.
+///   or limits, by the first state computed after it. While a pass runs, states use the figures already cached
+///   (none before the first pass): a half-imported archive is never shown or cached.
 /// - Ingestion errors never throw: they end up, summarized, in `DashboardState.ingestionError` and stay there
 ///   (also in rebuilt states) until a refresh succeeds. Only a failing archive query throws.
 /// - Session state persistence: offsets are stored, so events already read are never read again. The state machine
@@ -23,7 +27,7 @@ import Foundation
 ///   `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
     private let store: UsageStore
-    private let ingestion: IngestionService
+    private let ingestion: IngestionWorker
     private var figures: ArchiveFiguresCache
     private let sessionStateURL: URL
     private let claudeAgentsURL: URL
@@ -35,6 +39,9 @@ public actor DashboardEngine {
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
     private var ingestionError: String?
     private var anthropicAPIEnabled = true
+    private var passesInFlight = 0
+    /// What the passes (and stored limits) changed since the figures were last read; nil when nothing did.
+    private var pendingChanges: ArchiveChanges?
 
     public init(
         paths: SourcePaths,
@@ -42,8 +49,16 @@ public actor DashboardEngine {
         calendar: Calendar = .current,
         log: @escaping @Sendable (String) -> Void = DashboardEngine.logToStandardError
     ) {
+        self.init(paths: paths, store: store, calendar: calendar, log: log, willRunPass: nil)
+    }
+
+    /// `willRunPass`: test seam, called on the ingestion queue right before each pass.
+    init(
+        paths: SourcePaths, store: UsageStore, calendar: Calendar, log: @escaping @Sendable (String) -> Void,
+        willRunPass: (@Sendable () -> Void)?
+    ) {
         self.store = store
-        ingestion = IngestionService(paths: paths, store: store)
+        ingestion = IngestionWorker(service: IngestionService(paths: paths, store: store), willRunPass: willRunPass)
         figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
         claudeAgentsURL = paths.claudeAgentsState
@@ -62,20 +77,21 @@ public actor DashboardEngine {
         FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 
-    public func refresh(now: Date, scope: IngestionScope = .all) throws -> DashboardState {
-        let changes = ingest(now: now, scope: scope)
-        return state(figures: try figures.figures(now: now, after: changes), now: now)
+    public func refresh(now: Date, scope: IngestionScope = .all) async throws -> DashboardState {
+        await ingest(now: now, scope: scope)
+        return try rebuild(now: now)
     }
 
     public func rebuild(now: Date) throws -> DashboardState {
-        state(figures: try figures.figures(now: now), now: now)
+        state(figures: try currentFigures(now: now), now: now)
     }
 
     /// Stores a reading that did not come from the sources (the Anthropic API poller's, source `anthropicAPI`) beside
-    /// the other sources' readings, and returns the state with it shown at once.
+    /// the other sources' readings, and returns the state with it shown at once (once the running pass ends, if any).
     public func storeLimits(_ limits: ProviderLimits, now: Date) throws -> DashboardState {
         try store.saveReading(limits)
-        return state(figures: try figures.figures(now: now, after: ArchiveChanges(hasNewLimits: true)), now: now)
+        record(ArchiveChanges(hasNewLimits: true))
+        return try rebuild(now: now)
     }
 
     /// Folds one `claude agents` read into the agents view: a valid list reconciles it, a failure keeps it as stale.
@@ -134,13 +150,17 @@ public actor DashboardEngine {
             || sessions.contains { $0.provider == .codex }
     }
 
-    /// - Returns: what the pass stored in the archive.
-    private func ingest(now: Date, scope: IngestionScope) -> ArchiveChanges {
+    /// One ingestion pass: its events go to the session state machine, what it stored to the next figures read.
+    /// The actor is free while the pass runs.
+    public func ingest(now: Date, scope: IngestionScope = .all) async {
+        passesInFlight += 1
+        let pass = await ingestion.run(scope)
+        passesInFlight -= 1
         let before = sessions
         do {
-            let events = SessionEventFilter.recent(try ingestion.ingest(scope), now: now)
+            let events = SessionEventFilter.recent(try pass.events.get(), now: now)
             for event in events { sessions.apply(event) }
-            ingestionError = Self.summary(of: ingestion.lastErrors)
+            ingestionError = Self.summary(of: pass.errors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
         } catch {
@@ -148,7 +168,20 @@ public actor DashboardEngine {
         }
         sessions.prune(at: now)
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
-        return ingestion.lastChanges
+        record(pass.changes)
+    }
+
+    private func record(_ changes: ArchiveChanges) {
+        pendingChanges = pendingChanges?.merged(with: changes) ?? changes
+    }
+
+    /// The cached figures while a pass runs; otherwise re-read as the pending changes require (cached when none).
+    private func currentFigures(now: Date) throws -> ArchiveFigures {
+        guard passesInFlight == 0 else { return figures.cached ?? .none }
+        guard let changes = pendingChanges else { return try figures.figures(now: now) }
+        let updated = try figures.figures(now: now, after: changes)
+        pendingChanges = nil
+        return updated
     }
 
     // MARK: Agents state file

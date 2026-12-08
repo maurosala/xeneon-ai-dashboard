@@ -4,8 +4,10 @@ import DashboardCore
 
 /// What the dashboard shows, kept current from `DashboardEngine` (which runs off the main thread).
 ///
-/// - `requestRefresh(_:)`: ingest + rebuild. Requests made while one runs are coalesced into one more pass,
-///   whose scope covers them all (`IngestionScope.merged(with:)`).
+/// - `requestRefresh(_:)`: ingest, then rebuild. Requests made while one runs are coalesced into one more pass,
+///   whose scope covers them all (`IngestionScope.merged(with:)`). The pass does not hold the engine: `claude agents`
+///   reads and limits are shown while it runs (the first import takes a minute or more). The rebuild is requested
+///   only once the pass is over, so its state is ordered after everything shown during the pass.
 /// - Clock tick (`AppConstants.clockTick`): updates `now` and asks the engine for a rebuild without ingesting,
 ///   so durations and expiry (working → idle, finished → idle) move on even when no file changes.
 /// - Results are applied in the order they were requested, so a slow rebuild cannot overwrite a newer refresh.
@@ -72,9 +74,10 @@ final class DashboardViewModel {
     }
 
     private func runRefreshes() async {
-        while let scope = pendingScope, !Task.isCancelled {
+        while let scope = pendingScope, let engine, !Task.isCancelled {
             pendingScope = nil
-            await update { engine, now in try await engine.refresh(now: now, scope: scope) }
+            await engine.ingest(now: Date(), scope: scope)
+            await update { engine, now in try await engine.rebuild(now: now) }
             isImporting = false
         }
         refreshTask = nil

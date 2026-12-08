@@ -105,3 +105,11 @@ private func today(_ figures: ArchiveFigures) -> Int {
         #expect(try cache.figures(now: later, after: ArchiveChanges(earliestUsage: later)).recentTokens[.claude]?.fiveHour == 5)
     }
 }
+
+@Test func archiveChangesMergeKeepsTheEarliestUsageAndAnyNewLimits() {
+    let early = now.addingTimeInterval(-3600)
+    let merged = ArchiveChanges(earliestUsage: now).merged(with: ArchiveChanges(earliestUsage: early, hasNewLimits: true))
+    #expect(merged == ArchiveChanges(earliestUsage: early, hasNewLimits: true))
+    #expect(ArchiveChanges.none.merged(with: .none) == .none)
+    #expect(ArchiveChanges(hasNewLimits: true).merged(with: ArchiveChanges(earliestUsage: now)).hasNewUsage)
+}

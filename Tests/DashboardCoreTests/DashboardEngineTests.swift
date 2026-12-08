@@ -463,6 +463,42 @@ private struct AgentsReadFailure: Error {}
         #expect(state.waitingCount == 0)
     }
 
+    @Test func agentsReadsAreShownWhileAnIngestionPassRuns() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([permissionLine(session: "hooked", at: now.addingTimeInterval(-60))])
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let passReleased = Mutex(false)
+        let engine = DashboardEngine(
+            paths: box.paths, store: try UsageStore(inMemory: ()), calendar: Calendar(identifier: .gregorian),
+            log: { _ in }, willRunPass: {
+                started.signal()
+                release.wait()
+                passReleased.withLock { $0 = true }
+            }
+        )
+        // Releases the pass anyway, so a regression fails instead of hanging.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5) { release.signal() }
+        let refresh = Task { try await engine.refresh(now: now) }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                started.wait()
+                continuation.resume()
+            }
+        }
+
+        let during = try await engine.applyClaudeAgents(.success([agent("s1", .busy)]), now: now)
+
+        #expect(!passReleased.withLock { $0 })
+        #expect(during.sessions.map(\.sessionId) == ["s1"])
+        #expect(during.daily.isEmpty)
+        release.signal()
+        let after = try await refresh.value
+        #expect(Set(after.sessions.map(\.sessionId)) == ["s1", "hooked"])
+        #expect(after.daily.count == AppConstants.statsDays)
+    }
+
     @Test func integrationDefaultsAndOverrides() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

@@ -37,6 +37,9 @@ struct ArchiveFiguresCache {
         return cached
     }
 
+    /// The figures last read, without reading anything (nil before the first read).
+    var cached: ArchiveFigures? { figures }
+
     /// Clock tick: the cached figures; only a day rollover (or the first call) reads the archive.
     mutating func figures(now: Date) throws -> ArchiveFigures {
         if let figures, day == calendar.startOfDay(for: now) { return figures }

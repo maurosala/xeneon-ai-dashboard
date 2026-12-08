@@ -31,4 +31,7 @@ public struct ArchiveFigures: Equatable, Sendable {
         self.limits = limits
         self.recentTokens = recentTokens
     }
+
+    /// Nothing read yet: shown while the first ingestion pass is still filling the archive.
+    public static let none = ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:])
 }
