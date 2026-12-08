@@ -3,7 +3,8 @@ import DashboardCore
 
 /// "DETTAGLIO": what `DetailSelection` resolved (a request, another session, the statistics or the no-provider
 /// state) on one glass panel, under a header that says the panel follows the most urgent request or offers
-/// "Segui automaticamente". `dismissal` adds ✕ (panel over the sessions) or "‹ Sessioni" (single column).
+/// "Segui automaticamente". `dismissal` adds ✕ (panel over the sessions) or "‹ Sessioni" (single column). The
+/// content cross-fades (0.2 s) when the selected session or the kind of content changes.
 struct DetailPanel: View {
     let zones: ConsoleZones
     var dismissal = DetailDismissal.none
@@ -16,12 +17,17 @@ struct DetailPanel: View {
                 dismissal: dismissal, actions: zones.actions, scale: scale
             )
             content
+                // A new identity per selection and content kind, so a change cross-fades, while a refresh of the
+                // same content updates in place.
+                .id(zones.detail.kind)
+                .transition(.opacity)
                 .padding(.horizontal, Theme.Detail.paddingH * scale)
                 .padding(.vertical, Theme.Detail.paddingV * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .glassPanel(scale: scale)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .eventAnimation(value: zones.detail.kind)
     }
 
     @ViewBuilder

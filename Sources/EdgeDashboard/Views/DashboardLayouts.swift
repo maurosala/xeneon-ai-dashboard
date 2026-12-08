@@ -50,7 +50,7 @@ struct MediumLayout: View {
             .frame(width: sessionsWidth)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .animation(.easeOut(duration: Theme.Zones.transitionSeconds), value: isDetailPresented)
+        .eventAnimation(value: isDetailPresented)
     }
 }
 
@@ -76,7 +76,7 @@ struct NarrowLayout: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .animation(.easeOut(duration: Theme.Zones.transitionSeconds), value: isDetailPresented)
+        .eventAnimation(value: isDetailPresented)
     }
 }
 

@@ -11,8 +11,6 @@ extension Theme {
         static let wideDetail: CGFloat = 0.30
         /// Medium layout: quotas | sessions (the detail slides over the sessions).
         static let mediumQuotas: CGFloat = 0.36
-        /// Event transitions (detail overlay, group disclosure): 0.2 s (Global Constraints).
-        static let transitionSeconds = 0.2
     }
 
     /// One session row: diamond, title, provider tag, state, last action, time in state.

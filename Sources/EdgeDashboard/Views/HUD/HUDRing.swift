@@ -1,8 +1,11 @@
 import SwiftUI
+import DashboardCore
 
 /// Limit gauge ring: a rotating crown of ticks, counter-rotating inner segments, a glowing progress arc on a faint
-/// track and the value in the center with its unit ("5H") below; an empty value leaves the unit alone. Mockup geometry (`Theme.Ring`) scaled so the
-/// 190-point box becomes `box` points; the frame includes the ticks that reach past the box, so nothing clips.
+/// track and the value in the center with its unit ("5H") below; an empty value leaves the unit alone. Mockup
+/// geometry (`Theme.Ring`) scaled so the 190-point box becomes `box` points; the frame includes the ticks that
+/// reach past the box, so nothing clips. The two rotating layers share one local clock
+/// (`HUDTiming.ringFramesPerSecond`); the arc moves only on a value change (event transition).
 struct HUDRing: View {
     let fraction: Double
     let value: String
@@ -17,10 +20,16 @@ struct HUDRing: View {
 
     var body: some View {
         let extent = Theme.Ring.extent * factor
+        let ticks = ticks, segments = segments
         ZStack {
-            PhaseRotation(\.tickRotationDegrees) { ticks }
-            PhaseRotation(\.segmentRotationDegrees) { segments }
+            HUDClock(framesPerSecond: HUDTiming.ringFramesPerSecond) { phase in
+                ZStack {
+                    ticks.rotationEffect(.degrees(phase.tickRotationDegrees))
+                    segments.rotationEffect(.degrees(phase.segmentRotationDegrees))
+                }
+            }
             progress
+                .eventAnimation(value: fraction)
             label
         }
         .frame(width: extent, height: extent)

@@ -1,9 +1,9 @@
 import AppKit
 import DashboardCore
 
-/// Decides whether the HUD clock runs (`AnimationPolicy`): only while the dashboard window is visible, the screens
-/// are awake, "Riduci movimento" is off and the animation style is live. Its observers are the app's only ones for
-/// these inputs, so it also shares them:
+/// Decides whether the local HUD clocks run (`AnimationPolicy`): only while the dashboard window is visible, the
+/// screens are awake, "Riduci movimento" is off and the animation style is live. Its observers are the app's only
+/// ones for these inputs, so it also shares them:
 ///
 /// - Window visibility: the occlusion state of the window passed to `track(_:)` (covers hidden, minimized and fully
 ///   covered, in every window mode). A new window replaces the old one.
@@ -18,7 +18,7 @@ final class AnimationGate {
         didSet { update() }
     }
     private(set) var isAnimating = false
-    /// When the clock last started. Phases count from here, so a resumed clock starts at rest, like the still frame.
+    /// When the clocks last started. Phases count from here, so a resumed clock starts at rest, like the still frame.
     private(set) var startedAt = Date()
     /// Views read it (through `DashboardScreen`'s environment values).
     private(set) var accessibility = AccessibilityOptions.current {
@@ -29,7 +29,7 @@ final class AnimationGate {
         }
     }
 
-    /// Not observed by views: only the clock and the poller depend on it.
+    /// Not observed by views: only `isAnimating` and the poller depend on it.
     @ObservationIgnored private(set) var presence = DisplayPresence(isWindowVisible: false, areDisplaysAwake: true) {
         didSet {
             guard presence != oldValue else { return }

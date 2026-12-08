@@ -34,6 +34,8 @@ extension Theme {
         /// The mockup's rest opacities are about 45% of the peak ones (0.22 of 0.5, 0.10 of 0.22).
         static let restOpacity = 0.45
         static let peakOpacity = 1.0
+        /// The one-shot glow of a request row that just arrived, over its pulse: as strong again as the peak.
+        static let arrivalPeakOpacity = 1.0
     }
 
     /// Token chart and the text under it.
@@ -47,10 +49,6 @@ extension Theme {
         static let guideSpacing: CGFloat = 82
         static let lineWidth: CGFloat = 1
         static let dayLabelHeight: CGFloat = 26
-        static let sweepWidth: CGFloat = 3
-        static let sweepGlow: CGFloat = 11
-        /// The glow is wider than the beam by this much on each side (the mockup's box-shadow spread).
-        static let sweepHalo: CGFloat = 6
         static let todayValueGlow: CGFloat = 9
         static let todayGap: CGFloat = 18
         static let topRowGap: CGFloat = 6

@@ -30,7 +30,7 @@ enum PreviewRenderer {
         }
     }
 
-    /// No clock: a fixed phase, so the snapshots are reproducible.
+    /// Paused clocks on a fixed phase (`HUDMotion.restingPhase`), so the snapshots are reproducible.
     private static func render(_ variant: PreviewVariant, to url: URL) throws {
         let preferences = ConsolePreferences()
         let state = VisibleProjection.project(variant.state, visible: preferences.visibleProviders)
@@ -40,7 +40,7 @@ enum PreviewRenderer {
             actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,
             anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail
         )
-            .environment(\.hudPhase, variant.phase)
+            .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
             .environment(\.isSnapshot, true)
             .defaultAppStorage(appStorage(expandsInactiveGroup: variant.expandsInactiveGroup))
             .frame(width: variant.size.width, height: variant.size.height)

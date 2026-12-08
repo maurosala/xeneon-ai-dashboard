@@ -46,7 +46,6 @@ enum Theme {
         static let chartBaseline = cyan.opacity(Opacity.chartBaseline)
         /// Top of today's Claude bar.
         static let todayBarTop = Color.white
-        static let sweep = ice
 
         // Meaning
         static let claude = ice
@@ -110,8 +109,6 @@ enum Theme {
         static let codexBarBottom = 0.35
         static let codexBarTop = 0.9
         static let todayBarBottom = 0.5
-        static let sweep = 0.7
-        static let sweepGlow = 0.45
     }
 
     enum FontName {

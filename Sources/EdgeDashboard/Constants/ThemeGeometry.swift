@@ -70,6 +70,8 @@ extension Theme {
         static let gridMaskEndStop = 0.8
         static let gridLineWidth: CGFloat = 1
         static let scanBandHeight: CGFloat = 140
+        /// Center of the static scan band, as a fraction of the height (upper third, behind the zone headers).
+        static let scanBandPosition: CGFloat = 0.3
         /// Scanlines: one dark line of `scanlineThickness` every `scanlinePeriod` points (not scaled: a screen texture).
         static let scanlinePeriod: CGFloat = 3
         static let scanlineThickness: CGFloat = 1

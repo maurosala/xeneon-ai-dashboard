@@ -14,6 +14,26 @@ public enum DetailContent: Equatable, Sendable {
     case noProviders
 }
 
+/// What the detail shows, without its data: the detail content transitions only when this changes (another
+/// session, or the same session becoming or leaving a request), never on a refresh of the same content.
+public enum DetailContentKind: Hashable, Sendable {
+    case request(sessionID: String)
+    case session(sessionID: String)
+    case statistics
+    case noProviders
+}
+
+extension DetailContent {
+    public var kind: DetailContentKind {
+        switch self {
+        case .session(let session) where session.state.statusKind.isRequest: .request(sessionID: session.id)
+        case .session(let session): .session(sessionID: session.id)
+        case .statistics: .statistics
+        case .noProviders: .noProviders
+        }
+    }
+}
+
 public enum DetailSelection {
     /// `state` is the already projected state (`VisibleProjection`), so a pinned session of a hidden provider is simply
     /// absent. `visible` is the set the projection used: empty means `noProviders`. Visible providers with no sessions

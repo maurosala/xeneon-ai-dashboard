@@ -14,6 +14,7 @@ struct SessionsZone: View {
     var showsSettingsButton = true
 
     @AppStorage(ConsolePreferencesKeys.inactiveGroupExpanded) private var isInactiveExpanded = false
+    @Environment(\.reducesMotion) private var reducesMotion
 
     private var groups: SessionGroups { zones.groups }
 
@@ -33,7 +34,7 @@ struct SessionsZone: View {
                             count: groups.inactive.count, counts: groups.inactiveCounts,
                             isExpanded: isInactiveExpanded, scale: scale
                         ) {
-                            withAnimation(.easeOut(duration: Theme.Zones.transitionSeconds)) { isInactiveExpanded.toggle() }
+                            withAnimation(.hudEvent(reducesMotion: reducesMotion)) { isInactiveExpanded.toggle() }
                         }
                         if isInactiveExpanded { ForEach(groups.inactive) { row($0) } }
                     }

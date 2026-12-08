@@ -1,45 +1,32 @@
 import SwiftUI
 import DashboardCore
 
-/// The HUD backdrop: dark base with a radial glow from below, a drifting grid, a falling scan band and fixed
-/// scanlines. The static layers are separate views so they are not redrawn when the phase moves; the moving ones
-/// only change an offset. Only the base (color and glow) follows `baseFillOpacity`, for the translucent window.
-///
-/// The grid drifts about 0.05 pt a frame: its offset is snapped to whole device pixels, so the masked grid layer
-/// changes (and is re-rendered) only when it has moved a full pixel, and its 1-pt lines never land between pixels.
+/// The HUD backdrop, fully static (Global Constraints, "Animations (hybrid)"): dark base with a radial glow from
+/// below, a grid fading out from the middle, a scan band at a fixed height and scanlines. It reads no clock, so it
+/// is drawn again only when the size, the scale or `baseFillOpacity` change. Only the base (color and glow) follows
+/// `baseFillOpacity`, for the translucent window.
 struct HUDBackground: View {
     let size: CGSize
     let scale: CGFloat
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
-    @Environment(\.hudPhase) private var phase
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        let cell = CGFloat(HUDTiming.gridCell) * scale
-        let drift = snappedToPixels(CGFloat(phase.gridOffsetFraction) * cell - cell)
         let band = Theme.Backdrop.scanBandHeight * scale
         ZStack(alignment: .topLeading) {
             BackgroundGlow()
                 .opacity(baseFillOpacity)
-            GridLines(cell: cell)
-                .frame(width: size.width + cell, height: size.height + cell)
-                .offset(x: drift, y: drift)
-                .frame(width: size.width, height: size.height, alignment: .topLeading)
+            GridLines(cell: CGFloat(HUDTiming.gridCell) * scale)
                 .mask(GridMask())
                 .opacity(Theme.Opacity.gridLayer)
             ScanBand()
                 .frame(width: size.width, height: band)
-                .offset(y: CGFloat(phase.scanFraction) * (size.height + band) - band)
+                .offset(y: size.height * Theme.Backdrop.scanBandPosition - band / 2)
             Scanlines()
                 .opacity(Theme.Opacity.scanlines)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
         .allowsHitTesting(false)
-    }
-
-    private func snappedToPixels(_ points: CGFloat) -> CGFloat {
-        (points * displayScale).rounded() / displayScale
     }
 }
 

@@ -4,6 +4,7 @@ import DashboardCore
 /// One session on a glass panel: state diamond, title, provider tag, state text, last action, tags and time in state.
 /// Requests are amber and pulse (the one warm signal), ready answers green and static, errors coral; idle rows are
 /// dimmed. `isCompact` puts the state, action and tags on a second line (narrow zones). The pinned row is outlined.
+/// A change of state is animated (0.2 s); a request that just arrived glows once.
 struct SessionLine: View {
     let session: SessionSnapshot
     let now: Date
@@ -24,11 +25,14 @@ struct SessionLine: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassPanel(tone, scale: scale)
             .waitingPulse(kind.isRequest, scale: scale)
+            .arrivalGlow(session, now: now, scale: scale)
             .opacity(kind == .idle ? Theme.Opacity.idleRow : 1)
             .overlay { if isPinned { SelectionOutline(scale: scale) } }
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isPinned ? .isSelected : [])
+            // Keyed on the state kind, not on `since`: a refresh of the same state does not animate.
+            .eventAnimation(value: kind)
     }
 
     @ViewBuilder
