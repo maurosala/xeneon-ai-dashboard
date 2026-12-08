@@ -13,8 +13,11 @@ struct EdgeDashboardApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra(Copy.appName, systemImage: ShellSettings.menuBarSymbol) {
+        MenuBarExtra {
             MenuBarContent(controller: appDelegate.controller)
+        } label: {
+            Image(nsImage: MenuBarIcon.image)
+                .accessibilityLabel(Copy.appName)
         }
         Settings {
             SettingsView(controller: appDelegate.controller) { appDelegate.controller.settingsWindowAppeared($0) }

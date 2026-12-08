@@ -40,7 +40,6 @@ enum ShellSettings {
     static let anthropicLimitsKey = "readAnthropicLimits"
 
     // Menu bar
-    static let menuBarSymbol = "gauge.with.dots.needle.33percent"
     static let settingsShortcut = KeyboardShortcut(",", modifiers: .command)
     static let fullScreenShortcut = KeyboardShortcut("f", modifiers: [.control, .command])
 
