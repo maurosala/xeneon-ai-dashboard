@@ -2,9 +2,10 @@ import SwiftUI
 import DashboardCore
 
 /// The live dashboard: `DashboardView` on the visible providers' state. `AnimationGate` decides, once here, whether
-/// the local animation clocks run (`\.hudMotion`); the views below hold no clock of their own except the ring, the
-/// pulse and the ticker. Its base fill follows the appearance settings, shown solid while "Riduci trasparenza" is on;
-/// the accessibility options reach the views as `\.reduceTransparency`, `\.increaseContrast` and `\.reducesMotion`.
+/// the continuous animations run (`\.hudMotion`): the ring, the pulse and the ticker, replayed by Core Animation
+/// (`MotionLayer`); nothing in the SwiftUI tree ticks. Its base fill follows the appearance settings, shown solid
+/// while "Riduci trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency`,
+/// `\.increaseContrast` and `\.reducesMotion`.
 /// The console's controls act through `AppController.consoleActions`.
 struct DashboardScreen: View {
     /// The app-lifetime controller, which owns this screen's window: unowned, so the window does not retain it.

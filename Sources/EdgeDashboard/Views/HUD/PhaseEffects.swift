@@ -8,17 +8,15 @@ extension View {
     }
 }
 
-/// Breathing warm glow of a waiting row, on its own clock. The blurred layers are built once; each frame only
-/// changes the stack's opacity (`phase.pulse`), which just re-composites them.
+/// Breathing warm glow of a waiting row: the blurred glow is rendered once into a layer whose opacity Core
+/// Animation breathes (`MotionLayer`, `LayerMotion.pulse`). The layer reaches `Theme.Pulse.bleed` past the row, where
+/// the glow spills.
 struct WaitingPulse: View {
     let scale: CGFloat
 
     var body: some View {
-        let glow = PulseGlow(scale: scale)
-        HUDClock { phase in
-            glow.opacity(Theme.Pulse.restOpacity + (Theme.Pulse.peakOpacity - Theme.Pulse.restOpacity) * phase.pulse)
-        }
-        .allowsHitTesting(false)
+        MotionLayer(motion: .pulse, bleed: Theme.Pulse.bleed * scale, key: scale) { PulseGlow(scale: scale) }
+            .allowsHitTesting(false)
     }
 }
 

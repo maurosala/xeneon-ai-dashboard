@@ -2,7 +2,7 @@ import SwiftUI
 import DashboardCore
 
 /// The HUD backdrop, fully static (Global Constraints, "Animations (hybrid)"): dark base with a radial glow from
-/// below, a grid fading out from the middle, a scan band at a fixed height and scanlines. It reads no clock, so it
+/// below, a grid fading out from the middle, a scan band at a fixed height and scanlines. It reads no phase, so it
 /// is drawn again only when the size, the scale or `baseFillOpacity` change. Only the base (color and glow) follows
 /// `baseFillOpacity`, for the translucent window.
 struct HUDBackground: View {

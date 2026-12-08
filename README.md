@@ -140,10 +140,10 @@ Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra
 - **Sfocatura**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido, che per leggibilita' non scende sotto il 60% di opacita' (la finestra lo ricorda con una nota). Attiva solo con Semitrasparente.
 - **Animazioni**: `Vive` (predefinito) o `Statiche`.
   - Il fondo, la griglia, la banda di scansione, i pannelli e il grafico sono sempre fermi.
-  - Con `Vive` si muovono solo tre cose, ognuna con il proprio orologio a 20 fotogrammi al secondo: la rotazione degli anelli delle quote, la pulsazione arancio delle righe che aspettano te e il ticker in basso.
+  - Con `Vive` si muovono solo tre cose: la rotazione degli anelli delle quote, la pulsazione arancio delle righe che aspettano te e il ticker in basso. Le muove Core Animation (a 20 fotogrammi al secondo), non SwiftUI: l'app non ridisegna nulla a ogni fotogramma.
   - I cambiamenti (una riga che cambia stato, il valore di un anello, il dettaglio che passa a un'altra sessione, una richiesta appena arrivata che si illumina una volta) hanno una transizione di 0,2 s; l'aggiornamento ogni 5 s non anima nulla se non cambia un valore.
   - Le animazioni continue si fermano con `Statiche`, con la finestra coperta o nascosta, con gli schermi spenti e con "Riduci movimento" di macOS; con "Riduci movimento" spariscono anche le transizioni.
-  - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 14% di CPU con `Vive`, sotto l'1% con `Statiche`. L'obiettivo e' sotto il 5%: con `Vive` non e' ancora raggiunto, quindi su un Mac sempre acceso conviene `Statiche`.
+  - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Vive` sia con `Statiche` (obiettivo: sotto il 5%). Con `Vive` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava circa 20 punti in piu' che con `Statiche`. Su un Mac sempre acceso `Statiche` resta la scelta piu' leggera.
 
 Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cambiare la preferenza salvata), "Aumenta contrasto" rinforza bordi e testi.
 

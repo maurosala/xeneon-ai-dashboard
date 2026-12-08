@@ -2,7 +2,7 @@ import Foundation
 import DashboardCore
 
 /// The appearance settings shown in the settings window, saved in UserDefaults (`AppearanceSettingsStorage`).
-/// Every change is saved and handed to `onChange`, which applies it to the dashboard window and the clock.
+/// Every change is saved and handed to `onChange`, which applies it to the dashboard window and the animations.
 @MainActor
 @Observable
 final class AppearanceStore {

@@ -9,7 +9,7 @@ public struct HUDPhase: Equatable, Sendable {
 
     public init(elapsed: TimeInterval) { self.elapsed = elapsed }
 
-    /// The still frame: the clocks are paused (or a preview).
+    /// The still frame: the animations are paused (or a preview).
     public static let still = HUDPhase(elapsed: 0)
 
     public var tickRotationDegrees: Double { cycle(HUDTiming.tickRingPeriod) * Self.fullTurnDegrees }

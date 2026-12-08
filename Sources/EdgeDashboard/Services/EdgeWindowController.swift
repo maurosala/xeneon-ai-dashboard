@@ -7,7 +7,7 @@ import DashboardCore
 /// whose frame is remembered under `ShellSettings.windowAutosaveName`; it can go full screen. Closing it only hides
 /// it. `.floating`: the same window at `ShellSettings.floatingWindowLevel`; placing it never activates the app (no
 /// focus stealing), and full screen drops it to the normal level until it exits.
-/// `animationGate` follows this window's visibility, so the HUD clock stops while it cannot be seen.
+/// `animationGate` follows this window's visibility, so the HUD animations stop while it cannot be seen.
 /// The appearance (solid or translucent, blur) is kept across mode switches and full screen.
 @MainActor
 final class EdgeWindowController {

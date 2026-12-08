@@ -3,7 +3,7 @@ import DashboardCore
 
 /// The whole dashboard: the HUD background, the top bar, the layout picked from the available size (spec §5) and,
 /// along the bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only; the
-/// ring, the pulse and the ticker animate on their own local clocks (`HUDClock`). Whether the medium / narrow detail
+/// ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether the medium / narrow detail
 /// is open is view state: a row tap or STATISTICHE opens it, ✕ or "‹ Sessioni" closes it (the selection itself lives
 /// in `DashboardViewModel`).
 struct DashboardView: View {

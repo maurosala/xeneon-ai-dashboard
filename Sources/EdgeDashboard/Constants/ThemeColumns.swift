@@ -36,6 +36,9 @@ extension Theme {
         static let peakOpacity = 1.0
         /// The one-shot glow of a request row that just arrived, over its pulse: as strong again as the peak.
         static let arrivalPeakOpacity = 1.0
+        /// How far the glow spills past the row: half the outer stroke plus three blur radii (where a Gaussian blur
+        /// has faded out). The pulse layer reaches this far, so its snapshot does not cut the glow.
+        static let bleed: CGFloat = outerWidth / 2 + 3 * outerRadius
     }
 
     /// Token chart and the text under it.

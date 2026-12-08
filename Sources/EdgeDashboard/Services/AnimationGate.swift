@@ -1,7 +1,7 @@
 import AppKit
 import DashboardCore
 
-/// Decides whether the local HUD clocks run (`AnimationPolicy`): only while the dashboard window is visible, the
+/// Decides whether the continuous animations run (`AnimationPolicy`): only while the dashboard window is visible, the
 /// screens are awake, "Riduci movimento" is off and the animation style is live. Its observers are the app's only
 /// ones for these inputs, so it also shares them:
 ///
@@ -18,7 +18,8 @@ final class AnimationGate {
         didSet { update() }
     }
     private(set) var isAnimating = false
-    /// When the clocks last started. Phases count from here, so a resumed clock starts at rest, like the still frame.
+    /// When the animations last started. Phases count from here, so resumed animations start at rest, like the still
+    /// frame.
     private(set) var startedAt = Date()
     /// Views read it (through `DashboardScreen`'s environment values).
     private(set) var accessibility = AccessibilityOptions.current {

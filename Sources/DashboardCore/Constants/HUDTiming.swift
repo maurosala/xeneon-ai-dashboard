@@ -1,19 +1,19 @@
 import Foundation
 
-/// Animation periods (seconds), clock rates and event durations of the holographic HUD (Global Constraints,
-/// "Animations (hybrid)"): only the ring rotation, the waiting pulse and the ticker move continuously, each on its
-/// own clock; everything else changes only through a short event transition.
+/// Animation periods (seconds), keyframes and event durations of the holographic HUD (Global Constraints,
+/// "Animations (hybrid)"): only the ring rotation, the waiting pulse and the ticker move continuously, replayed by
+/// Core Animation in the render server (Ruling R10); everything else changes only through a short event transition.
 public enum HUDTiming {
     public static let tickRingPeriod: TimeInterval = 24
     public static let segmentRingPeriod: TimeInterval = 40
     public static let pulsePeriod: TimeInterval = 1.8
     public static let tickerPeriod: TimeInterval = 40
 
-    /// Rate of every local animation clock (pulse, ticker).
-    public static let framesPerSecond: Double = 20
-    /// Rate of the ring rotation clock. The rings turn slowly (a tick every 24 s, segments every 40 s), so 10 fps
-    /// looks the same; lowered from 20 after the release build measured above the 5% CPU budget (Task 8 report).
-    public static let ringFramesPerSecond: Double = 10
+    /// Frame rate of the continuous animations (Global Constraints: 20 fps). Core Animation would otherwise replay
+    /// them at the display's refresh rate (up to 120 Hz), which costs the window server, not the app.
+    public static let framesPerSecond: Float = 20
+    /// Keyframes of one pulse period for the render-server animation: enough for a smooth cosine.
+    public static let pulseKeyframeCount = 36
 
     /// Event transitions: a row changing state, a ring value, the detail content, the detail overlay, the group
     /// disclosure.

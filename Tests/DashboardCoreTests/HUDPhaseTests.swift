@@ -49,3 +49,39 @@ import Testing
     #expect(snapshot.phase(at: Date()) == peak)
     #expect(abs(snapshot.phase(at: .distantFuture).pulse - 1) < 0.001)
 }
+
+@Test func motionElapsedNeverRunsBackwards() {
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let motion = HUDMotion(isAnimating: true, startedAt: start)
+    #expect(motion.elapsed(at: start.addingTimeInterval(2.5)) == 2.5)
+    #expect(motion.elapsed(at: start.addingTimeInterval(-1)) == 0)
+}
+
+@Test func cyclesStartAtRestAndEndOneWholeTurnOrCopyLater() {
+    #expect(HUDCycle.tickRotation.keyframes == [0, 360])
+    #expect(HUDCycle.segmentRotation.keyframes == [0, -360])
+    #expect(HUDCycle.ticker.keyframes == [0, 1])
+    for cycle in HUDCycle.allCases {
+        #expect(cycle.keyframes.first == cycle.value(at: .still))
+        #expect(cycle.keyframes.count == cycle.keyframeCount + 1)
+    }
+}
+
+@Test func pulseKeyframesFollowThePhaseAndLoop() {
+    let frames = HUDCycle.pulse.keyframes
+    #expect(frames.count == HUDTiming.pulseKeyframeCount + 1)
+    #expect(abs(frames[HUDTiming.pulseKeyframeCount / 2] - 1) < 0.001)
+    #expect(abs(frames.last! - frames.first!) < 0.001)
+    for (step, value) in frames.enumerated() {
+        let elapsed = HUDTiming.pulsePeriod * Double(step) / Double(HUDTiming.pulseKeyframeCount)
+        #expect(abs(value - HUDPhase(elapsed: elapsed).pulse) < 0.000_001)
+    }
+}
+
+@Test func cycleValueAtAPhaseMatchesHUDPhase() {
+    let phase = HUDPhase(elapsed: 6)
+    #expect(HUDCycle.tickRotation.value(at: phase) == phase.tickRotationDegrees)
+    #expect(HUDCycle.segmentRotation.value(at: phase) == phase.segmentRotationDegrees)
+    #expect(HUDCycle.pulse.value(at: phase) == phase.pulse)
+    #expect(HUDCycle.ticker.value(at: phase) == phase.tickerFraction)
+}

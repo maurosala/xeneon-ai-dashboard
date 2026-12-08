@@ -4,8 +4,8 @@ import DashboardCore
 /// Limit gauge ring: a rotating crown of ticks, counter-rotating inner segments, a glowing progress arc on a faint
 /// track and the value in the center with its unit ("5H") below; an empty value leaves the unit alone. Mockup
 /// geometry (`Theme.Ring`) scaled so the 190-point box becomes `box` points; the frame includes the ticks that
-/// reach past the box, so nothing clips. The two rotating layers share one local clock
-/// (`HUDTiming.ringFramesPerSecond`); the arc moves only on a value change (event transition).
+/// reach past the box, so nothing clips. The crown and the segments turn on Core Animation (`MotionLayer`); the arc
+/// moves only on a value change (event transition).
 struct HUDRing: View {
     let fraction: Double
     let value: String
@@ -20,13 +20,10 @@ struct HUDRing: View {
 
     var body: some View {
         let extent = Theme.Ring.extent * factor
-        let ticks = ticks, segments = segments
         ZStack {
-            HUDClock(framesPerSecond: HUDTiming.ringFramesPerSecond) { phase in
-                ZStack {
-                    ticks.rotationEffect(.degrees(phase.tickRotationDegrees))
-                    segments.rotationEffect(.degrees(phase.segmentRotationDegrees))
-                }
+            MotionLayer(motion: .rotation(.tickRotation), key: RingLayerKey(color: color, factor: factor)) { ticks }
+            MotionLayer(motion: .rotation(.segmentRotation), key: RingLayerKey(color: color, factor: factor)) {
+                segments
             }
             progress
                 .eventAnimation(value: fraction)
@@ -79,4 +76,10 @@ struct HUDRing: View {
         .minimumScaleFactor(Theme.Ring.valueMinimumScale)
         .frame(width: 2 * Theme.Ring.segmentRadius * factor)
     }
+}
+
+/// What a ring's rotating layers look like: their snapshot is redrawn only when this changes.
+private struct RingLayerKey: Hashable {
+    let color: Color
+    let factor: CGFloat
 }

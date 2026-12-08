@@ -15,9 +15,9 @@ final class AppController {
 
     let viewModel = DashboardViewModel()
     let usagePoller: AnthropicUsagePoller
-    /// Runs the HUD clock only while the dashboard can be seen and the animations are live.
+    /// Runs the HUD animations only while the dashboard can be seen and the animations are live.
     let animationGate = AnimationGate()
-    /// The settings window edits it; changes reach the window and the clock at once.
+    /// The settings window edits it; changes reach the window and the animations at once.
     let appearance = AppearanceStore()
     /// The settings window edits it; changes reach the dashboard at once.
     let preferences = ConsolePreferencesStore()
