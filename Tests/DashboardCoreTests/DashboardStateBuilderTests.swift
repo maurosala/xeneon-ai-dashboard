@@ -84,12 +84,13 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     let store = try UsageStore(inMemory: ())
     let sessions = [
         session("1", .waiting(.permission, since: now)),
-        session("2", .waiting(.finished, since: now)),
+        session("2", .ready(since: now)),
         session("3", .working(since: now)),
         session("4", .idle(since: now)),
     ]
     let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: sessions, now: now)
-    #expect(state.waitingCount == 2)
+    #expect(state.waitingCount == 1)
+    #expect(state.readyCount == 1)
     #expect(state.workingCount == 1)
     #expect(state.sessions == sessions)
     #expect(state.ingestionError == nil)
@@ -123,4 +124,30 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 
     let noIdle = DashboardStateBuilder.build(sessions: Array(sessions.prefix(2)), figures: figures, now: now)
     #expect(noIdle.headerCounts(for: .notWaiting) == [SessionCount(.working, 1)])
+}
+
+@Test func sortOrderWaitingReadyWorkingIdle() throws {
+    let store = try UsageStore(inMemory: ())
+    let sessions = [
+        session("idle", .idle(since: now)),
+        session("working", .working(since: now)),
+        session("failed", .failed(since: now.addingTimeInterval(-5))),
+        session("ready", .ready(since: now)),
+        session("waitNew", .waiting(.question, since: now)),
+        session("waitOld", .waiting(.permission, since: now.addingTimeInterval(-60))),
+        session("unknown", .unknown(since: now.addingTimeInterval(-9))),
+    ]
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: sessions, now: now)
+    #expect(state.sessions.map(\.sessionId) == ["waitOld", "waitNew", "ready", "working", "idle", "failed", "unknown"])
+    #expect(state.waitingCount == 2)
+    #expect(state.readyCount == 1)
+    #expect(state.workingCount == 1)
+}
+
+@Test func snapshotNewFieldsDefault() {
+    let snapshot = session("1", .idle(since: now))
+    #expect(snapshot.liveness == .unknown)
+    #expect(snapshot.freshness == .fresh)
+    #expect(snapshot.name == nil && snapshot.cwd == nil && snapshot.pid == nil)
+    #expect(!snapshot.waitObservedOnly)
 }

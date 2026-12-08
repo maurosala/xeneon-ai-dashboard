@@ -54,7 +54,8 @@ struct SessionRow: View {
         switch session.state {
         case .waiting(let reason, _): Copy.waitDetail(reason, lastAction: session.lastAction)
         case .working: session.lastAction ?? ""
-        case .idle: session.lastAction ?? Copy.idle
+        case .ready: session.lastAction ?? Copy.readyAnswer
+        case .idle, .failed, .unknown: session.lastAction ?? Copy.idle
         }
     }
 }
@@ -77,7 +78,7 @@ private struct StatusDiamond: View {
         case .working:
             Diamond().fill(Theme.Palette.working)
                 .shadow(color: Theme.Palette.working, radius: Theme.Row.workingGlow * scale)
-        case .idle:
+        case .ready, .idle, .failed, .unknown:
             Diamond().strokeBorder(Theme.Palette.idle, lineWidth: Theme.Row.idleDiamondBorder * scale)
         }
     }

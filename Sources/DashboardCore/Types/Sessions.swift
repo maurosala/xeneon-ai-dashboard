@@ -1,15 +1,35 @@
 import Foundation
 
+/// Why a session is blocked on the user. "Finished" is not a wait: it is `SessionState.ready`.
 public enum WaitReason: String, Codable, Sendable {
     case permission
     case question
-    case finished
+    case sandbox
+    case dialog
 }
 
-public enum SessionState: Equatable, Sendable, Codable {
+public enum SessionState: Equatable, Sendable {
+    /// Blocked on the user: a permission, an answer, a sandbox request or a dialog.
     case waiting(WaitReason, since: Date)
     case working(since: Date)
+    /// The turn is over and the answer is waiting to be read; not blocked on the user.
+    case ready(since: Date)
     case idle(since: Date)
+    case failed(since: Date)
+    case unknown(since: Date)
+}
+
+/// Whether the process behind a session is known to be running.
+public enum Liveness: Equatable, Sendable {
+    case processAlive(pid: Int32, startedAt: Date)
+    case noProcess(since: Date)
+    case unknown
+}
+
+/// Whether the data of a session is current or comes from a source that stopped answering.
+public enum SessionFreshness: Equatable, Sendable {
+    case fresh
+    case stale(lastReceivedAt: Date)
 }
 
 public struct SessionEvent: Equatable, Sendable {
@@ -51,15 +71,32 @@ public struct SessionSnapshot: Equatable, Identifiable, Sendable {
     public let project: String
     public let state: SessionState
     public let lastAction: String?
+    public let liveness: Liveness
+    public let freshness: SessionFreshness
+    public let name: String?
+    public let cwd: String?
+    /// True when the session was first seen already waiting: how long it waited is unknown.
+    public let waitObservedOnly: Bool
+    public let pid: Int32?
 
     public var id: String { "\(provider.rawValue):\(sessionId)" }
 
-    public init(provider: Provider, sessionId: String, project: String, state: SessionState, lastAction: String?) {
+    public init(
+        provider: Provider, sessionId: String, project: String, state: SessionState, lastAction: String?,
+        liveness: Liveness = .unknown, freshness: SessionFreshness = .fresh, name: String? = nil,
+        cwd: String? = nil, waitObservedOnly: Bool = false, pid: Int32? = nil
+    ) {
         self.provider = provider
         self.sessionId = sessionId
         self.project = project
         self.state = state
         self.lastAction = lastAction
+        self.liveness = liveness
+        self.freshness = freshness
+        self.name = name
+        self.cwd = cwd
+        self.waitObservedOnly = waitObservedOnly
+        self.pid = pid
     }
 }
 
@@ -67,10 +104,12 @@ extension SessionState {
     /// When the session entered its current state.
     public var since: Date {
         switch self {
-        case .waiting(_, let since), .working(let since), .idle(let since): since
+        case .waiting(_, let since), .working(let since), .ready(let since),
+             .idle(let since), .failed(let since), .unknown(let since): since
         }
     }
 
+    /// Blocked on the user (a permission, an answer, a sandbox request or a dialog); a ready answer is not a wait.
     public var isWaiting: Bool {
         if case .waiting = self { true } else { false }
     }
@@ -83,9 +122,8 @@ extension SessionState {
         if case .idle = self { true } else { false }
     }
 
-    /// Waiting for a permission or an answer: the session is blocked on the user (not merely finished).
-    public var isBlockedOnUser: Bool {
-        if case .waiting(let reason, _) = self { reason != .finished } else { false }
+    public var isReady: Bool {
+        if case .ready = self { true } else { false }
     }
 }
 
@@ -118,5 +156,103 @@ public struct SessionCount: Equatable, Sendable {
     public init(_ kind: Kind, _ value: Int) {
         self.kind = kind
         self.value = value
+    }
+}
+
+/// Same wire shape as the compiler-synthesized coding of the first model (`{"waiting":{"_0":"permission","since":1}}`),
+/// so saved files keep loading. A stored `waiting(finished)` (the old "finished" wait) decodes as `ready`.
+extension SessionState: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case waiting, working, ready, idle, failed, unknown
+    }
+
+    private enum WaitingKeys: String, CodingKey {
+        case reason = "_0"
+        case since
+    }
+
+    private enum SinceKeys: String, CodingKey {
+        case since
+    }
+
+    private static let legacyFinishedReason = "finished"
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if container.contains(.waiting) {
+            let nested = try container.nestedContainer(keyedBy: WaitingKeys.self, forKey: .waiting)
+            let since = try nested.decode(Date.self, forKey: .since)
+            let raw = try nested.decode(String.self, forKey: .reason)
+            if raw == Self.legacyFinishedReason {
+                self = .ready(since: since)
+            } else if let reason = WaitReason(rawValue: raw) {
+                self = .waiting(reason, since: since)
+            } else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .reason, in: nested, debugDescription: "Unknown wait reason \(raw)"
+                )
+            }
+            return
+        }
+        let builders: [(CodingKeys, (Date) -> SessionState)] = [
+            (.working, { .working(since: $0) }), (.ready, { .ready(since: $0) }), (.idle, { .idle(since: $0) }),
+            (.failed, { .failed(since: $0) }), (.unknown, { .unknown(since: $0) }),
+        ]
+        for (key, build) in builders where container.contains(key) {
+            let nested = try container.nestedContainer(keyedBy: SinceKeys.self, forKey: key)
+            self = build(try nested.decode(Date.self, forKey: .since))
+            return
+        }
+        throw DecodingError.dataCorrupted(
+            .init(codingPath: decoder.codingPath, debugDescription: "Unknown session state")
+        )
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .waiting(let reason, let since):
+            var nested = container.nestedContainer(keyedBy: WaitingKeys.self, forKey: .waiting)
+            try nested.encode(reason, forKey: .reason)
+            try nested.encode(since, forKey: .since)
+        case .working(let since): try encodeSince(since, key: .working, in: &container)
+        case .ready(let since): try encodeSince(since, key: .ready, in: &container)
+        case .idle(let since): try encodeSince(since, key: .idle, in: &container)
+        case .failed(let since): try encodeSince(since, key: .failed, in: &container)
+        case .unknown(let since): try encodeSince(since, key: .unknown, in: &container)
+        }
+    }
+
+    private func encodeSince(
+        _ since: Date, key: CodingKeys, in container: inout KeyedEncodingContainer<CodingKeys>
+    ) throws {
+        var nested = container.nestedContainer(keyedBy: SinceKeys.self, forKey: key)
+        try nested.encode(since, forKey: .since)
+    }
+}
+
+extension SessionSnapshot {
+    /// Display order: waiting (oldest first), ready, working, then idle/failed/unknown (most recent first).
+    public static func isOrderedBefore(_ lhs: SessionSnapshot, _ rhs: SessionSnapshot) -> Bool {
+        let lRank = lhs.state.sortRank
+        let rRank = rhs.state.sortRank
+        if lRank != rRank { return lRank < rRank }
+        let lDate = lhs.state.since
+        let rDate = rhs.state.since
+        if lDate != rDate { return lRank == SessionState.waitingRank ? lDate < rDate : lDate > rDate }
+        return lhs.id < rhs.id
+    }
+}
+
+extension SessionState {
+    static let waitingRank = 0
+
+    var sortRank: Int {
+        switch self {
+        case .waiting: Self.waitingRank
+        case .ready: 1
+        case .working: 2
+        case .idle, .failed, .unknown: 3
+        }
     }
 }

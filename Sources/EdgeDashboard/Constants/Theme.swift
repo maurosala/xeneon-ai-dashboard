@@ -49,6 +49,7 @@ enum Theme {
         // Meaning
         static let claude = ice
         static let codex = violet
+        static let antigravity = Color(red: 0x6D / 255, green: 0xE3 / 255, blue: 0xD0 / 255)
         static let working = cyan
         static let waiting = hot
         /// Outline of the idle diamond; the whole idle row is drawn at `Opacity.idleRow`.
@@ -58,6 +59,7 @@ enum Theme {
             switch provider {
             case .claude: claude
             case .codex: codex
+            case .antigravity: antigravity
             }
         }
     }

@@ -17,6 +17,7 @@ enum Copy {
     static let resetDone = "reset avvenuto"
     static let noSessions = "Nessuna sessione"
     static let idle = "ferma"
+    static let readyAnswer = "risposta pronta"
     static let separator = " · "
     /// Between a section title and its counts: "Sessioni // 2 aspettano te".
     static let labelSeparator = " // "
@@ -61,6 +62,7 @@ enum Copy {
         switch provider {
         case .claude: "Claude"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
         }
     }
 
@@ -109,7 +111,8 @@ enum Copy {
         switch reason {
         case .permission: "chiede permesso"
         case .question: "ha una domanda"
-        case .finished: "ha finito"
+        case .sandbox: "chiede accesso sandbox"
+        case .dialog: "ha un dialogo aperto"
         }
     }
 

@@ -25,7 +25,7 @@ enum PreviewData {
 
     static let sessions: [SessionSnapshot] = [
         session(.claude, "worker.zero-parser", .waiting(.permission, since: ago(6 * minute)), "Bash npm test"),
-        session(.claude, "proqot.com", .waiting(.finished, since: ago(2 * minute)), nil),
+        session(.claude, "proqot.com", .ready(since: ago(2 * minute)), nil),
         session(.claude, "tacticalwasp.com", .working(since: ago(minute)), "WebSearch"),
         session(.codex, "pdf-order-reader", .working(since: ago(3 * minute)), "running tests"),
         session(.claude, "libro-prevenzione-bimbi", .working(since: ago(14 * minute)), "Edit capitolo-04.md"),

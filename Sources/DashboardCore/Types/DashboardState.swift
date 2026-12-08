@@ -3,6 +3,7 @@ public struct DashboardState: Equatable, Sendable {
     public let sessions: [SessionSnapshot]
     public let waitingCount: Int
     public let workingCount: Int
+    public let readyCount: Int
     public let daily: [DailyTokens]
     public let todayTotal: Int
     public let topProjectsToday: [ProjectShare]
@@ -13,6 +14,7 @@ public struct DashboardState: Equatable, Sendable {
         sessions: [SessionSnapshot],
         waitingCount: Int,
         workingCount: Int,
+        readyCount: Int = 0,
         daily: [DailyTokens],
         todayTotal: Int,
         topProjectsToday: [ProjectShare],
@@ -22,6 +24,7 @@ public struct DashboardState: Equatable, Sendable {
         self.sessions = sessions
         self.waitingCount = waitingCount
         self.workingCount = workingCount
+        self.readyCount = readyCount
         self.daily = daily
         self.todayTotal = todayTotal
         self.topProjectsToday = topProjectsToday
@@ -52,7 +55,7 @@ extension DashboardState {
     /// The same state with a different ingestion error.
     public func withIngestionError(_ error: String?) -> DashboardState {
         DashboardState(
-            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount,
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error
         )
     }

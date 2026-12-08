@@ -95,7 +95,7 @@ struct SessionStateMachineTests {
 
     @Test func heartbeatAfterStopDoesNotResurrectWork() {
         let machine = machine(event(.promptSubmitted), event(.stopped, at: 1), event(.heartbeat, at: 2))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.state == .waiting(.finished, since: t0.addingTimeInterval(1)))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.state == .ready(since: t0.addingTimeInterval(1)))
     }
 
     @Test func pruneDropsSessionsThatNoLongerShowAndKeepsUnexpiredWaits() {
@@ -122,7 +122,7 @@ struct SessionStateMachineTests {
 
     @Test func finishedWaitBecomesIdleAfterTwoHours() {
         let machine = machine(event(.stopped))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(119 * 60)).first?.state == .waiting(.finished, since: t0))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(119 * 60)).first?.state == .ready(since: t0))
         let later = machine.snapshots(at: t0.addingTimeInterval(121 * 60)).first?.state
         #expect(later == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
     }
@@ -161,7 +161,7 @@ struct SessionStateMachineTests {
 
     @Test func equalTimestampsAreApplied() {
         let machine = machine(event(.toolStarted("Edit"), at: 10), event(.stopped, at: 10))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(11)).first?.state == .waiting(.finished, since: t0.addingTimeInterval(10)))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(11)).first?.state == .ready(since: t0.addingTimeInterval(10)))
     }
 
     @Test func lastActionFollowsToolsAndIsKeptWhenEventHasNone() {
@@ -235,7 +235,7 @@ struct SessionStateMachineTests {
     @Test func finishedThenIdleNotificationStaysFinishedAndExpires() {
         let machine = machine(event(.toolStarted("Edit")), event(.stopped), event(.notification(.question), at: 60))
         let early = machine.snapshots(at: t0.addingTimeInterval(61)).first
-        #expect(early?.state == .waiting(.finished, since: t0))
+        #expect(early?.state == .ready(since: t0))
         #expect(early?.lastAction == "Edit")
         #expect(machine.snapshots(at: t0.addingTimeInterval(2 * 3600 + 60)).first?.state
             == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
@@ -256,5 +256,31 @@ struct SessionStateMachineTests {
         let machine = machine(event(.promptSubmitted))
         let state = machine.snapshots(at: t0.addingTimeInterval(AppConstants.workingIdleExpiry)).first?.state
         #expect(state == .idle(since: t0.addingTimeInterval(AppConstants.workingIdleExpiry)))
+    }
+
+    @Test func stopMakesSessionReadyNotWaiting() {
+        let machine = machine(event(.promptSubmitted), event(.stopped, at: 5))
+        let snapshots = machine.snapshots(at: t0.addingTimeInterval(6))
+        #expect(snapshots.first?.state == .ready(since: t0.addingTimeInterval(5)))
+        let state = DashboardStateBuilder.build(
+            sessions: snapshots, figures: ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:]),
+            now: t0.addingTimeInterval(6)
+        )
+        #expect(state.waitingCount == 0)
+        #expect(state.readyCount == 1)
+    }
+
+    @Test func readyExpiresToIdleAfterTwoHours() {
+        let machine = machine(event(.stopped))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry - 1)).first?.state == .ready(since: t0))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
+            == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+
+    @Test func sandboxAndDialogNotificationsWait() {
+        for reason in [WaitReason.sandbox, .dialog] {
+            let snapshot = machine(event(.notification(reason))).snapshots(at: t0.addingTimeInterval(1)).first
+            #expect(snapshot?.state == .waiting(reason, since: t0))
+        }
     }
 }
