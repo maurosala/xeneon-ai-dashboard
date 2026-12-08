@@ -10,8 +10,9 @@ import Foundation
 /// - `rebuild(now:)`: recomputes the state from what is already known — session expiry, limits, statistics —
 ///   without reading the sources. Cheap: meant for the clock tick; it reads the archive only on a day rollover.
 /// - Statistics and limits are cached (`ArchiveFiguresCache`) and re-read only after a pass that stored new rows
-///   or limits, by the first state computed after it. While a pass runs, states use the figures already cached
-///   (none before the first pass): a half-imported archive is never shown or cached.
+///   or limits, by the first state computed after it. While a pass runs, states use the figures already cached, so a
+///   half-imported archive is never shown or cached. The first pass reads them right before it starts: on a restart
+///   the archive is whole and its figures show at once; on a first launch it is empty and cheap to read.
 /// - Ingestion errors never throw: they end up, summarized, in `DashboardState.ingestionError` and stay there
 ///   (also in rebuilt states) until a refresh succeeds. Only a failing archive query throws.
 /// - Session state persistence: offsets are stored, so events already read are never read again. The state machine
@@ -155,6 +156,7 @@ public actor DashboardEngine {
     /// One ingestion pass: its events go to the session state machine, what it stored to the next figures read.
     /// The actor is free while the pass runs.
     public func ingest(now: Date, scope: IngestionScope = .all) async {
+        readFiguresBeforeFirstPass(now: now)
         passesInFlight += 1
         let pass = await ingestion.run(scope)
         passesInFlight -= 1
@@ -171,6 +173,17 @@ public actor DashboardEngine {
         sessions.prune(at: now)
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         record(pass.changes)
+    }
+
+    /// Nothing cached and no pass writing the archive: it is consistent, so its figures are read now, to be shown
+    /// while the pass runs. A failure leaves the cache empty (the pass and the next state read again).
+    private func readFiguresBeforeFirstPass(now: Date) {
+        guard passesInFlight == 0, figures.cached == nil else { return }
+        do {
+            _ = try figures.figures(now: now)
+        } catch {
+            log("archive figures before the first pass: \(ErrorText.short(error))")
+        }
     }
 
     private func record(_ changes: ArchiveChanges) {

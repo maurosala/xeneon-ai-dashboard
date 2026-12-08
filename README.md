@@ -63,7 +63,7 @@ Lo script, nell'ordine:
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
 Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
 
-Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito. Dopo, ogni aggiornamento legge solo le righe nuove.
+Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
 
 ## Disinstallare
 

@@ -490,8 +490,14 @@ private struct AgentsReadFailure: Error {}
         let started = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         let passReleased = Mutex(false)
+        // An archive from an earlier run: its figures show during the pass.
+        let store = try UsageStore(inMemory: ())
+        try store.insert([UsageRecord(
+            id: "earlier", provider: .claude, sessionId: "old", project: "p", timestamp: now.addingTimeInterval(-120),
+            tokens: TokenUsage(output: 42)
+        )])
         let engine = DashboardEngine(
-            paths: box.paths, store: try UsageStore(inMemory: ()), calendar: Calendar(identifier: .gregorian),
+            paths: box.paths, store: store, calendar: Calendar(identifier: .gregorian),
             log: { _ in }, willRunPass: {
                 started.signal()
                 release.wait()
@@ -512,7 +518,8 @@ private struct AgentsReadFailure: Error {}
 
         #expect(!passReleased.withLock { $0 })
         #expect(during.sessions.map(\.sessionId) == ["s1"])
-        #expect(during.daily.isEmpty)
+        #expect(during.daily.count == AppConstants.statsDays)
+        #expect(during.todayTotal == 42)
         release.signal()
         let after = try await refresh.value
         #expect(Set(after.sessions.map(\.sessionId)) == ["s1", "hooked"])
