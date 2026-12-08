@@ -170,7 +170,7 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
     @Test func refreshShowsRecentSessionsAndDropsHistoricalOnes() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
-        // A permission request never expires: without the history filter this two-day-old one would show.
+        // Without the history filter this two-day-old permission request would be replayed into the state.
         try box.appendHookEvents([
             permissionLine(session: "ancient", at: now.addingTimeInterval(-2 * AppConstants.recentSessionWindow)),
             permissionLine(session: "fresh", at: now.addingTimeInterval(-60)),
