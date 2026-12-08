@@ -1,0 +1,50 @@
+import Foundation
+
+/// Fixed values for the Claude Code integration: hook lines, status-line stdin, settings.json and the CLI.
+public enum ClaudeIntegrationKeys {
+    // CLI subcommands
+    public static let hookSubcommand = "hook"
+    public static let statusLineSubcommand = "statusline"
+    public static let installSubcommand = "install"
+    public static let uninstallSubcommand = "uninstall"
+
+    // Lines appended to hook-events.jsonl
+    static let lineTimestamp = "ts"
+    static let lineEvent = "event"
+    static let linePayload = "payload"
+    static let lineSeparator: UInt8 = 0x0A
+
+    // Hook payload
+    static let permissionKeyword = "permission"
+
+    // Status-line stdin and the saved claude-limits.json
+    static let rateLimits = "rate_limits"
+    static let observedAt = "observed_at"
+    static let fiveHourWindow = "five_hour"
+    static let sevenDayWindow = "seven_day"
+    static let usedPercentage = "used_percentage"
+    static let resetsAt = "resets_at"
+
+    // settings.json
+    static let hooks = "hooks"
+    static let statusLine = "statusLine"
+    static let type = "type"
+    static let command = "command"
+    static let timeout = "timeout"
+    static let padding = "padding"
+    static let commandType = "command"
+    static let hookTimeoutSeconds = 5
+    static let settingsBackupSuffix = ".edge-dashboard.bak"
+
+    // Original status-line command
+    static let shellPath = "/bin/sh"
+    static let shellCommandFlag = "-c"
+    static let statusLineTimeout: TimeInterval = 2
+    static let statusLineKillGrace: TimeInterval = 0.2
+    static let shellQuote = "'"
+    static let shellEscapedQuote = #"'\''"#
+
+    // Test-only overrides, read by `SourcePaths.resolved(environment:)`
+    static let dataDirEnvironmentKey = "EDGE_DASHBOARD_DATA_DIR"
+    static let claudeSettingsEnvironmentKey = "EDGE_DASHBOARD_CLAUDE_SETTINGS"
+}

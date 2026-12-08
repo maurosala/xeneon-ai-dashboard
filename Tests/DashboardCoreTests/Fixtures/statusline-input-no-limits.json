@@ -1,0 +1,26 @@
+{
+  "hook_event_name": "Status",
+  "session_id": "11111111-aaaa-4bbb-8ccc-000000000001",
+  "transcript_path": "/Users/example/.claude/projects/-Users-example-dev-chat-anomaleet-com/11111111-aaaa-4bbb-8ccc-000000000001.jsonl",
+  "cwd": "/Users/example/dev/chat.anomaleet.com",
+  "model": {
+    "id": "claude-opus-5-5",
+    "display_name": "Opus"
+  },
+  "workspace": {
+    "current_dir": "/Users/example/dev/chat.anomaleet.com",
+    "project_dir": "/Users/example/dev/chat.anomaleet.com"
+  },
+  "version": "2.4.0",
+  "output_style": {
+    "name": "default"
+  },
+  "cost": {
+    "total_cost_usd": 0.42,
+    "total_duration_ms": 125000,
+    "total_api_duration_ms": 48000,
+    "total_lines_added": 120,
+    "total_lines_removed": 15
+  },
+  "exceeds_200k_tokens": false
+}

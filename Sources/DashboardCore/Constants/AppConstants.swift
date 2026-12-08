@@ -22,4 +22,5 @@ public enum AppConstants {
     public static let databaseFileName = "dashboard.sqlite"
     public static let hookEventsFileName = "hook-events.jsonl"
     public static let claudeLimitsFileName = "claude-limits.json"
+    public static let originalStatusLineFileName = "original-statusline.json"
 }

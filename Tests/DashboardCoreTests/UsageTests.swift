@@ -14,6 +14,23 @@ import Testing
     #expect(paths.claudeProjects.path.hasSuffix("/.claude/projects"))
     #expect(paths.codexSessions.path.hasSuffix("/.codex/sessions"))
     #expect(paths.dataDir.path.hasSuffix("/Library/Application Support/EdgeDashboard"))
+    #expect(paths.claudeSettings.path.hasSuffix("/.claude/settings.json"))
+    #expect(paths.claudeSettingsBackup.path == paths.claudeSettings.path + ".edge-dashboard.bak")
+    #expect(paths.originalStatusLine.deletingLastPathComponent() == paths.dataDir)
+}
+
+@Test func resolvedPathsApplyEnvironmentOverrides() {
+    let overridden = SourcePaths.resolved(environment: [
+        "EDGE_DASHBOARD_DATA_DIR": "/tmp/edge-data",
+        "EDGE_DASHBOARD_CLAUDE_SETTINGS": "/tmp/edge-settings.json",
+    ])
+    #expect(overridden.dataDir.path == "/tmp/edge-data")
+    #expect(overridden.claudeSettings.path == "/tmp/edge-settings.json")
+    #expect(overridden.claudeProjects == SourcePaths.standard.claudeProjects)
+
+    let blank = SourcePaths.resolved(environment: ["EDGE_DASHBOARD_DATA_DIR": "", "EDGE_DASHBOARD_CLAUDE_SETTINGS": ""])
+    #expect(blank.dataDir == SourcePaths.standard.dataDir)
+    #expect(blank.claudeSettings == SourcePaths.standard.claudeSettings)
 }
 
 @Test func sessionSnapshotIdCombinesProviderAndSession() {

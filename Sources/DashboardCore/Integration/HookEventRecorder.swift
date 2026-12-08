@@ -1,0 +1,34 @@
+import Foundation
+
+/// Appends one `{"ts":…,"event":…,"payload":…}` line per hook call to `hook-events.jsonl`.
+public enum HookEventRecorder {
+    private typealias K = ClaudeIntegrationKeys
+    private static let filePermissions: mode_t = 0o600
+
+    /// One `O_APPEND` write per line, so concurrent hooks from several sessions never interleave within a line.
+    public static func record(event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
+        let line = try line(event: event, stdin: stdin, now: now)
+        try FileManager.default.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
+        try append(line, to: paths.hookEvents)
+    }
+
+    /// Stdin that is not valid JSON is kept as a JSON string.
+    static func line(event: String, stdin: Data, now: Date) throws -> Data {
+        let payload = (try? JSONSerialization.jsonObject(with: stdin, options: [.fragmentsAllowed]))
+            ?? String(decoding: stdin, as: UTF8.self)
+        let object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
+        var data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
+        data.append(K.lineSeparator)
+        return data
+    }
+
+    private static func append(_ data: Data, to url: URL) throws {
+        let fd = open(url.path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, filePermissions)
+        guard fd >= 0 else { throw IntegrationError.fileOperation(operation: "open", path: url.path, code: errno) }
+        defer { close(fd) }
+        let written = data.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        guard written == data.count else {
+            throw IntegrationError.fileOperation(operation: "write", path: url.path, code: written < 0 ? errno : EIO)
+        }
+    }
+}
