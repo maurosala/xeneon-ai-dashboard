@@ -32,7 +32,9 @@ Lo script, nell'ordine:
 4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
 
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
-Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR`.
+Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
+
+Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Dopo, ogni aggiornamento legge solo le righe nuove.
 
 ## Disinstallare
 
@@ -41,6 +43,10 @@ scripts/uninstall.sh
 ```
 
 Ripristina `settings.json`, scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. Il file di backup `settings.json.edge-dashboard.bak` resta dov'e'.
+
+**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` punta al binario dentro l'app (hook e status line). Senza l'app la status line originale non viene piu' mostrata finche' non disinstalli.
+
+La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
 ## Cosa modifica in Claude Code
 
@@ -59,7 +65,8 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 - `dashboard.sqlite` storico dei token
 - `hook-events.jsonl` eventi ricevuti dagli hook (ruotato a 5 MB in `.1`)
 - `claude-limits.json` ultimi limiti letti dalla status line
-- `original-statusline.json` status line originale (solo mentre l'integrazione e' attiva)
+- `sessions.json` stato delle sessioni recenti (cosi' una richiesta di permesso resta visibile dopo un riavvio dell'app)
+- `original-statusline.json` status line originale (solo mentre l'integrazione e' attiva): **serve alla disinstallazione**
 
 Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
 
@@ -78,15 +85,21 @@ Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
 
 ## Privacy
 
-Tutto resta sul Mac: nessuna chiamata di rete, nessun dato inviato fuori. Attenzione: `hook-events.jsonl` contiene i payload degli hook, quindi anche il testo dei prompt; viene ruotato a 5 MB (resta un solo file `.1`). Per cancellarlo basta rimuovere i file nella cartella dati.
+Tutto resta sul Mac: nessuna chiamata di rete, nessun dato inviato fuori. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, piu' l'orario. **Mai il testo dei prompt ne' l'input degli strumenti** (comandi, file, contenuti). Viene ruotato a 5 MB (resta un solo file `.1`).
+
+Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
 
 ## Risoluzione problemi
 
 - L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
-- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime PNG (2560x720, 1280x360, 1440x900, 600x900, dati non disponibili).
+- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime PNG (2560x720, 1280x360, 1440x900, 600x900, 500x600 = dimensione minima della finestra, dati non disponibili).
 - Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (reinstalla dopo aver spostato l'app).
 
 ## Limiti noti
 
 - Gemini non e' supportato.
+- Codex: le richieste di permesso non sono rilevate (i rollout non le scrivono in modo affidabile, spec §8). Una sessione Codex e' solo *al lavoro*, *ha finito* o *ferma*.
+- Dopo che approvi un permesso, la riga resta arancio ("chiede permesso") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
+- Una richiesta di permesso o una domanda senza risposta passa a *ferma* dopo 12 ore senza eventi di quella sessione.
+- L'attivita' dei subagent non chiude un'attesa di permesso della sessione principale.
 - I limiti di Claude sono "n/d" se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
