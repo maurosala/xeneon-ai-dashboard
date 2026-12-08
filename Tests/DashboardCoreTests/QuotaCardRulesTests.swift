@@ -110,55 +110,77 @@ struct ConsoleProviderListsTests {
     }
 }
 
+/// Ruling R7: only failing connectors, or data that should be fresh and is not, light the indicator.
 struct StaleDataIndicatorTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private var reset: Date { now.addingTimeInterval(3600) }
+    private var tooOld: TimeInterval { AppConstants.staleLimitsAge + 1 }
 
-    private func reading(observedAgo: TimeInterval?) -> ProviderLimitDisplay {
+    private func reading(_ source: QuotaSource, observedAgo: TimeInterval?) -> ProviderLimitDisplay {
         ProviderLimitDisplay(
             fiveHour: .official(10, resetsAt: reset), weekly: .official(5, resetsAt: reset),
-            source: .statusLine, observedAt: observedAgo.map { now.addingTimeInterval(-$0) }
+            source: source, observedAt: observedAgo.map { now.addingTimeInterval(-$0) }
         )
     }
 
+    private func session(_ provider: Provider, _ freshness: SessionFreshness) -> SessionSnapshot {
+        SessionSnapshot(provider: provider, sessionId: "\(provider)", project: "p", state: .idle(since: now),
+                        lastAction: nil, freshness: freshness)
+    }
+
     private func state(
-        _ limits: [Provider: ProviderLimitDisplay], _ integrations: [Provider: IntegrationStatus] = [:]
+        _ limits: [Provider: ProviderLimitDisplay], _ integrations: [Provider: IntegrationStatus] = [:],
+        sessions: [SessionSnapshot] = []
     ) -> DashboardState {
         DashboardState(
-            limits: limits, sessions: [], waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0,
+            limits: limits, sessions: sessions, waitingCount: 0, workingCount: 0, daily: [], todayTotal: 0,
             topProjectsToday: [], integrations: integrations
         )
     }
 
     @Test func freshReadingsAndReadyIntegrationsShowNothing() {
-        let fresh = state([.claude: reading(observedAgo: 60), .codex: reading(observedAgo: nil)],
-                          [.claude: .ready, .codex: .ready, .antigravity: .needsSetup])
+        let fresh = state([.claude: reading(.anthropicAPI, observedAgo: 60), .codex: reading(.codexRollout, observedAgo: nil)],
+                          [.claude: .ready, .codex: .ready, .antigravity: .needsSetup],
+                          sessions: [session(.claude, .fresh)])
         #expect(StaleDataIndicator.providers(in: fresh, now: now) == nil)
     }
 
-    @Test func readingOlderThanTheStaleAgeNamesItsProvider() {
-        let stale = state([.claude: reading(observedAgo: 60), .codex: reading(observedAgo: AppConstants.staleLimitsAge + 1)])
-        #expect(StaleDataIndicator.providers(in: stale, now: now) == [.codex])
+    /// Status line and rollout snapshots age while no session runs: the card's freshness line says so, not the bar.
+    @Test func passiveAgingDoesNotTriggerDegraded() {
+        let idle = state([.claude: reading(.statusLine, observedAgo: tooOld * 10),
+                          .codex: reading(.codexRollout, observedAgo: tooOld * 10)],
+                         [.claude: .ready, .codex: .ready])
+        #expect(StaleDataIndicator.providers(in: idle, now: now) == nil)
     }
 
-    @Test func readingExactlyAtTheStaleAgeIsStillFresh() {
-        let edge = state([.claude: reading(observedAgo: AppConstants.staleLimitsAge)])
-        #expect(StaleDataIndicator.providers(in: edge, now: now) == nil)
+    /// `claude agents` reads failing: the kept list is marked stale.
+    @Test func staleAgentsSessionTriggers() {
+        let failing = state([:], sessions: [session(.claude, .fresh), session(.codex, .stale(lastReceivedAt: now))])
+        #expect(StaleDataIndicator.providers(in: failing, now: now) == [.codex])
+    }
+
+    /// The Anthropic API is the primary only while enabled (`QuotaSelection`); an old one means the poller fails.
+    @Test func staleAPIFetchTriggers() {
+        let failing = state([.claude: reading(.anthropicAPI, observedAgo: tooOld)])
+        #expect(StaleDataIndicator.providers(in: failing, now: now) == [.claude])
+        let atLimit = state([.claude: reading(.anthropicAPI, observedAgo: AppConstants.staleLimitsAge)])
+        #expect(StaleDataIndicator.providers(in: atLimit, now: now) == nil)
     }
 
     @Test func transientErrorNamesItsProviderOnce() {
-        let failing = state([.claude: reading(observedAgo: AppConstants.staleLimitsAge + 1)],
-                            [.claude: .transientError("timeout"), .codex: .notInstalled])
+        let failing = state([.claude: reading(.anthropicAPI, observedAgo: tooOld)],
+                            [.claude: .transientError("timeout"), .codex: .notInstalled],
+                            sessions: [session(.claude, .stale(lastReceivedAt: now))])
         #expect(StaleDataIndicator.providers(in: failing, now: now) == [.claude])
     }
 
     @Test func providersAreListedInProviderOrder() {
-        let both = state([.codex: reading(observedAgo: AppConstants.staleLimitsAge * 2)], [.claude: .transientError("x")])
+        let both = state([:], [.codex: .transientError("x")], sessions: [session(.claude, .stale(lastReceivedAt: now))])
         #expect(StaleDataIndicator.providers(in: both, now: now) == [.claude, .codex])
     }
 
     @Test func hiddenProvidersAreNotNamed() {
-        let full = state([.codex: reading(observedAgo: AppConstants.staleLimitsAge * 2)], [.claude: .transientError("x")])
+        let full = state([:], [.claude: .transientError("x")], sessions: [session(.codex, .stale(lastReceivedAt: now))])
         let projected = VisibleProjection.project(full, visible: [.claude])
         #expect(StaleDataIndicator.providers(in: projected, now: now) == [.claude])
     }

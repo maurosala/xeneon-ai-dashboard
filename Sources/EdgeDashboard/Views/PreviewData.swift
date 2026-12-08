@@ -2,8 +2,9 @@ import Foundation
 import DashboardCore
 
 /// Fake data matching mockup A, for the window placeholder and `--render-preview`. The console cases (Task 6):
-/// a divergent Claude read from the API, a Codex whose 5h reset has passed and whose last reading is from yesterday
-/// (stale: "⚠ CODEX DATI DATATI"), Antigravity needing setup; the degraded state adds a failing Claude integration.
+/// a divergent Claude read from the API, a Codex whose 5h reset has passed and whose last rollout snapshot is from
+/// yesterday (passive aging: no top-bar note, Ruling R7), Antigravity needing setup; the degraded state adds a
+/// failing Claude integration ("⚠ CLAUDE DATI DATATI").
 enum PreviewData {
     private static let minute: TimeInterval = 60
     private static let hour: TimeInterval = 3600
