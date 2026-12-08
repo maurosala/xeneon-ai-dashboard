@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// Menu bar items: window mode, show window, displays awake, refresh, quit.
+/// Menu bar items: window mode, show window, displays awake, refresh, Anthropic limits toggle and status, quit.
 struct MenuBarContent: View {
     let controller: AppController
 
@@ -16,8 +16,14 @@ struct MenuBarContent: View {
             set: { controller.setKeepsDisplaysAwake($0) }
         ))
         Button(Copy.refreshNow) { controller.refreshNow() }
+        Toggle(Copy.anthropicLimitsToggle, isOn: Bindable(controller.usagePoller).isEnabled)
+        Text(limitsStatus).disabled(true)
         Divider()
         Button(Copy.quit) { NSApp.terminate(nil) }
+    }
+
+    private var limitsStatus: String {
+        controller.usagePoller.lastSuccess.map(Copy.anthropicLimitsUpdated(at:)) ?? Copy.anthropicLimitsUnavailable
     }
 
     /// Checked when `mode` is current; choosing the checked item again keeps it.

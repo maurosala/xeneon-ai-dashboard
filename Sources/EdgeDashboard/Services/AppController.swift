@@ -11,6 +11,12 @@ final class AppController {
     private(set) var keepsDisplaysAwake = false
 
     let viewModel = DashboardViewModel()
+    let usagePoller: AnthropicUsagePoller
+
+    init() {
+        let model = viewModel
+        usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) }
+    }
 
     @ObservationIgnored private var placement = WindowPlacement(mode: .window)
     @ObservationIgnored private let wakeAssertion = DisplayWakeAssertion(reason: ShellSettings.wakeAssertionReason)
@@ -26,6 +32,7 @@ final class AppController {
         let paths = SourcePaths.resolved()
         viewModel.start(paths: paths)
         startWatching(paths)
+        usagePoller.start()
         setKeepsDisplaysAwake(true)
 
         windowController = EdgeWindowController(rootView: DashboardScreen(model: viewModel))
@@ -45,6 +52,7 @@ final class AppController {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         screenObserver = nil
         safetyTask?.cancel()
+        usagePoller.stop()
         fileWatcher?.stop()
         viewModel.stop()
         wakeAssertion.release()

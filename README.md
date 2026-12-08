@@ -83,13 +83,18 @@ Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
 - Mostra finestra
 - Schermi sempre accesi (attiva/sospende il blocco dello spegnimento schermo)
 - Aggiorna ora
+- Leggi limiti da Anthropic (attiva/disattiva la lettura dei limiti, vedi Privacy), con sotto l'orario dell'ultimo aggiornamento
 - Esci
 
 ## Privacy
 
-Tutto resta sul Mac: nessuna chiamata di rete, nessun dato inviato fuori. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, piu' l'orario. **Mai il testo dei prompt ne' l'input degli strumenti** (comandi, file, contenuti). Viene ruotato a 5 MB (resta un solo file `.1`).
+Tutto resta sul Mac, con una sola eccezione: ogni 5 minuti l'app fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il tuo token. Il token viene letto dal Portachiavi (voce di Claude Code) a ogni richiesta, non viene mai salvato su disco, nei log o altrove, e non viene mai usato il refresh token. Per disattivare la lettura togli la spunta a "Leggi limiti da Anthropic" nel menu: da quel momento l'app non legge il Portachiavi e non fa richieste di rete. Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, piu' l'orario. **Mai il testo dei prompt ne' l'input degli strumenti** (comandi, file, contenuti). Viene ruotato a 5 MB (resta un solo file `.1`).
 
 Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
+
+## Fonti dei limiti
+
+I limiti di Claude hanno due fonti: la status line (salvata in `claude-limits.json`) e la lettura diretta da Anthropic. Le due letture si uniscono finestra per finestra (5 ore, settimana) e vince la piu' recente. Con la lettura da Anthropic disattivata restano solo i valori della status line.
 
 ## Risoluzione problemi
 

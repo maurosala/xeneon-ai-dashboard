@@ -60,6 +60,11 @@ final class DashboardViewModel {
         refreshTask = nil
     }
 
+    /// Stores limits read from Anthropic and shows the merged result, in order with refreshes.
+    func applyLimits(_ limits: ProviderLimits) async {
+        await update { engine, now in try await engine.storeLimits(limits, now: now) }
+    }
+
     private func startClock() {
         clockTask = Task { [weak self] in
             while !Task.isCancelled {

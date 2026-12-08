@@ -1,3 +1,4 @@
+import Foundation
 import DashboardCore
 
 /// Every user-visible string of the dashboard (Italian UI).
@@ -27,12 +28,20 @@ enum Copy {
     static let keepDisplaysAwake = "Schermi sempre accesi"
     static let refreshNow = "Aggiorna ora"
     static let quit = "Esci"
+    static let anthropicLimitsToggle = "Leggi limiti da Anthropic"
+    static let anthropicLimitsUnavailable = "Limiti Anthropic: non disponibili"
 
     static func providerName(_ provider: Provider) -> String {
         switch provider {
         case .claude: "Claude"
         case .codex: "Codex"
         }
+    }
+
+    static func anthropicLimitsUpdated(at date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = ShellSettings.updateTimeFormat
+        return "Limiti Anthropic: aggiornati alle \(formatter.string(from: date))"
     }
 
     /// An estimated value, marked "~" (spec §7b).

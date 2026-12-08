@@ -33,7 +33,7 @@ Successo = alzando lo sguardo capisce in un secondo se qualcuno lo sta aspettand
 - Rompere o alterare la status line o il comportamento attuale di Claude Code / Codex.
 - Mostrare dati sbagliati con aria sicura: se un valore è stimato o mancante va detto (es. "~" o "n/d"), non inventato.
 - Pesare sul Mac (CPU/batteria) per un display passivo.
-- Inviare dati fuori dalla macchina. Tutto locale.
+- Inviare dati fuori dalla macchina: nessun dato lascia il Mac, tranne una lettura GET dei propri limiti da Anthropic, disattivabile (vedi 2026-12-08-anthropic-usage-limits-design.md).
 
 ## 3. Vincoli e fatti accertati
 
