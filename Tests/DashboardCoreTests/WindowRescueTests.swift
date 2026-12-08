@@ -22,6 +22,19 @@ struct WindowRescueTests {
         #expect(moved == CGRect(x: 264, y: 139.5, width: 1200, height: 800))
     }
 
+    /// Launch with the remembered frame on a left-side display (negative x) that is no longer connected.
+    @Test func windowOnARemovedLeftDisplayMovesToTheTargetCentre() {
+        let frame = CGRect(x: -1799, y: 982, width: 1200, height: 932)
+        let moved = WindowRescue.relocated(frame, screens: [main], target: main)
+        #expect(moved == CGRect(x: 264, y: 73.5, width: 1200, height: 932))
+    }
+
+    @Test func windowOnAConnectedLeftDisplayStays() {
+        let left = CGRect(x: -2560, y: 0, width: 2560, height: 1415)
+        let frame = CGRect(x: -1799, y: 100, width: 1200, height: 932)
+        #expect(WindowRescue.relocated(frame, screens: [left, main], target: main) == nil)
+    }
+
     @Test func aSliverOnScreenIsNotReachable() {
         let span = AppConstants.windowMinimumVisibleSpan
         let frame = CGRect(x: main.maxX - span.width + 1, y: 100, width: 1200, height: 800)

@@ -44,7 +44,8 @@ final class EdgeWindowController {
 
     /// Restyles the window for `mode` and shows it, activating the app only when `activates` (never for
     /// `.floating`). `.edge` needs the Edge screen; without it nothing changes. From full screen, `.edge` first leaves
-    /// full screen and is placed once that has finished.
+    /// full screen and is placed once that has finished. Standard and Floating are brought on-screen
+    /// (`moveOnScreenIfNeeded`) before showing: every placement — launch, a mode switch, the Edge fallback — passes here.
     func apply(_ mode: WindowMode, edgeScreen: NSScreen?, activates: Bool) {
         fullScreen.cancelPendingAction()
         switch mode {
@@ -65,6 +66,8 @@ final class EdgeWindowController {
             if !fullScreen.isBusy { placeAsFloating() }
         }
         self.mode = mode
+        // The remembered frame may sit on a display that is gone (launch, or back from the Edge).
+        moveOnScreenIfNeeded()
         applyAppearance(appearance)
         if activates, mode != .floating { show() } else { window.orderFrontRegardless() }
     }
@@ -85,8 +88,9 @@ final class EdgeWindowController {
         window.toggleFullScreen(nil)
     }
 
-    /// After a display change: a Standard or Floating window left out of reach (`WindowRescue`) moves to the centre
-    /// of the main screen. The Edge strip and a full-screen window are left alone.
+    /// A Standard or Floating window left out of reach (`WindowRescue`), e.g. on a display that is gone, moves to the
+    /// centre of the main screen. The Edge strip and a full-screen window are left alone. Called by every placement
+    /// and after a display change.
     func moveOnScreenIfNeeded() {
         guard mode != .edge, !fullScreen.isBusy, let main = NSScreen.screens.first,
               let frame = WindowRescue.relocated(

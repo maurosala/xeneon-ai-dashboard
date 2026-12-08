@@ -174,9 +174,13 @@ final class AppController {
         let next = DisplayRules.placementAfterScreenChange(
             placement, isEdgeConnected: isEdgeConnected, timeSinceLaunch: Date().timeIntervalSince(launchedAt)
         )
-        // On the Edge, re-apply even when unchanged: its frame may have moved.
-        if next != placement || next.mode == .edge { place(next, edgeScreen: edge, activates: false) }
-        windowController?.moveOnScreenIfNeeded()
+        // On the Edge, re-apply even when unchanged: its frame may have moved. A placement also brings a Standard or
+        // Floating window back on-screen; without one, check it here.
+        if next != placement || next.mode == .edge {
+            place(next, edgeScreen: edge, activates: false)
+        } else {
+            windowController?.moveOnScreenIfNeeded()
+        }
     }
 
     private func startWatching(_ paths: SourcePaths) {
