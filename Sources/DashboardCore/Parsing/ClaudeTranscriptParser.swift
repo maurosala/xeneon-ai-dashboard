@@ -12,7 +12,7 @@ public enum ClaudeTranscriptParser {
               let raw = try? JSONDecoder().decode(RawLine.self, from: data),
               raw.type == ClaudeTranscriptKeys.assistantType,
               let message = raw.message,
-              let timestamp = parseDate(raw.timestamp),
+              let timestamp = raw.timestamp.flatMap(TimestampParser.parse),
               let sessionId = raw.sessionId
         else { return [] }
 
@@ -40,13 +40,6 @@ public enum ClaudeTranscriptParser {
             break
         }
         return result
-    }
-
-    private static func parseDate(_ string: String?) -> Date? {
-        guard let string else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: string)
     }
 }
 
