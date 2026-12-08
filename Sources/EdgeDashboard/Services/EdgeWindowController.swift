@@ -43,6 +43,8 @@ final class EdgeWindowController {
         window.setFrameAutosaveName("")
         window.styleMask = ShellSettings.edgeStyle
         window.collectionBehavior = ShellSettings.edgeCollectionBehavior
+        // Covers the Edge's own menu bar strip (separate Spaces). Not verifiable without the device: check on the Edge.
+        window.level = ShellSettings.edgeWindowLevel
         window.hasShadow = false
         window.minSize = .zero
         window.setFrame(screen.frame, display: true)
@@ -51,6 +53,7 @@ final class EdgeWindowController {
     private func placeAsWindow() {
         window.styleMask = ShellSettings.windowStyle
         window.collectionBehavior = []
+        window.level = ShellSettings.windowLevel
         window.hasShadow = true
         window.minSize = ShellSettings.windowMinSize
         // Empty name: first placement or coming back from the Edge → restore the remembered frame.

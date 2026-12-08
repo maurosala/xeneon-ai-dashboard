@@ -10,6 +10,10 @@ enum ShellSettings {
     static let windowStyle: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
     static let edgeStyle: NSWindow.StyleMask = .borderless
     static let edgeCollectionBehavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary]
+    /// Above the menu bar: with "Displays have separate Spaces" every screen has its own menu bar, which would
+    /// otherwise hide the top of the Edge strip. The frame is confined to the Edge, so other screens are unaffected.
+    static let edgeWindowLevel: NSWindow.Level = .statusBar
+    static let windowLevel: NSWindow.Level = .normal
 
     // Preferences (UserDefaults keys)
     static let windowModeKey = "windowMode"

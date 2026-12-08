@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import DashboardCore
 
@@ -19,7 +20,11 @@ private struct EngineSandbox {
     }
 
     func makeEngine() throws -> DashboardEngine {
-        try DashboardEngine(paths: paths, store: UsageStore(inMemory: ()), calendar: Calendar(identifier: .gregorian))
+        try makeEngine(store: UsageStore(inMemory: ()))
+    }
+
+    func makeEngine(store: UsageStore, log: @escaping @Sendable (String) -> Void = { _ in }) -> DashboardEngine {
+        DashboardEngine(paths: paths, store: store, calendar: Calendar(identifier: .gregorian), log: log)
     }
 
     func appendHookEvents(_ lines: [String]) throws {
@@ -123,6 +128,47 @@ private func permissionLine(session: String, at date: Date) -> String {
 
         #expect(state.sessions.map(\.sessionId) == ["fresh"])
         #expect(state.ingestionError != nil)
+    }
+
+    @Test func waitingSessionSurvivesARestartWithoutNewEvents() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        try box.appendHookEvents([permissionLine(session: "blocked", at: now.addingTimeInterval(-600))])
+        _ = try await box.makeEngine(store: store).refresh(now: now)
+        #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+
+        // A new engine over the same data dir and store: the hook log has nothing new to read.
+        let restarted = box.makeEngine(store: store)
+        let state = try await restarted.refresh(now: now.addingTimeInterval(60))
+
+        #expect(state.sessions.map(\.sessionId) == ["blocked"])
+        #expect(state.sessions.first?.state == .waiting(.permission, since: now.addingTimeInterval(-600)))
+    }
+
+    @Test func corruptSessionFileGivesAnEmptyMachine() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try FileManager.default.createDirectory(at: box.paths.dataDir, withIntermediateDirectories: true)
+        try Data("{ not json".utf8).write(to: box.paths.sessionState)
+        let messages = Mutex<[String]>([])
+
+        let engine = box.makeEngine(store: try UsageStore(inMemory: ())) { message in messages.withLock { $0.append(message) } }
+        let state = try await engine.refresh(now: now)
+
+        #expect(state.sessions.isEmpty)
+        #expect(messages.withLock { $0.count } == 1)
+    }
+
+    @Test func missingSessionFileIsAQuietFirstRun() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let messages = Mutex<[String]>([])
+
+        let engine = box.makeEngine(store: try UsageStore(inMemory: ())) { message in messages.withLock { $0.append(message) } }
+
+        #expect(try await engine.refresh(now: now).sessions.isEmpty)
+        #expect(messages.withLock { $0.isEmpty })
     }
 
     @Test func severalErrorsAreSummarizedWithACount() {

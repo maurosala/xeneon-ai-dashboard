@@ -1,8 +1,9 @@
 import Foundation
 
 /// Folds `SessionEvent`s into per-session state and derives time-based expiry at read time.
-public struct SessionStateMachine: Sendable {
-    private struct Entry: Sendable {
+/// Codable so the engine can save it and restore it after a restart.
+public struct SessionStateMachine: Sendable, Codable {
+    private struct Entry: Sendable, Codable {
         let provider: Provider
         let sessionId: String
         var project: String

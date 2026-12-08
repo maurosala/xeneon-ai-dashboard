@@ -24,6 +24,8 @@ public enum AppConstants {
     public static let hookEventsFileName = "hook-events.jsonl"
     public static let claudeLimitsFileName = "claude-limits.json"
     public static let originalStatusLineFileName = "original-statusline.json"
+    /// Saved `SessionStateMachine`, so sessions (above all those waiting for permission) survive a restart.
+    public static let sessionStateFileName = "sessions.json"
 
     // Ingestion
     public static let jsonlExtension = "jsonl"

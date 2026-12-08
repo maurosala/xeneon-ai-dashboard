@@ -6,7 +6,7 @@ public enum WaitReason: String, Codable, Sendable {
     case finished
 }
 
-public enum SessionState: Equatable, Sendable {
+public enum SessionState: Equatable, Sendable, Codable {
     case waiting(WaitReason, since: Date)
     case working(since: Date)
     case idle(since: Date)

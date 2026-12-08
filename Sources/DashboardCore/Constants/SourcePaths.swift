@@ -18,6 +18,7 @@ public struct SourcePaths: Sendable {
     public var hookEvents: URL { dataDir.appendingPathComponent(AppConstants.hookEventsFileName) }
     public var rotatedHookEvents: URL { URL(fileURLWithPath: hookEvents.path + AppConstants.rotatedLogSuffix) }
     public var claudeLimits: URL { dataDir.appendingPathComponent(AppConstants.claudeLimitsFileName) }
+    public var sessionState: URL { dataDir.appendingPathComponent(AppConstants.sessionStateFileName) }
     public var originalStatusLine: URL { dataDir.appendingPathComponent(AppConstants.originalStatusLineFileName) }
     public var claudeSettingsBackup: URL {
         URL(fileURLWithPath: claudeSettings.path + ClaudeIntegrationKeys.settingsBackupSuffix)
