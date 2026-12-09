@@ -1,0 +1,89 @@
+name: Release
+
+# Si avvia con il push di un tag SemVer senza prefisso (es. 1.2.3) uguale al file VERSION.
+# Compila l'app, la pubblica come release GitHub e aggiorna il cask Homebrew su main.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    env:
+      VERSION: ${{ github.ref_name }}
+      ZIP: EdgeDashboard-${{ github.ref_name }}.zip
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Controlla tag, VERSION e main
+        run: |
+          file_version="$(tr -d '[:space:]' < VERSION)"
+          if [ "$file_version" != "$VERSION" ]; then
+            echo "::error::Il tag $VERSION non corrisponde al file VERSION ($file_version)."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Il commit del tag $VERSION non e' su main."
+            exit 1
+          fi
+
+      - name: Seleziona Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Controlla la toolchain
+        run: scripts/ci-check-toolchain.sh
+
+      - name: Test
+        run: swift test
+
+      - name: Build dell'app
+        run: scripts/build-app.sh
+
+      - name: Pacchetto zip
+        id: package
+        run: |
+          ditto -c -k --keepParent dist/EdgeDashboard.app "$ZIP"
+          sha="$(shasum -a 256 "$ZIP" | cut -d ' ' -f 1)"
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "$ZIP sha256 $sha"
+
+      - name: Release GitHub
+        run: |
+          gh release create "$VERSION" "$ZIP" \
+            --verify-tag \
+            --title "$VERSION" \
+            --generate-notes
+
+      - name: Aggiorna il cask su main
+        env:
+          SHA256: ${{ steps.package.outputs.sha256 }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B main origin/main
+          scripts/update-cask.sh "$VERSION" "$SHA256"
+          if git diff --quiet -- Casks/edge-dashboard.rb; then
+            echo "Cask gia' aggiornato"
+            exit 0
+          fi
+          git add Casks/edge-dashboard.rb
+          git commit -m "chore(cask): edge-dashboard $VERSION"
+          for attempt in 1 2 3; do
+            git push origin main && exit 0
+            git pull --rebase origin main
+          done
+          echo "::error::Push del cask su main fallito"
+          exit 1

@@ -34,7 +34,7 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 ## Requisiti
 
 - macOS 27 o successivo
-- Swift 6.4 (Xcode / Command Line Tools) per compilare
+- Per compilare: Xcode con SDK macOS 27 e Swift 6.4. Le sole Command Line Tools non bastano: non hanno il plugin `SwiftUIMacros` (`@State`, `@Entry`). Per installare con Homebrew non serve nulla di tutto questo.
 - Nessuna dipendenza esterna: solo SDK Apple
 
 ## Compilare
@@ -47,7 +47,26 @@ Crea `dist/EdgeDashboard.app` (firma ad-hoc, cartella ignorata da git). La versi
 
 L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-icon.swift`; per rigenerarla dopo una modifica: `scripts/make-icon.sh`.
 
-## Installare
+## Installare con Homebrew
+
+```sh
+brew tap maurosala/edge-dashboard https://github.com/maurosala/xeneon-ai-dashboard
+brew trust maurosala/edge-dashboard
+brew install --cask edge-dashboard
+edge-dashboard-hook install
+```
+
+Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `edge-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
+
+`edge-dashboard-hook install` collega la dashboard a Claude Code (vedi [Cosa modifica in Claude Code](#cosa-modifica-in-claude-code)); il cask non tocca `settings.json` da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`.
+
+Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
+
+Disinstallare: **prima** `edge-dashboard-hook uninstall`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log.
+
+Se l'avevi installata con `scripts/install.sh`, disinstallala prima con `scripts/uninstall.sh`: le due installazioni usano lo stesso LaunchAgent.
+
+## Installare dal sorgente
 
 ```sh
 scripts/install.sh
@@ -64,6 +83,17 @@ Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-bui
 Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
 
 Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
+
+## Rilasciare una versione
+
+1. Aggiorna `VERSION` (SemVer `MAJOR.MINOR.PATCH`, senza `v`) e fai il merge su `main`.
+2. Crea e invia il tag con lo stesso valore:
+
+   ```sh
+   git tag 1.2.3 && git push origin 1.2.3
+   ```
+
+Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag corrisponda a `VERSION` e che sia su `main`, esegue i test, compila l'app, pubblica la release GitHub con `EdgeDashboard-<versione>.zip` e aggiorna versione e sha256 in `Casks/edge-dashboard.rb` con un commit su `main`. Il workflow `CI` compila e testa ogni push su `main` e ogni pull request.
 
 ## Disinstallare
 
