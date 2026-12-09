@@ -9,6 +9,6 @@ swift --version
 sdk="$(xcrun --sdk macosx --show-sdk-version)"
 echo "SDK macOS: $sdk"
 if [ "${sdk%%.*}" -lt "$REQUIRED_SDK_MAJOR" ]; then
-    echo "::error::Serve l'SDK macOS $REQUIRED_SDK_MAJOR o successivo (Xcode trovato con SDK $sdk). Aggiorna runs-on o la versione di Xcode."
+    echo "::error::Serve l'SDK macOS $REQUIRED_SDK_MAJOR o successivo (Xcode trovato con SDK $sdk). Aggiorna runs-on (immagine xcode-27 o successiva) o la versione di Xcode."
     exit 1
 fi
