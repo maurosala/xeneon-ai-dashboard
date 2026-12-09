@@ -35,9 +35,9 @@ extension SessionSnapshot {
         if case .stale = freshness { true } else { false }
     }
 
-    /// Row and detail title: the project, else the session name, else the session id.
+    /// Row and detail title: the session name (`claude agents`), else the project folder, else the session id.
     public var title: String {
-        [project, name ?? ""].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? sessionId
+        [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? sessionId
     }
 
     /// The tool a permission request is about, when the hook gave one (the last tool started: a tool name such as

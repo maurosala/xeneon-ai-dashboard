@@ -100,13 +100,16 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(working.timeInState(now: at(65)) == .inState("1h 5m"))
 }
 
-@Test func titlePrefersProjectThenNameThenID() {
-    var snapshot = SessionSnapshot(provider: .claude, sessionId: "abc", project: "repo", state: .idle(since: t0), lastAction: nil)
-    #expect(snapshot.title == "repo")
-    snapshot.project = ""
-    snapshot.name = "fix login"
+@Test func titlePrefersNameThenProjectThenID() {
+    var snapshot = SessionSnapshot(
+        provider: .claude, sessionId: "abc", project: "repo", state: .idle(since: t0), lastAction: nil, name: "fix login"
+    )
     #expect(snapshot.title == "fix login")
     snapshot.name = " "
+    #expect(snapshot.title == "repo")
+    snapshot.name = nil
+    #expect(snapshot.title == "repo")
+    snapshot.project = ""
     #expect(snapshot.title == "abc")
 }
 
