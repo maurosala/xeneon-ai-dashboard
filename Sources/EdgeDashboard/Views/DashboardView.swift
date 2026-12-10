@@ -66,7 +66,7 @@ struct DashboardView: View {
     /// Also under the titlebar of the window mode, which the layout keeps out of.
     private var background: some View {
         GeometryReader { proxy in
-            HUDBackground(
+            GridBackground(
                 size: proxy.size, scale: LayoutMetrics.make(for: proxy.size).scale, baseFillOpacity: baseFillOpacity
             )
         }

@@ -7,8 +7,6 @@ enum Theme {
     enum Palette {
         // Base colors
         static let background = Color(hex: 0x0E1416)
-        /// Radial glow rising from the bottom center of the background.
-        static let backgroundGlow = Color(hex: 0x131B1D)
         /// Top bar and ticker bars.
         static let bar = Color(hex: 0x090F11)
         /// Card surface and the followed card's brighter surface.
@@ -29,7 +27,6 @@ enum Theme {
         static let hotText = Color(hex: 0xFEF3C7)
         /// Project name of a waiting row.
         static let hotTitle = Color.white
-        static let scanlineShade = Color.black
 
         // Text
         static let textPrimary = Color(hex: 0xDDE4E5)
@@ -44,7 +41,6 @@ enum Theme {
         // HUD pieces
         static let gridLine = Color(hex: 0x3C494C).opacity(Opacity.gridLine)
         static let bracket = ice
-        static let scanBand = cyan.opacity(Opacity.scanBand)
         /// Empty segments of the weekly bar.
         static let weekTrack = cyan.opacity(Opacity.weekTrack)
         /// Horizontal guides of the token chart: the background grid's line color, so they read as part of it.
@@ -100,12 +96,6 @@ enum Theme {
         static let cardSurface = 0.6
         static let cardFollowed = 0.78
         static let border = 0.5
-        /// The grid layer as a whole, on top of the line color.
-        static let gridLayer = 0.45
-        static let scanBand = 0.07
-        static let scanlineShade = 0.55
-        /// The scanlines layer as a whole.
-        static let scanlines = 0.18
         /// Unfilled part of a ring, on top of the provider color.
         static let track = 0.14
         static let idleRow = 0.5

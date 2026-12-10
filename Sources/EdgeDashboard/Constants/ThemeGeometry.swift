@@ -11,11 +11,6 @@ extension Theme {
         static let legendGap: CGFloat = 8
 
         // Section label: luminous dash, then mono text.
-        static let labelDashWidth: CGFloat = 26
-        static let labelDashHeight: CGFloat = 2
-        static let labelDashGap: CGFloat = 14
-        static let labelDashGlow: CGFloat = 4
-        static let labelTextGlow: CGFloat = 5
 
         // Bottom strip, inside the bottom padding: event ticker and status note (import / stale data).
         static let tickerHeight: CGFloat = 20
@@ -55,25 +50,6 @@ extension Theme {
         // "Aumenta contrasto": full, thicker border.
         static let highContrastBorderOpacity = 1.0
         static let highContrastBorderWidth: CGFloat = 2
-    }
-
-    /// Background layers (`HUDBackground`). Radial gradients follow CSS `radial-gradient(ellipse at …)` with the
-    /// default farthest-corner size; stops are fractions of that ellipse.
-    enum Backdrop {
-        static let glowCenter = UnitPoint(x: 0.5, y: 1.2)
-        /// Where the glow has faded into the background color.
-        static let glowEndStop = 0.6
-        static let gridMaskCenter = UnitPoint(x: 0.5, y: 0.6)
-        /// Grid fully visible inside this stop, gone past `gridMaskEndStop`.
-        static let gridMaskStartStop = 0.3
-        static let gridMaskEndStop = 0.8
-        static let gridLineWidth: CGFloat = 1
-        static let scanBandHeight: CGFloat = 140
-        /// Center of the static scan band, as a fraction of the height (upper third, behind the zone headers).
-        static let scanBandPosition: CGFloat = 0.3
-        /// Scanlines: one dark line of `scanlineThickness` every `scanlinePeriod` points (not scaled: a screen texture).
-        static let scanlinePeriod: CGFloat = 3
-        static let scanlineThickness: CGFloat = 1
     }
 
     /// Limit ring geometry, in the mockup's 190-point ring box; `HUDRing` scales it to its `box`.
