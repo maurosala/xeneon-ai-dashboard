@@ -6,7 +6,8 @@ import Foundation
 ///   by `policy.maxEmptyAnswers` empty answers, by `policy.maxFailures` broken exchanges, or by being older than
 ///   `policy.window` since its first sight.
 /// - A pending id is due again `policy.minimumInterval` after its last lookup.
-/// - Bounded: settled ids in a `BoundedIDSet`, pending ids at most `policy.limit` (the first seen forgotten first).
+/// - Bounded: settled ids in a `BoundedIDSet`, pending ids at most `policy.limit` (the first seen forgotten first,
+///   never one added by the same `due` call: a new id with no room waits for a later call).
 struct TitleLookupLedger: Sendable {
     private struct Pending: Sendable {
         let firstSeen: Date
@@ -30,9 +31,14 @@ struct TitleLookupLedger: Sendable {
     /// The `candidates` to look up now, sorted. Records the first sight of new ids; settles those past their window.
     mutating func due(_ candidates: Set<String>, now: Date) -> [String] {
         var ids: [String] = []
+        var added: Set<String> = []
         for id in candidates.sorted() where !settled.contains(id) {
             let entry = pending[id] ?? Pending(firstSeen: now)
-            if pending[id] == nil { track(id, entry) }
+            if pending[id] == nil {
+                // No room without evicting an id of this call: this one waits for a later call.
+                guard track(id, entry, keeping: added) else { continue }
+                added.insert(id)
+            }
             guard now.timeIntervalSince(entry.firstSeen) <= policy.window else {
                 settle(id)
                 continue
@@ -67,10 +73,15 @@ struct TitleLookupLedger: Sendable {
         settled.insert(id)
     }
 
-    private mutating func track(_ id: String, _ entry: Pending) {
+    /// Tracks `id`, evicting the first seen id not in `keeping` (the ids added by this call) when over the limit;
+    /// false, and `id` not tracked, when only ids of this call could go.
+    private mutating func track(_ id: String, _ entry: Pending, keeping added: Set<String>) -> Bool {
+        if pending.count >= policy.limit {
+            guard let oldest = pending.filter({ !added.contains($0.key) })
+                .min(by: { $0.value.firstSeen < $1.value.firstSeen })?.key else { return false }
+            pending[oldest] = nil
+        }
         pending[id] = entry
-        guard pending.count > policy.limit,
-              let oldest = pending.min(by: { $0.value.firstSeen < $1.value.firstSeen })?.key else { return }
-        pending[oldest] = nil
+        return true
     }
 }

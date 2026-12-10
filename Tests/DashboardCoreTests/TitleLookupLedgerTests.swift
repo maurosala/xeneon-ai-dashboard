@@ -75,6 +75,26 @@ struct TitleLookupLedgerTests {
         #expect(ledger.settledCount == 2)
     }
 
+    /// Minor 2: an id added in this call is never evicted by this call: the eviction takes an id from an earlier
+    /// call, even one first seen at the same time, and every id returned stays tracked (its answer is not lost).
+    @Test func evictionNeverTakesAnIdAddedInTheSameCall() {
+        let policy = TitleLookupPolicy(minimumInterval: 0, window: 600, maxEmptyAnswers: 1, maxFailures: nil, limit: 2)
+        for _ in 0..<20 {
+            var ledger = TitleLookupLedger(policy: policy)
+            #expect(ledger.due(["x"], now: t0) == ["x"])
+            #expect(ledger.due(["y", "z"], now: t0) == ["y", "z"])
+            #expect(ledger.trackedCount == 2)
+            // Both answered once (the cap): neither is asked again, so both were still tracked.
+            ledger.answeredEmpty("y", at: t0)
+            ledger.answeredEmpty("z", at: t0)
+            #expect(ledger.due(["y", "z"], now: t0.addingTimeInterval(1)).isEmpty)
+        }
+        // More new ids than room: the extra ones wait for a later call instead of evicting this call's.
+        var ledger = TitleLookupLedger(policy: policy)
+        #expect(ledger.due(["a", "b", "c"], now: t0) == ["a", "b"])
+        #expect(ledger.trackedCount == 2)
+    }
+
     // MARK: Antigravity (M3)
 
     /// M3: an untitled id is read again at most every `antigravityTitleLookupInterval`, never past the window.
