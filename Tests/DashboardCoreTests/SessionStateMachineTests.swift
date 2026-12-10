@@ -70,6 +70,42 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
     }
 
+    @Test func questionWaitThenAnswered() {
+        let waitingMachine = machine(
+            event(.toolStarted("Read")), event(.notification(.question), at: 1), event(.notification(.question), at: 2))
+        let waiting = waitingMachine.snapshots(at: t0.addingTimeInterval(3)).first
+        #expect(waiting?.state == .waiting(.question, since: t0.addingTimeInterval(1)))
+        let answeredMachine = machine(
+            event(.toolStarted("Read")), event(.notification(.question), at: 1), event(.promptSubmitted, at: 5))
+        let answered = answeredMachine.snapshots(at: t0.addingTimeInterval(6)).first
+        #expect(answered?.state == .working(since: t0.addingTimeInterval(5)))
+        #expect(answered?.lastAction == "Read")
+    }
+
+    @Test func planWaitIsApproval() {
+        let waiting = machine(event(.toolStarted("Read")), event(.notification(.plan), at: 1))
+        #expect(waiting.snapshots(at: t0.addingTimeInterval(2)).first?.state.statusKind == .awaitingApproval)
+        #expect(WaitReason.plan.isApproval)
+        let rejected = machine(event(.notification(.plan)), event(.promptSubmitted, at: 4))
+        #expect(rejected.snapshots(at: t0.addingTimeInterval(5)).first?.state == .working(since: t0.addingTimeInterval(4)))
+    }
+
+    @Test func stopFailureFails() {
+        let failed = machine(event(.toolStarted("Read")), event(.failed, at: 1))
+        #expect(failed.snapshots(at: t0.addingTimeInterval(2)).first?.state == .failed(since: t0.addingTimeInterval(1)))
+        let retried = machine(event(.failed), event(.promptSubmitted, at: 3))
+        #expect(retried.snapshots(at: t0.addingTimeInterval(4)).first?.state == .working(since: t0.addingTimeInterval(3)))
+    }
+
+    @Test func subagentPermissionRequestDoesNotEndMainWait() {
+        for reason in [WaitReason.question, .plan] {
+            let machine = machine(
+                event(.notification(reason)),
+                subagent(.notification(.permission), at: 1), subagent(.promptSubmitted, at: 2), subagent(.failed, at: 3))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(4)).first?.state == .waiting(reason, since: t0))
+        }
+    }
+
     @Test func sessionStartIsIdleNotWorking() {
         let machine = machine(event(.started))
         #expect(machine.snapshots(at: t0.addingTimeInterval(1)).first?.state == .idle(since: t0))
@@ -106,6 +142,11 @@ struct SessionStateMachineTests {
         let machine = machine(event(.promptSubmitted), event(.heartbeat, at: AppConstants.workingIdleExpiry - 1))
         let state = machine.snapshots(at: t0.addingTimeInterval(AppConstants.workingIdleExpiry + 60)).first?.state
         #expect(state == .working(since: t0))
+    }
+
+    @Test func interruptedGoesIdleNotReady() {
+        let machine = machine(event(.promptSubmitted), event(.interrupted, at: 3))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(4)).first?.state == .idle(since: t0.addingTimeInterval(3)))
     }
 
     @Test func heartbeatAfterStopDoesNotResurrectWork() {
@@ -184,6 +225,18 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.lastAction == "Bash")
     }
 
+    /// An empty tool name (any provider) carries no action: the one already shown stays.
+    @Test func emptyToolNameKeepsThePreviousAction() {
+        for provider in Provider.allCases {
+            let machine = machine(event(.toolStarted("Bash"), provider: provider), event(.toolStarted(""), at: 1, provider: provider))
+            let snapshot = machine.snapshots(at: t0.addingTimeInterval(2)).first
+            #expect(snapshot?.lastAction == "Bash", "\(provider)")
+            #expect(snapshot?.state == .working(since: t0), "\(provider)")
+        }
+        let first = machine(event(.toolStarted("")))
+        #expect(first.snapshots(at: t0.addingTimeInterval(1)).first?.lastAction == nil)
+    }
+
     @Test func toolAfterPermissionWaitReturnsToWorking() {
         let machine = machine(event(permission()), event(.toolStarted("Bash"), at: 5))
         #expect(machine.snapshots(at: t0.addingTimeInterval(6)).first?.state == .working(since: t0.addingTimeInterval(5)))
@@ -194,9 +247,74 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
     }
 
-    @Test func permissionAfterQuestionResetsSince() {
-        let machine = machine(event(.notification(.question)), event(permission(), at: 30))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(30)))
+    /// Claude Code 2.1.339: `PreToolUse` + `PermissionRequest` for AskUserQuestion, then ~6 s later the generic
+    /// `permission_prompt` ("Claude needs your permission"). It is a reminder, not a new wait.
+    @Test func genericPermissionPromptKeepsAQuestionWait() throws {
+        let machine = try liveMachine(.notification(.question), prompt: #"Claude needs your permission"#)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state == .waiting(.question, since: t0))
+    }
+
+    @Test func planApprovalPromptKeepsAPlanWait() throws {
+        let machine = try liveMachine(.notification(.plan), prompt: #"Claude Code needs your approval for the plan"#)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state == .waiting(.plan, since: t0))
+    }
+
+    @Test func genericPermissionPromptKeepsABashPermissionWaitAndItsSince() {
+        var machine = SessionStateMachine()
+        machine.apply(event(.toolStarted("Bash")))
+        machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(0.2),
+                                   kind: .notification(.permission), action: "Bash"))
+        machine.apply(event(permission(), at: 6))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state
+            == .waiting(.permission, since: t0.addingTimeInterval(0.2)))
+    }
+
+    @Test func genericPermissionPromptFromWorkingStillWaitsForPermission() throws {
+        let line = #"{"ts":1796000001,"event":"Notification","payload":{"session_id":"s1","notification_type":"permission_prompt","message":"Claude needs your permission"}}"#
+        let prompt = try #require(HookEventParser.parse(line: line))
+        let machine = machine(event(.toolStarted("Read")), prompt)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(2)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(1)))
+    }
+
+    @Test func permissionKeepsAnyWaitReasonAndItsSince() {
+        for reason in [WaitReason.question, .plan, .dialog] {
+            let machine = machine(event(.notification(reason)), event(permission(), at: 30))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(reason, since: t0))
+        }
+    }
+
+    /// A real `PermissionRequest(Bash)` names its tool: it is a new permission wait, unlike the tool-less reminder.
+    @Test func toolPermissionRequestReplacesAQuestionPlanOrDialogWait() {
+        for reason in [WaitReason.question, .plan, .dialog] {
+            var machine = machine(event(.notification(reason)))
+            machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(30),
+                                       kind: .notification(.permission), action: "Bash"))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state
+                == .waiting(.permission, since: t0.addingTimeInterval(30)))
+        }
+    }
+
+    @Test func samePermissionRequestDuringAPermissionWaitKeepsSince() {
+        var machine = machine()
+        for offset in [0.0, 30] {
+            machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(offset),
+                                       kind: .notification(.permission), action: "Bash"))
+        }
+        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
+    }
+
+    @Test func permissionFromIdleOrReadyStartsAPermissionWait() {
+        for first in [SessionEvent.Kind.started, .stopped] {
+            let machine = machine(event(first), event(permission(), at: 30))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(30)))
+        }
+    }
+
+    /// The live pair (`PreToolUse` and `PermissionRequest` 0.2 ms apart), then the parsed generic prompt 6 s later.
+    private func liveMachine(_ wait: SessionEvent.Kind, prompt message: String) throws -> SessionStateMachine {
+        let line = #"{"ts":1796000006,"event":"Notification","payload":{"session_id":"s1","notification_type":"permission_prompt","message":"\#(message)"}}"#
+        let prompt = try #require(HookEventParser.parse(line: line))
+        return machine(event(wait), event(wait, at: 0.0002), prompt)
     }
 
     @Test func repeatedWorkingEventsKeepOriginalSince() {
@@ -290,6 +408,16 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry - 1)).first?.state == .ready(since: t0))
         #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
             == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+
+    /// A failed run is shown like a ready answer: it becomes idle `finishedWaitExpiry` after it failed.
+    @Test func failedExpiresToIdleAfterTwoHours() {
+        let machine = machine(event(.promptSubmitted, provider: .antigravity), event(.failed, at: 5, provider: .antigravity))
+        let failedAt = t0.addingTimeInterval(5)
+        #expect(machine.snapshots(at: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry - 1)).first?.state
+            == .failed(since: failedAt))
+        #expect(machine.snapshots(at: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
+            == .idle(since: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry)))
     }
 
     @Test func sandboxAndDialogNotificationsWait() {

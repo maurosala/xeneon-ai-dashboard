@@ -1,0 +1,9 @@
+{
+  "id": 2,
+  "result": {
+    "account": {
+      "type": "apiKey"
+    },
+    "requiresOpenaiAuth": true
+  }
+}

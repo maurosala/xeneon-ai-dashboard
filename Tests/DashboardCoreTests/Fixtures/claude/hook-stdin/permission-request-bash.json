@@ -1,0 +1,1 @@
+{"session_id":"33333333-cccc-4ddd-8eee-000000000003","transcript_path":"/Users/example/.claude/projects/p/t.jsonl","cwd":"/Users/example/dev/project-a","permission_mode":"default","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm -rf ./build && swift build","description":"Clean and rebuild"},"permission_suggestions":[{"type":"addRules"}]}

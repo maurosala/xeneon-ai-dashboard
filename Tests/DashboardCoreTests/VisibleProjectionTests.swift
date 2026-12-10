@@ -72,6 +72,15 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     #expect(ranked.map(\.project) == ["a", "b"])
 }
 
+/// The statistics colour a project's bar by the provider with most of its tokens; a tie goes to the first in
+/// `Provider` order, and a project without tokens has none.
+@Test func projectTopProviderHasMostTokens() {
+    #expect(share("a", claude: 5, codex: 9).topProvider == .codex)
+    #expect(share("b", claude: 7, codex: 7).topProvider == .claude)
+    #expect(share("c").topProvider == nil)
+    #expect(ProjectShare(project: "d", fraction: 0, tokensByProvider: [:]).topProvider == nil)
+}
+
 /// Same shape as the app's preview state (PreviewData is in the app target, which is not testable): shares carrying
 /// real per-provider tokens survive a projection with every provider visible.
 @Test func previewShapedProjectsKeepThreeWhenAllVisible() {
@@ -86,4 +95,30 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     )
     let projected = VisibleProjection.project(state, visible: Set(Provider.allCases)).topProjectsToday
     #expect(projected.map(\.project) == ["a", "b", "c"])
+}
+
+@Test func hiddenProviderDropsRequests() {
+    let claude = RequestText(provider: .claude, sessionId: "a", observedAt: consoleT0, kind: .permission, text: "ls")
+    let codex = RequestText(provider: .codex, sessionId: "c", observedAt: consoleT0, kind: .question)
+    let state = mixed.withRequests([claude.sessionKey: claude, codex.sessionKey: codex])
+
+    #expect(VisibleProjection.project(state, visible: [.claude]).requests == [claude.sessionKey: claude])
+    #expect(VisibleProjection.project(state, visible: [.codex]).requests == [codex.sessionKey: codex])
+    #expect(VisibleProjection.project(state, visible: []).requests.isEmpty)
+    #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)) == state)
+}
+
+@Test func projectionKeepsSessionTokensOfVisibleProvidersOnly() {
+    let state = DashboardState(
+        limits: [:], sessions: [], daily: [], todayTotal: 0, topProjectsToday: [],
+        sessionTokensToday: ["claude:a": 5, "codex:b": 7])
+    #expect(VisibleProjection.project(state, visible: [.codex]).sessionTokensToday == ["codex:b": 7])
+    #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)).sessionTokensToday == state.sessionTokensToday)
+}
+
+@Test func hiddenProviderLosesItsBurn() {
+    let burn = QuotaBurn(current: 4, buckets: [])
+    let withBurn = mixed.withBurn([.claude: [.fiveHour: burn], .codex: [.weekly: burn]])
+    let projected = VisibleProjection.project(withBurn, visible: [.claude])
+    #expect(projected.burn == [.claude: [.fiveHour: burn]])
 }

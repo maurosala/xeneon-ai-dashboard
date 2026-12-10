@@ -2,12 +2,13 @@ import AppKit
 import DashboardCore
 
 /// MainActor adapter of `UsagePollLoop` (spec: anthropic-usage-limits): the persisted toggle, the wake observer,
-/// the production closures (Keychain read off the main thread, HTTP client, store, `Task.sleep`) and the status
-/// the menu shows. The polling rules themselves live, tested, in `UsagePollLoop`.
+/// the production closures (Keychain read off the main thread, HTTP client, store, `Task.sleep`, the Claude Code token
+/// renewal) and the status the menu shows. The polling and renewal rules live, tested, in `UsagePollLoop` and
+/// `ClaudeTokenRenewer`.
 @MainActor
 @Observable
 final class AnthropicUsagePoller {
-    /// Persisted; off stops the loop (no Keychain read, no request), on polls immediately.
+    /// Persisted; off stops the loop (no Keychain read, no request, no token renewal), on polls immediately.
     var isEnabled: Bool {
         didSet {
             guard isEnabled != oldValue else { return }
@@ -28,11 +29,6 @@ final class AnthropicUsagePoller {
         Copy.anthropicLimitsLines(status: status, lastSuccess: lastSuccess, now: Date())
     }
 
-    /// When the limits shown were read from Anthropic, for the telemetry line; `nil` while disabled.
-    var telemetryUpdatedAt: Date? {
-        status.latestUpdate(lastSuccess: lastSuccess)
-    }
-
     @ObservationIgnored private let loop: UsagePollLoop
     @ObservationIgnored private let statusUpdates: AsyncStream<UsagePollStatus>
     @ObservationIgnored private let defaults: UserDefaults
@@ -42,10 +38,18 @@ final class AnthropicUsagePoller {
     @ObservationIgnored private var wakeObserver: NSObjectProtocol?
 
     init(reader: ClaudeCredentialReader = .init(), client: AnthropicUsageClient = .init(),
+         refresher: OAuthTokenRefresher = .init(), writer: ClaudeCredentialWriter = .init(),
          defaults: UserDefaults = .standard, apply: @escaping UsagePollLoop.Apply) {
         let enabled = defaults.object(forKey: ShellSettings.anthropicLimitsKey) == nil
             || defaults.bool(forKey: ShellSettings.anthropicLimitsKey)
         let (statusUpdates, statusSink) = AsyncStream.makeStream(of: UsagePollStatus.self)
+        // `security` blocks until it exits: the Keychain read and write never run on an actor's executor.
+        let renewer = ClaudeTokenRenewer(
+            readItem: { await Task.detached { reader.readItem() }.value },
+            refresh: { refreshToken in await refresher.refresh(refreshToken: refreshToken) },
+            prepare: { size in await Task.detached { writer.prepare(itemSize: size) }.value },
+            write: { json, target in await Task.detached { writer.write(json, to: target) }.value }
+        )
         loop = UsagePollLoop(
             isEnabled: enabled,
             // `security` blocks until it exits: never on the loop's executor.
@@ -54,7 +58,8 @@ final class AnthropicUsagePoller {
             apply: apply,
             sleep: { try await Task.sleep(for: .seconds($0)) },
             now: { Date() },
-            onStatus: { statusSink.yield($0) }
+            onStatus: { statusSink.yield($0) },
+            renew: { await renewer.renew() }
         )
         self.statusUpdates = statusUpdates
         self.defaults = defaults
@@ -85,7 +90,7 @@ final class AnthropicUsagePoller {
 
     private func receive(_ newStatus: UsagePollStatus) {
         status = newStatus
-        if case .updated(let date) = newStatus { lastSuccess = date }
+        if let date = newStatus.successDate { lastSuccess = date }
     }
 
     private func send(_ command: @escaping @Sendable (UsagePollLoop) async -> Void) {

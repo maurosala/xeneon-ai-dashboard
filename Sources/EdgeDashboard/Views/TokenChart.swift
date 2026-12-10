@@ -1,25 +1,43 @@
 import SwiftUI
 import DashboardCore
 
-/// Daily token bars, oldest day first: Claude at the bottom, Codex on top, today's bar lighter with "OGGI" under
-/// it, faint horizontal guides and a baseline. Static: it changes only with the data.
+/// Daily token bars, oldest day first, in a dark rounded box: Claude at the bottom, Codex on top, each a vertical
+/// gradient of its provider colour (25 % at the bottom to 100 % at the top), today's bar outlined, faint horizontal
+/// guides and a baseline; "-13D" under the first day and "TODAY" under the last. Static: it changes only with the
+/// data.
 struct TokenChart: View {
     let daily: [DailyTokens]
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         let heights = TokenChartScale.heights(for: daily)
-        VStack(spacing: 0) {
+        let shape = RoundedRectangle(cornerRadius: Theme.Chart.boxRadius * scale, style: .continuous)
+        VStack(spacing: Theme.Chart.dayLabelGap * scale) {
             plot(heights)
             dayLabels(count: heights.count)
+        }
+        .padding(Theme.Chart.boxPadding * scale)
+        .background { shape.fill(Theme.Palette.fieldBox.opacity(Theme.Chart.boxFillOpacity)) }
+        .overlay {
+            shape.strokeBorder(
+                Theme.Palette.borderBase.opacity(
+                    increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.Chart.boxBorderOpacity
+                ),
+                lineWidth: Theme.Component.cardBorderWidth * scale
+            )
         }
     }
 
     private func plot(_ heights: [TokenBarHeights]) -> some View {
         GeometryReader { proxy in
             let barArea = proxy.size.height * Theme.Chart.maxBarFraction
-            columns(count: heights.count, alignment: .bottom) { index in
-                TokenBar(heights: heights[index], isToday: index == heights.count - 1, maxHeight: barArea, scale: scale)
+            HStack(alignment: .bottom, spacing: Theme.Chart.barGap * scale) {
+                ForEach(heights.indices, id: \.self) { index in
+                    TokenBar(heights: heights[index], isToday: index == heights.count - 1, maxHeight: barArea, scale: scale)
+                        .frame(maxWidth: .infinity)
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottom)
         }
@@ -32,35 +50,25 @@ struct TokenChart: View {
         }
     }
 
-    /// Same columns as the bars, with "OGGI" centered under the last one.
+    /// "-13D" at the first day's left edge, "TODAY" at the last day's right edge.
     private func dayLabels(count: Int) -> some View {
-        columns(count: count, alignment: .center) { index in
-            Color.clear.overlay {
-                if index == count - 1 {
-                    Text(Copy.today)
-                        .hudMono(Theme.FontSize.chartDay, tracking: Theme.Tracking.chartDay, scale: scale)
-                        .textCase(.uppercase)
-                        .foregroundStyle(Theme.Palette.label)
-                        .fixedSize()
-                }
+        HStack {
+            if count > 1 {
+                Text(Copy.chartStart(days: count))
+                    .consoleMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale)
+                    .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
             }
+            Spacer(minLength: 0)
+            Text(Copy.today)
+                .consoleMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale, weight: .bold)
+                .foregroundStyle(Theme.Palette.working)
         }
-        .frame(height: Theme.Chart.dayLabelHeight * scale)
-    }
-
-    private func columns<Column: View>(
-        count: Int, alignment: VerticalAlignment, @ViewBuilder column: @escaping (Int) -> Column
-    ) -> some View {
-        HStack(alignment: alignment, spacing: Theme.Chart.barGap * scale) {
-            ForEach(0..<count, id: \.self) { index in
-                column(index).frame(maxWidth: .infinity)
-            }
-        }
-        .padding(.horizontal, Theme.Chart.sideInset * scale)
+        .textCase(.uppercase)
+        .lineLimit(1)
     }
 }
 
-/// One day: a glowing gradient bar per provider, Codex stacked on Claude with a small gap.
+/// One day: a gradient bar per provider, Codex stacked on Claude with a small gap; today's outlined.
 private struct TokenBar: View {
     let heights: TokenBarHeights
     let isToday: Bool
@@ -69,25 +77,23 @@ private struct TokenBar: View {
 
     var body: some View {
         VStack(spacing: Theme.Chart.codexGap * scale) {
-            if heights.codex > 0 {
-                segment(
-                    heights.codex, color: Theme.Palette.codex,
-                    top: Theme.Palette.codex.opacity(Theme.Opacity.codexBarTop),
-                    bottom: Theme.Palette.codex.opacity(Theme.Opacity.codexBarBottom)
-                )
-            }
-            segment(
-                heights.claude, color: Theme.Palette.claude,
-                top: isToday ? Theme.Palette.todayBarTop : Theme.Palette.claude.opacity(Theme.Opacity.claudeBarTop),
-                bottom: Theme.Palette.claude.opacity(isToday ? Theme.Opacity.todayBarBottom : Theme.Opacity.claudeBarBottom)
-            )
+            if heights.codex > 0 { segment(heights.codex, color: Theme.Palette.codex) }
+            if heights.claude > 0 { segment(heights.claude, color: Theme.Palette.claude) }
         }
     }
 
-    private func segment(_ fraction: Double, color: Color, top: Color, bottom: Color) -> some View {
-        Rectangle()
-            .fill(LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom))
+    private func segment(_ fraction: Double, color: Color) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Chart.barRadius * scale, style: .continuous)
+        return shape
+            .fill(LinearGradient(
+                colors: [color.opacity(Theme.Chart.barTopOpacity), color.opacity(Theme.Chart.barBottomOpacity)],
+                startPoint: .top, endPoint: .bottom
+            ))
+            .overlay {
+                if isToday {
+                    shape.strokeBorder(Theme.Palette.textPrimary, lineWidth: Theme.Chart.todayOutlineWidth * scale)
+                }
+            }
             .frame(height: maxHeight * fraction)
-            .shadow(color: color.opacity(Theme.Opacity.barGlow), radius: Theme.Chart.barGlow * scale)
     }
 }

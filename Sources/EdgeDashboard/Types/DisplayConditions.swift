@@ -29,7 +29,7 @@ extension EnvironmentValues {
     /// Whether the continuous animations run, and from when. Set once by `DashboardScreen` from `AnimationGate`
     /// (snapshots set a fixed resting phase instead); paused by default.
     @Entry var hudMotion = HUDMotion()
-    /// "Riduci movimento" of macOS or the "Statiche" animations (Ruling R11): no event transitions or arrival glow
+    /// "Riduci movimento" of macOS or the "Still" animations (Ruling R11): no event transitions or arrival glow
     /// either (`AnimationPolicy.allowsEventTransitions`). Set by `DashboardScreen`.
     @Entry var stopsMotion = false
     /// macOS "Riduci trasparenza": surfaces are drawn opaque (the stored appearance is kept). Set by `DashboardScreen`.

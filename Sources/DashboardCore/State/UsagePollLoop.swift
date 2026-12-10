@@ -6,11 +6,18 @@ import Foundation
 ///
 /// - One poll at a time: `pollNow`, `wake`, `setEnabled(true)` cancel the running loop and start a new one that
 ///   first awaits the old one, so reads and requests never overlap.
-/// - A cancelled poll records nothing: no schedule change, no store, no status.
+/// - A cancelled poll records nothing (no schedule change, no store, no status), except the outcome of a token renewal
+///   it was waiting for, which ran to its end anyway.
 /// - The credential (and its token) lives only in the local variables of one poll.
 /// - Disabled: the loop does not run, so no Keychain read and no request.
 /// - After `start`, `wake` or enabling, the first network error is retried once after
 ///   `AppConstants.usageFirstErrorRetryDelay` before the normal backoff; a wake first waits `usageWakePollDelay`.
+/// - Token renewal (`renew`, Part B): only when the poll needs the token and it has expired or expires within
+///   `claudeTokenRefreshMargin`, as `TokenRefreshSchedule` allows (no retry for 15 minutes after a failure except
+///   after a wake, none after a refusal until the item changes). A renewed token is used at once; a token still valid
+///   is used when its renewal fails; an expired one gives the failure's status (`offline`, `unrecognized`,
+///   `refreshRejected`, `cannotSave`). Without `renew` an expired token is `tokenExpired`. Disabled: no read, so no
+///   renewal. A token renewed but not saved (`renewedUnsaved`) is used too; its update is `tokenUnsaved`.
 public actor UsagePollLoop {
     public typealias Read = @Sendable () async -> ClaudeCredential?
     public typealias Fetch = @Sendable (_ token: String, _ now: Date) async -> UsageFetchOutcome
@@ -20,6 +27,8 @@ public actor UsagePollLoop {
     public typealias Sleep = @Sendable (TimeInterval) async throws -> Void
     public typealias Now = @Sendable () -> Date
     public typealias StatusSink = @Sendable (UsagePollStatus) async -> Void
+    /// Renews the Claude Code token (`ClaudeTokenRenewer.renew`).
+    public typealias Renew = @Sendable () async -> TokenRenewalOutcome
 
     private let read: Read
     private let fetch: Fetch
@@ -27,17 +36,19 @@ public actor UsagePollLoop {
     private let sleep: Sleep
     private let now: Now
     private let onStatus: StatusSink
+    private let renew: Renew?
 
     private var isEnabled: Bool
     private var isStarted = false
     private var schedule = UsagePollSchedule()
+    private var refreshSchedule = TokenRefreshSchedule()
     /// Cancelled, never dropped: the next loop awaits it, so a poll cut short never overlaps a new one.
     private var loopTask: Task<Void, Never>?
     private var isQuickRetryArmed = false
     private var nextDelayOverride: TimeInterval?
 
     public init(isEnabled: Bool = true, read: @escaping Read, fetch: @escaping Fetch, apply: @escaping Apply,
-                sleep: @escaping Sleep, now: @escaping Now, onStatus: @escaping StatusSink) {
+                sleep: @escaping Sleep, now: @escaping Now, onStatus: @escaping StatusSink, renew: Renew? = nil) {
         self.isEnabled = isEnabled
         self.read = read
         self.fetch = fetch
@@ -45,6 +56,7 @@ public actor UsagePollLoop {
         self.sleep = sleep
         self.now = now
         self.onStatus = onStatus
+        self.renew = renew
     }
 
     /// Polls right away when enabled, then on the schedule.
@@ -65,8 +77,10 @@ public actor UsagePollLoop {
         restart(after: 0, armsQuickRetry: false)
     }
 
-    /// After a wake from sleep: polls once the network had `usageWakePollDelay` to come back.
+    /// After a wake from sleep: polls once the network had `usageWakePollDelay` to come back. A token renewal that
+    /// failed may be tried again at once.
     public func wake() {
+        refreshSchedule.wake()
         guard isStarted, isEnabled else { return }
         restart(after: AppConstants.usageWakePollDelay, armsQuickRetry: true)
     }
@@ -112,17 +126,25 @@ public actor UsagePollLoop {
     }
 
     private func pollOnce() async {
-        let credential = await read()
+        let stored = await read()
         guard !Task.isCancelled else { return }
-        let requestTime = now()
-        guard let credential else {
+        guard let stored else {
             await publish(.tokenMissing)
             return
         }
-        guard credential.expiresAt > requestTime else {
-            await publish(.tokenExpired)
+        let credential: ClaudeCredential
+        var isUnsaved = false
+        switch await usable(stored, now: now()) {
+        case .use(let usable): credential = usable
+        case .useUnsaved(let usable):
+            credential = usable
+            isUnsaved = true
+        case .stop(let status):
+            await publish(status)
             return
+        case .cancelled: return
         }
+        let requestTime = now()
         // The only other reason not to ask: the endpoint rejected this very token (same expiry).
         guard schedule.shouldRequest(credential: credential, now: requestTime) else {
             await publish(.unauthorized)
@@ -134,10 +156,48 @@ public actor UsagePollLoop {
         switch outcome {
         case .limits(let limits):
             // A store that failed is not an update: the status keeps saying when the last one was.
-            if await apply(limits) { await publish(.updated(at: now())) }
+            if await apply(limits) { await publish(isUnsaved ? .tokenUnsaved(updatedAt: now()) : .updated(at: now())) }
         case .unauthorized: await publish(.unauthorized)
         case .rateLimited, .retryLater: await publish(.offline)
         case .failed: await publish(.unrecognized)
+        }
+    }
+
+    private enum Usability {
+        case use(ClaudeCredential)
+        /// A renewed token that only this process holds (not saved to the Keychain).
+        case useUnsaved(ClaudeCredential)
+        case stop(UsagePollStatus)
+        case cancelled
+    }
+
+    /// The credential to ask with: `read` itself, or a renewed one when it is due and `refreshSchedule` allows it.
+    private func usable(_ read: ClaudeCredential, now requestTime: Date) async -> Usability {
+        guard let renew, ClaudeTokenRefreshPolicy.needsRefresh(expiresAt: read.expiresAt, now: requestTime) else {
+            return read.expiresAt > requestTime ? .use(read) : .stop(.tokenExpired)
+        }
+        let outcome: TokenRenewalOutcome
+        switch refreshSchedule.decision(for: read, now: requestTime) {
+        case .hold(let last):
+            outcome = last
+        case .renew:
+            outcome = await renew()
+            // Recorded even when this poll was cancelled meanwhile: the renewal ran to its end (its own task), so its
+            // back-off or refusal must hold for the next poll.
+            refreshSchedule.record(outcome, credential: read, now: now())
+            guard !Task.isCancelled else { return .cancelled }
+        }
+        if case .renewed(let renewed) = outcome { return .use(renewed) }
+        if case .renewedUnsaved(let renewed) = outcome { return .useUnsaved(renewed) }
+        return read.expiresAt > now() ? .use(read) : .stop(Self.status(after: outcome))
+    }
+
+    private static func status(after failure: TokenRenewalOutcome) -> UsagePollStatus {
+        switch failure {
+        case .rejected: .refreshRejected
+        case .cannotSave: .cannotSave
+        case .offline: .offline
+        case .failed, .renewed, .renewedUnsaved: .unrecognized
         }
     }
 

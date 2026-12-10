@@ -249,3 +249,21 @@ private func writeLegacyLimits(_ limits: ProviderLimits, to url: URL) throws {
     let shares = try store.projects(on: day, calendar: rome)
     #expect(shares == [ProjectShare(project: "mixed", fraction: 1, tokensByProvider: [.claude: 30, .codex: 10])])
 }
+
+@Test func quotaSamplesRoundTripAndPrune() throws {
+    let store = try UsageStore(inMemory: ())
+    let now = date(2026, 12, 10)
+    let cutoff = now.addingTimeInterval(-AppConstants.quotaSampleRetention)
+    let old = QuotaSample(provider: .claude, window: .fiveHour, usedPercent: 5, observedAt: now.addingTimeInterval(-25 * 3600))
+    let recent = QuotaSample(provider: .codex, window: .weekly, usedPercent: 40, observedAt: now.addingTimeInterval(-3600))
+    let latest = QuotaSample(provider: .claude, window: .fiveHour, usedPercent: 12, observedAt: now)
+
+    try store.insertQuotaSample(old, pruningBefore: cutoff)
+    try store.insertQuotaSample(recent, pruningBefore: cutoff)
+    try store.insertQuotaSample(latest, pruningBefore: cutoff)
+
+    let stored = try store.quotaSamples(since: .distantPast)
+    #expect(stored.count == 2)
+    #expect(Set(stored.map(\.usedPercent)) == [40, 12])
+    #expect(stored.contains(recent) && stored.contains(latest))
+}

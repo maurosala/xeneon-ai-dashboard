@@ -1,10 +1,12 @@
 import SwiftUI
 import DashboardCore
 
-/// "DETTAGLIO": what `DetailSelection` resolved (a request, another session, the statistics or the no-provider
-/// state) on one glass panel, under a header that says the panel follows the most urgent request or offers
-/// "Segui automaticamente". `dismissal` adds ✕ (panel over the sessions) or "‹ Sessioni" (single column). The
-/// content cross-fades (0.2 s) when the selected session or the kind of content changes.
+/// "DETAIL": what `DetailSelection` resolved (a request, another session, the overview, the statistics or the
+/// no-provider state) on one console card, under a header (`DetailHeader`) that shows "AUTO · SUPERVISING" in AUTO
+/// and SHOW MOST URGENT in MANUAL, amber while a request is unseen. `dismissal` adds ✕
+/// (panel over the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second
+/// press of that button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content
+/// changes.
 struct DetailPanel: View {
     let zones: ConsoleZones
     var dismissal = DetailDismissal.none
@@ -13,8 +15,12 @@ struct DetailPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
             DetailHeaderBar(
-                header: DetailHeader.make(mode: zones.detailMode, content: zones.detail),
-                dismissal: dismissal, actions: zones.actions, scale: scale
+                header: DetailHeader.make(
+                    mode: zones.detailMode, hasProviders: zones.detail != .noProviders,
+                    isAlerting: !zones.unseen.isEmpty
+                ),
+                dismissal: zones.detailMode == .statistics ? .none : dismissal,
+                showMostUrgent: zones.actions.showMostUrgent, scale: scale
             )
             content
                 // A new identity per selection and content kind, so a change cross-fades, while a refresh of the
@@ -24,7 +30,7 @@ struct DetailPanel: View {
                 .padding(.horizontal, Theme.Detail.paddingH * scale)
                 .padding(.vertical, Theme.Detail.paddingV * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .glassPanel(scale: scale)
+                .consoleCard(scale: scale)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .eventAnimation(value: zones.detail.kind)
@@ -34,9 +40,14 @@ struct DetailPanel: View {
     private var content: some View {
         switch zones.detail {
         case .session(let session) where session.state.statusKind.isRequest:
-            RequestDetail(session: session, now: zones.now, actions: zones.actions, scale: scale)
+            RequestDetail(
+                session: session, request: zones.state.requests[session.id], now: zones.now, actions: zones.actions,
+                scale: scale
+            )
         case .session(let session):
-            SessionDetail(session: session, now: zones.now, actions: zones.actions, scale: scale)
+            SessionDetail(session: session, state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
+        case .overview:
+            OverviewDetail(state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
         case .statistics:
             StatisticsDetail(state: zones.state, scale: scale)
         case .noProviders:
@@ -45,19 +56,21 @@ struct DetailPanel: View {
     }
 }
 
-/// "‹ SESSIONI" · "— DETTAGLIO" · "In evidenza: segue la richiesta più urgente" or [SEGUI AUTOMATICAMENTE] · ✕.
-/// When one line does not fit, the follow text or button goes under the title.
+/// "‹ SESSIONS" · "— DETAIL" · "AUTO · SUPERVISING" or SHOW MOST URGENT · ✕.
+/// When one line does not fit, the indicator or the button goes under the title.
 private struct DetailHeaderBar: View {
     let header: DetailHeader
     let dismissal: DetailDismissal
-    let actions: ConsoleActions
+    let showMostUrgent: @MainActor () -> Void
     let scale: CGFloat
+
+    @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Detail.headerGap * scale) {
                 leading
-                follow
+                supervision
                 trailing
             }
             VStack(alignment: .leading, spacing: Theme.Size.textLineGap * scale) {
@@ -65,17 +78,17 @@ private struct DetailHeaderBar: View {
                     leading
                     trailing
                 }
-                follow
+                supervision
             }
         }
-        .buttonStyle(.hudCompact)
+        .buttonStyle(.consoleCompact)
     }
 
     private var leading: some View {
         HStack(spacing: Theme.Detail.headerGap * scale) {
             if case .back(let action) = dismissal {
                 Button(action: action) {
-                    HStack(spacing: Theme.HUDButton.iconGap * scale) {
+                    HStack(spacing: Theme.ConsoleButton.iconGap * scale) {
                         Image(systemName: Theme.Symbol.back)
                         Text(Copy.backToSessions)
                     }
@@ -86,17 +99,25 @@ private struct DetailHeaderBar: View {
         }
     }
 
+    /// AUTO: a label in the working colour, not a button (AUTO is left by tapping a row). MANUAL: the button, amber
+    /// while alerting.
     @ViewBuilder
-    private var follow: some View {
+    private var supervision: some View {
         switch header {
-        case .following:
-            Text(Copy.following)
-                .hudMono(Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale)
-                .foregroundStyle(Theme.Palette.textMuted)
+        case .auto:
+            Text(Copy.autoSupervising)
+                .consoleMono(
+                    Theme.Detail.supervisionFont, tracking: Theme.Detail.supervisionTracking, scale: scale,
+                    weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
+                )
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.working)
                 .lineLimit(1)
                 .fixedSize()
-        case .pinned:
-            Button(Copy.followAutomatically) { actions.followAutomatically() }
+        case .manual(let isAlerting):
+            Button(Copy.showMostUrgent, action: showMostUrgent)
+                .buttonStyle(.consoleCompact(isAlerting: isAlerting))
+                .accessibilityValue(isAlerting ? Copy.newRequestsWaiting : "")
         case .hidden:
             EmptyView()
         }

@@ -1,97 +1,148 @@
 import Foundation
 import DashboardCore
 
-/// The console's words (Italian UI): top bar, quota cards, sessions zone and detail panel. Split from `Copy` like
+/// The console's words (English UI): top bar, quota cards, sessions zone and detail panel. Split from `Copy` like
 /// `ThemeConsole` from `Theme`.
 extension Copy {
     // Console top bar
-    /// Before each count: "◆ 3 AL LAVORO".
-    static let countMarker = "◆"
-    static let statistics = "Statistiche"
+    static let statistics = "Statistics"
     /// Top bar, when the computer name cannot be read.
     static let unknownMac = "Mac"
     /// Accessibility label of the ⚙ button.
-    static let settingsButton = "Impostazioni"
-    /// Between the names of the providers with degraded data: "CLAUDE · CODEX DATI DATATI".
+    static let settingsButton = "Settings"
+    /// Between the names of the providers with degraded data: "● STALE · CLAUDE · CODEX".
     static let providerListSeparator = " · "
-    /// The top bar's degraded-data note.
-    static func staleProviders(_ providers: [Provider]) -> String {
-        "\(providers.map(providerName).joined(separator: providerListSeparator)) dati datati"
+    /// Before the ticker's sync indicator.
+    static let syncMarker = "●"
+    /// The ticker's sync indicator while no visible provider's data is degraded ("● SYNCED").
+    static let synced = "\(syncMarker) Synced"
+    /// The sync indicator naming the providers with degraded data (`StaleDataIndicator`): "● STALE · CLAUDE · CODEX".
+    static func syncStale(_ providers: [Provider]) -> String {
+        (["\(syncMarker) Stale"] + providers.map(providerName)).joined(separator: providerListSeparator)
+    }
+    /// VoiceOver label of the sync indicator, without the marker.
+    static let syncedLabel = "Synced"
+    /// VoiceOver label of the sync indicator with degraded data: "Stale data: Claude, Codex".
+    static func syncStaleLabel(_ providers: [Provider]) -> String {
+        "Stale data: \(providers.map(providerName).joined(separator: accessibilityListSeparator))"
     }
 
     // Quota cards
-    static let quotaZoneTitle = "Disponibilità"
+    /// The quota zone's title ("ACCOUNT QUOTA"): the cards are the accounts' quotas, not this Mac's use (design §7).
+    static let quotaZoneTitle = "Account quota"
     /// The cards show what is left of each window, explicitly labelled.
-    static let remaining = "Residuo"
-    /// A window without data: "—" where the value goes, "Non disponibile" where the reset goes.
+    static let remaining = "Remaining"
+    /// A window without data: "—" where the value goes, "Not available" where the reset goes.
     static let missingValue = "—"
-    static let notAvailable = "Non disponibile"
+    static let notAvailable = "Not available"
     /// A window whose reset has passed: no percentage until a new reading arrives.
-    static let awaitingUpdate = "in attesa di aggiornamento"
-    static let divergentSources = "fonti divergenti"
-    /// Source line of a provider with no reading at all.
-    static let noReading = "nessuna lettura"
-    /// Accessibility hint of a card's secondary row.
-    static let switchWindowHint = "Mostra questa finestra nella ciambella"
+    static let awaitingUpdate = "awaiting update"
+    /// A window that has not started (Antigravity sends a reset at the Unix epoch): where the reset goes.
+    static let notYetUsed = "not yet used"
+    static let divergentSources = "sources disagree"
+    /// Status line of a provider with no reading at all.
+    static let noReading = "no reading"
+    /// Accessibility hint of a card's ⇄ button (its label is the other window's, "7d").
+    static let switchWindowHint = "Shows this window in the ring"
+    /// Accessibility hint of a card while its provider filters the session list.
+    static let showAllSessionsHint = "Shows all sessions"
+    /// Accessibility hint of a card: tapping it filters the session list to its provider.
+    static func showOnlySessionsHint(_ provider: Provider) -> String {
+        "Shows only the \(providerName(provider)) sessions"
+    }
 
     static func windowLabel(_ kind: LimitWindowKind) -> String {
         switch kind {
         case .fiveHour: "5h"
-        case .weekly: "7g"
-        }
-    }
-
-    /// Where the card's reading comes from (Global Constraints).
-    static func quotaSource(_ source: QuotaSource) -> String {
-        switch source {
-        case .statusLine, .codexRollout: "rilevata dalle sessioni"
-        case .anthropicAPI: "letta da Anthropic · endpoint non documentato"
-        case .unknown: "origine non nota"
+        case .weekly: "7d"
         }
     }
 
     /// The card of a provider that cannot be read yet (`IntegrationStatus.needsSetup`).
     static func needsSetup(_ provider: Provider) -> String {
         switch provider {
-        case .claude: "Da configurare: installa la CLI claude"
-        case .codex: "Da configurare: installa la CLI codex"
-        case .antigravity: "Da configurare: installa la CLI agy"
+        case .claude: "Needs setup: install the claude CLI"
+        case .codex: "Needs setup: install the codex CLI"
+        case .antigravity: "Needs setup: install the agy CLI"
         }
     }
 
-    static func waitingCount(_ count: Int) -> String { count == 1 ? "1 aspetta te" : "\(count) aspettano te" }
-    static func workingCount(_ count: Int) -> String { "\(count) al lavoro" }
+    /// The line of a card whose provider gives no reading (`QuotaCardStatus`, Global Constraints). Antigravity names
+    /// its CLI: its quotas come only from `agy`.
+    static func quotaStatus(_ status: QuotaCardStatus, provider: Provider) -> String {
+        switch (status, provider) {
+        case (.needsSetup, _): needsSetup(provider)
+        case (.notInstalled, .antigravity): "agy CLI not found"
+        case (.notInstalled, _): "\(providerName(provider)) not found"
+        case (.loginRequired, _): "Log in to \(providerName(provider)) to read the quotas"
+        case (.unsupportedVersion, .antigravity): "Update agy to \(AntigravityCLIKeys.minimumVersion) or later"
+        case (.unsupportedVersion, _): "\(providerName(provider)) version not supported"
+        case (.quotaNotApplicable, _): "API account: no subscription quota"
+        }
+    }
+
+    static func waitingCount(_ count: Int) -> String { "\(count) waiting" }
+    static func workingCount(_ count: Int) -> String { "\(count) working" }
+    static func readyCount(_ count: Int) -> String { "\(count) ready" }
+    /// The top bar's requests: "1 NEEDS YOU".
+    static func needsYouCount(_ count: Int) -> String { "\(count) needs you" }
+    /// Accessibility value of the outlined NEEDS YOU count and of the amber SHOW MOST URGENT.
+    static let newRequestsWaiting = "New requests waiting"
 
     // Sessions zone
-    static let sessionsZoneTitle = "Sessioni di questo Mac"
-    static let noSessions = "Nessuna sessione"
-    static let processEnded = "processo terminato"
+    static let sessionsZoneTitle = "Sessions on this Mac"
+    static let noSessions = "No sessions"
+    /// The list filtered to a provider that has no session: "No Codex sessions".
+    static func noProviderSessions(_ provider: Provider) -> String { "No \(providerName(provider)) sessions" }
+    /// The sessions header's tag while a quota card filters the list: "ONLY CLAUDE" (a tap clears it).
+    static func onlyProvider(_ provider: Provider) -> String { "Only \(providerName(provider))" }
+    static let processEnded = "process ended"
+    /// Accessibility hint of the pinned row: a second tap returns the detail to following (wide layout).
+    static let unpinRowHint = "Tap again to show the most urgent session"
     /// Tag of a row whose source stopped answering (its state is the last one read).
-    static let staleSession = "dati datati"
-    /// Disclosure marks of the inactive group: collapsed, expanded.
+    static let staleSession = "stale data"
+    /// Disclosure marks of the collapsible groups ("Inactive and ended", "Recent activity"): collapsed, expanded.
     static let groupCollapsed = "▸"
     static let groupExpanded = "▾"
+    static func disclosure(isExpanded: Bool) -> String { isExpanded ? groupExpanded : groupCollapsed }
+    /// Accessibility value of those headers and of TECHNICAL, read instead of the marks.
+    static let collapsedValue = "Collapsed"
+    static let expandedValue = "Expanded"
+    static func disclosureValue(isExpanded: Bool) -> String { isExpanded ? expandedValue : collapsedValue }
+    /// The group of the sessions that failed in the last `AppConstants.readyPriorityWindow`, under the requests.
+    static let errorsGroup = "Errors"
+    /// Tag of a request that arrived after the user last chose what to see ("NEW").
+    static let newRequestTag = "New"
+    /// Accessibility value of that row (the marker itself is not read).
+    static let followedRow = "Shown by supervision"
 
-    static func inactiveGroup(_ count: Int) -> String { "Inattive e concluse (\(count))" }
+    static func inactiveGroup(_ count: Int) -> String { "Inactive and ended (\(count))" }
+
+    // Activity Stream (under the session list, and in the detail)
+    /// Its section label, uppercased by the view ("RECENT ACTIVITY").
+    static let recentActivity = "Recent activity"
+    static let noActivity = "No activity yet"
+    /// Accessibility hint of a stream row whose session still exists: a tap pins it in the detail.
+    static let showSessionHint = "Shows this session"
 
     /// The state of a session, always written out (Global Constraints).
     static func sessionState(_ kind: SessionStatusKind) -> String {
         switch kind {
-        case .working: "Al lavoro"
-        case .awaitingAnswer: "Attende risposta"
-        case .awaitingApproval: "Attende autorizzazione"
-        case .ready: "Risposta pronta"
-        case .idle: "Inattiva"
-        case .failed: "Errore"
-        case .unknown: "Stato non aggiornato"
+        case .working: "Working"
+        case .awaitingAnswer: "Waiting for answer"
+        case .awaitingApproval: "Waiting for approval"
+        case .ready: "Answer ready"
+        case .idle: "Idle"
+        case .failed: "Error"
+        case .unknown: "Not updated"
         }
     }
 
-    /// "da 6m"; "rilevata in attesa da 6m" when the wait was already under way when first seen.
+    /// "6m"; "at least 6m" when the wait was already under way when first seen (the time is a lower bound).
     static func timeInState(_ time: TimeInState) -> String {
         switch time {
-        case .inState(let elapsed): "da \(elapsed)"
-        case .observedWaiting(let elapsed): "rilevata in attesa da \(elapsed)"
+        case .inState(let elapsed): elapsed
+        case .observedWaiting(let elapsed): "at least \(elapsed)"
         }
     }
 
@@ -100,46 +151,130 @@ extension Copy {
         let value = count.value
         return switch count.kind {
         case .waiting: waitingCount(value)
-        case .ready: value == 1 ? "1 pronta" : "\(value) pronte"
+        case .ready: readyCount(value)
         case .working: workingCount(value)
-        case .failed: value == 1 ? "1 errore" : "\(value) errori"
-        case .unknown: value == 1 ? "1 non aggiornata" : "\(value) non aggiornate"
+        case .failed: value == 1 ? "1 error" : "\(value) errors"
+        case .unknown: "\(value) not updated"
         }
     }
 
     // Detail panel
-    static let detailTitle = "Dettaglio"
-    static let following = "In evidenza: segue la richiesta più urgente"
-    static let followAutomatically = "Segui automaticamente"
-    static let closeDetail = "Chiudi"
+    static let detailTitle = "Detail"
+    /// The AUTO indicator of the detail header: "AUTO · SUPERVISING".
+    static let autoSupervising = "Auto · Supervising"
+    /// The MANUAL button of the detail header: "SHOW MOST URGENT".
+    static let showMostUrgent = "Show most urgent"
+    /// The overview's title (uppercased by `SectionLabel`: "SYSTEM OPERATIONAL").
+    static let systemOperational = "System operational"
+    /// The overview's title while a request or a recent error waits, in amber ("ATTENTION REQUIRED").
+    static let attentionRequired = "Attention required"
+    /// The overview's sources line when no integration has a problem.
+    static let allSourcesConnected = "All sources connected"
+    static let factSources = "Sources"
+    /// Today's tokens of every session on this Mac, in the statistics and the overview (design §7): not a quota.
+    static let thisMacToday = "This Mac today"
+    static let closeDetail = "Close"
     /// Back from the full-height detail of the single-column layout.
-    static let backToSessions = "Sessioni"
-    static let openInApp = "Apri nell'app"
+    static let backToSessions = "Sessions"
+    /// Brings the session's host app forward (`ProcessAncestry`): "OPEN SESSION · Terminal".
+    static let openSession = "Open session"
+    /// The same action on a ready answer: "READ ANSWER · Terminal". No preview of the answer (design §4).
+    static let readAnswer = "Read answer"
+    /// Before a request's state in the detail: "NEEDS YOU · WAITING FOR APPROVAL".
+    static let needsYou = "Needs you"
+    /// The detail's collapsible section with the process, the folder and the liveness ("TECHNICAL ▸").
+    static let technical = "Technical"
     /// A request whose text or command the source did not give.
-    static let contentInSourceApp = "Il contenuto è disponibile nell'app di origine"
-    static let noProviders = "Nessun provider selezionato"
-    static let openSettings = "Apri impostazioni"
-    static let factReason = "Motivo"
-    /// The tool a permission request is about: the hooks give its name only, not the command.
-    static let factTool = "Strumento"
-    static let factLastAction = "Ultima attività"
-    static let factFolder = "Cartella"
-    static let factProcess = "Processo"
-    static let factName = "Nome"
+    static let contentInSourceApp = "The content is available in the source app"
+    static let noProviders = "No provider selected"
+    static let openSettings = "Open Settings"
+    static let factReason = "Reason"
+    /// The tool a permission request is about.
+    static let factTool = "Tool"
+    // Request text (Claude hooks, memory only)
+    static let factQuestion = "Question"
+    static let factOptions = "Options"
+    static let multipleAnswers = "Multiple answers allowed"
+    static let factPlan = "Proposed plan"
+    /// The summary of a `Bash` permission (its command line).
+    static let factCommand = "Command"
+    /// The summary of any other tool's permission (a file, a path, an address…).
+    static let factRequest = "Request"
+    static let factMessage = "Message"
+    static let factError = "Error"
+    static let factLastAction = "Last operation"
+    /// This session's tokens of today (`DashboardState.sessionTokensToday`), shown only when it has some.
+    static let factSessionTokens = "Session tokens today"
+    /// When a ready answer arrived ("14:58").
+    static let factCompleted = "Completed"
+    /// When a session failed ("14:47").
+    static let factFailed = "Failed"
+    static let factLiveness = "Liveness"
+    static let factFolder = "Folder"
+    static let factProcess = "Process"
+    static let factName = "Name"
 
-    /// "pid 4242 · avviato alle 14:58".
+    /// The state line of a request in the detail: "Needs you · Waiting for approval".
+    static func detailRequestState(_ kind: SessionStatusKind) -> String {
+        "\(needsYou)\(separator)\(sessionState(kind))"
+    }
+
+    /// The overview's count of the sessions in "Inactive and ended", the number its header shows: "3 inactive".
+    static func inactiveCount(_ count: Int) -> String { "\(count) inactive" }
+
+    /// An overview sources line: the quota card's status line, or "data not updated: timeout" for a failing read.
+    static func integrationProblem(_ problem: IntegrationProblem) -> String {
+        switch problem.kind {
+        case .status(let status): quotaStatus(status, provider: problem.provider)
+        case .readFailed(let reason): staleData(reason)
+        }
+    }
+
+    /// "Process running", "Process ended at 14:30", "Not known".
+    static func liveness(_ liveness: Liveness, now: Date) -> String {
+        switch liveness {
+        case .processAlive: "Process running"
+        case .noProcess(let since): "Process ended \(updateTime(since, now: now))"
+        case .unknown: "Not known"
+        }
+    }
+
+    /// "pid 4242 · started at 14:58".
     static func process(pid: Int32, startedAt: Date?, now: Date) -> String {
         let pidText = "pid \(pid)"
         guard let startedAt else { return pidText }
-        return "\(pidText)\(separator)avviato \(updateTime(startedAt, now: now))"
+        return "\(pidText)\(separator)started \(updateTime(startedAt, now: now))"
     }
+
+    /// "Question · Database": the question's header, when it has one, in its label.
+    static func questionLabel(header: String?) -> String {
+        guard let header, !header.isEmpty else { return factQuestion }
+        return "\(factQuestion)\(separator)\(header)"
+    }
+
+    /// "Options · Multiple answers allowed" when more than one option may be chosen.
+    static func optionsLabel(multiSelect: Bool) -> String {
+        multiSelect ? "\(factOptions)\(separator)\(multipleAnswers)" : factOptions
+    }
+
+    /// One option of a question: "· English".
+    static func option(_ label: String) -> String { "\(middleDot) \(label)" }
+
+    /// The label of a permission's summary: "Command" for `Bash`, "Request" for every other tool.
+    static func requestSummaryLabel(tool: String?) -> String {
+        tool == ClaudeHookKeys.bashTool ? factCommand : factRequest
+    }
+
+    /// The category of the API error that ended a Claude turn (`StopFailure`, Global Constraints).
+    static func stopFailure(_ kind: StopFailureKind) -> String { ActivityCopy.stopFailure(kind) }
 
     static func waitReason(_ reason: WaitReason) -> String {
         switch reason {
-        case .permission: "chiede permesso"
-        case .question: "ha una domanda"
-        case .sandbox: "chiede accesso sandbox"
-        case .dialog: "ha un dialogo aperto"
+        case .permission: "asks permission"
+        case .question: "has a question"
+        case .sandbox: "asks sandbox access"
+        case .dialog: "has a dialog open"
+        case .plan: "proposes a plan"
         }
     }
 }

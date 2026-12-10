@@ -7,7 +7,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        FontRegistry.registerBundledFonts()
         controller.start()
+    }
+
+    /// Terminates once the quota services are shut down (`AppController.prepareToQuit`: the Codex app-server closed,
+    /// bounded by its close sequence, and any `agy` read killed): `applicationWillTerminate` comes too late to await
+    /// them, the process would exit first.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task {
+            await controller.prepareToQuit()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {

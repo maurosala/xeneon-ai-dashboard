@@ -1,0 +1,14 @@
+{
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "workspacePaths": [],
+  "transcriptPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001/transcript.jsonl",
+  "artifactDirectoryPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001",
+  "modelName": "gemini-4-carbon-medium",
+  "lastUserInput": "example prompt text",
+  "cwd": "",
+  "hookEventName": "Stop",
+  "executionNum": 1,
+  "terminationReason": "ERROR",
+  "fullyIdle": true,
+  "continuationActive": false
+}

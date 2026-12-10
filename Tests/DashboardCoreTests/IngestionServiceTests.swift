@@ -88,8 +88,8 @@ import Testing
 
     let events = try IngestionService(paths: box.paths, store: box.store).ingestAll()
 
-    // 7 valid hook lines + 1 Claude tool use + 4 Codex activity events (task started, 2 heartbeats, task complete).
-    #expect(events.count == 12)
+    // 8 valid hook lines (the Bash PostToolUse counts) + 1 Claude tool use + 4 Codex activity events (task started, 2 heartbeats, task complete).
+    #expect(events.count == 13)
     #expect(events.map(\.timestamp) == events.map(\.timestamp).sorted())
     #expect(Set(events.map(\.provider)) == [.claude, .codex])
     let hookEvents = events.filter { $0.sessionId.hasPrefix("11111111-aaaa") || $0.sessionId.hasPrefix("22222222") }

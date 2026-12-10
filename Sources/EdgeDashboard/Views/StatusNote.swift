@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// "Primo import dei log…" while importing; "dati non aggiornati: …" after a failed ingestion.
+/// "First import of the logs…" while importing; "data not updated: …" after a failed ingestion.
 struct StatusNote: View {
     let isImporting: Bool
     let error: String?
     let scale: CGFloat
+
+    @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
         VStack(alignment: .trailing, spacing: Theme.Size.textLineGap * scale) {
@@ -19,8 +21,8 @@ struct StatusNote: View {
                     .truncationMode(.middle)
             }
         }
-        .font(.hudMono(size: Theme.FontSize.label, scale: scale))
-        .foregroundStyle(Theme.Palette.textMuted)
+        .font(.consoleMono(size: Theme.FontSize.label, scale: scale))
+        .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
         .lineLimit(1)
     }
 }

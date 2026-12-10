@@ -76,6 +76,22 @@ public final class UsageStore: @unchecked Sendable {
         return TopProjects.rank(shares, visible: Set(Provider.allCases), limit: .max)
     }
 
+    /// Effective tokens of `day` per session, keyed like `SessionSnapshot.ID` ("provider:sessionId").
+    public func sessionTokens(on day: Date, calendar: Calendar) throws -> [String: Int] {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [:] }
+        let rows = try queue.sync {
+            try connection.query(
+                UsageStoreSQL.selectSessionsSince,
+                [.real(start.timeIntervalSince1970), .real(end.timeIntervalSince1970)],
+                row: Self.sessionEntry
+            )
+        }
+        var totals: [String: Int] = [:]
+        for row in rows { totals[row.key, default: 0] += row.tokens.effectiveTotal }
+        return totals
+    }
+
     // MARK: Offsets
 
     public func offset(for path: String) throws -> UInt64 {
@@ -125,7 +141,40 @@ public final class UsageStore: @unchecked Sendable {
         return try rows.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
     }
 
+    // MARK: Quota samples
+
+    /// Stores `sample`, then drops every sample older than `cutoff`, in one transaction.
+    public func insertQuotaSample(_ sample: QuotaSample, pruningBefore cutoff: Date) throws {
+        try queue.sync {
+            try connection.transaction {
+                try connection.run(
+                    UsageStoreSQL.insertQuotaSample,
+                    [.text(sample.provider.rawValue), .text(sample.window.rawValue), .real(sample.usedPercent),
+                     .real(sample.observedAt.timeIntervalSince1970)]
+                )
+                try connection.run(UsageStoreSQL.pruneQuotaSamples, [.real(cutoff.timeIntervalSince1970)])
+            }
+        }
+    }
+
+    /// Every stored sample observed at or after `since`, oldest first. A row of an unknown provider or window is skipped.
+    public func quotaSamples(since: Date) throws -> [QuotaSample] {
+        let rows = try queue.sync {
+            try connection.query(UsageStoreSQL.selectQuotaSamples, [.real(since.timeIntervalSince1970)], row: Self.quotaSample)
+        }
+        return rows.compactMap { $0 }
+    }
+
     // MARK: Row mapping
+
+    private static func quotaSample(_ row: SQLiteConnection.Row) -> QuotaSample? {
+        guard let provider = Provider(rawValue: row.text(0)), let window = LimitWindowKind(rawValue: row.text(1)) else {
+            return nil
+        }
+        return QuotaSample(
+            provider: provider, window: window, usedPercent: row.real(2), observedAt: Date(timeIntervalSince1970: row.real(3))
+        )
+    }
 
     private struct Entry {
         let provider: Provider
@@ -143,6 +192,16 @@ public final class UsageStore: @unchecked Sendable {
                 row: Self.entry
             )
         }
+    }
+
+    private static func sessionEntry(_ row: SQLiteConnection.Row) -> (key: String, tokens: TokenUsage) {
+        (
+            key: "\(row.text(0)):\(row.text(1))",
+            tokens: TokenUsage(
+                input: Int(row.int(2)), cacheCreation: Int(row.int(3)), cacheRead: Int(row.int(4)),
+                output: Int(row.int(5)), reasoning: Int(row.int(6))
+            )
+        )
     }
 
     private static func entry(_ row: SQLiteConnection.Row) -> Entry {

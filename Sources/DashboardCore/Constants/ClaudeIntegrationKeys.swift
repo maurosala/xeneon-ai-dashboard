@@ -9,6 +9,15 @@ public enum ClaudeIntegrationKeys {
     public static let installSubcommand = "install"
     public static let uninstallSubcommand = "uninstall"
 
+    // Guard around every command written into settings.json / hooks.json (run through `/bin/sh -c`):
+    // `[ -x <bin> ] || exit 0; exec <bin> <arguments>`, a silent success once the binary is gone.
+    static let commandGuardOpening = "[ -x"
+    static let commandGuardClosing = "] || exit 0; exec"
+    // With a missing-binary line (Antigravity, Ruling F-1), the guard prints it instead of nothing:
+    // `[ -x <bin> ] || { printf '%s\n' '<line>'; exit 0; }; exec <bin> <arguments>`.
+    static let commandGuardLineOpening = "] || { printf '%s\\n'"
+    static let commandGuardLineClosing = "; exit 0; }; exec"
+
     // Lines appended to hook-events.jsonl
     static let lineTimestamp = "ts"
     static let lineEvent = "event"
@@ -17,10 +26,11 @@ public enum ClaudeIntegrationKeys {
 
     // Hook payload
     static let permissionKeyword = "permission"
-    static let permissionNotificationType = "permission_prompt"
-    /// The only payload fields kept in `hook-events.jsonl` (Ruling R7): prompts and tool inputs are never stored.
+    /// The only payload fields kept in `hook-events.jsonl` (Ruling R7): prompts and tool inputs are never stored,
+    /// nor is `reason`, which on a Codex `PermissionRequest` may quote commands or paths (Ruling R6 of phase 2).
     static let keptPayloadFields: Set<String> = [
         "session_id", "cwd", "hook_event_name", "tool_name", "message", "notification_type", "agent_id",
+        "turn_id", "source", "agent_type",
     ]
 
     // Status-line stdin and the saved claude-limits.json

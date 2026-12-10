@@ -1,31 +1,41 @@
 import Foundation
 
-/// Runs a shell command with a hard deadline and returns whatever it wrote to stdout.
+/// Runs a shell command, or an executable directly with its argument array (no shell), with a hard deadline and
+/// returns whatever it wrote to stdout; stderr goes to `/dev/null`.
 /// The command gets its own process group; on timeout the whole group gets SIGTERM, then SIGKILL,
-/// so no grandchild outlives the deadline. Never throws: launch failures yield empty output.
+/// so no grandchild outlives the deadline. The wait, the read and the write each run on a `DedicatedThread`.
+/// Never throws: launch failures yield empty output.
 /// The caller must ignore `SIGPIPE` (a command that exits without reading stdin would otherwise kill the caller).
 enum ShellCommandRunner {
     private typealias K = ClaudeIntegrationKeys
     private static let readChunkSize = 64 * 1024
     private static let nullDevice = "/dev/null"
 
+    /// `/bin/sh -c command`.
     static func run(_ command: String, stdin: Data, environment: [String: String],
                     timeout: TimeInterval, killGrace: TimeInterval) -> Data {
-        guard let child = spawn(command, environment: environment) else { return Data() }
+        run(executable: K.shellPath, arguments: [K.shellCommandFlag, command], stdin: stdin, environment: environment,
+            timeout: timeout, killGrace: killGrace)
+    }
+
+    /// `executable` with `arguments` as they are: no shell parses, splits or expands them.
+    static func run(executable: String, arguments: [String], stdin: Data, environment: [String: String],
+                    timeout: TimeInterval, killGrace: TimeInterval) -> Data {
+        guard let child = spawn(executable, arguments: arguments, environment: environment) else { return Data() }
 
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             var status: Int32 = 0
             while waitpid(child.pid, &status, 0) < 0, errno == EINTR {}
             finished.signal()
         }
         let collected = OutputBuffer()
         let drained = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             collected.drain(child.stdout, chunkSize: readChunkSize)
             drained.signal()
         }
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             writeAll(stdin, to: child.stdin)   // a command may legitimately ignore stdin: EPIPE is fine
             close(child.stdin)
         }
@@ -46,8 +56,8 @@ enum ShellCommandRunner {
         let stdout: Int32
     }
 
-    /// `/bin/sh -c command` in a new process group (pgid = pid), with only stdin/stdout/stderr inherited.
-    private static func spawn(_ command: String, environment: [String: String]) -> Child? {
+    /// `executable` in a new process group (pgid = pid), with only stdin/stdout/stderr inherited.
+    private static func spawn(_ executable: String, arguments extra: [String], environment: [String: String]) -> Child? {
         var input: [Int32] = [-1, -1], output: [Int32] = [-1, -1]
         guard pipe(&input) == 0 else { return nil }
         guard pipe(&output) == 0 else {
@@ -68,11 +78,11 @@ enum ShellCommandRunner {
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attributes, 0)
 
-        let arguments = [K.shellPath, K.shellCommandFlag, command]
+        let arguments = [executable] + extra
         let variables = environment.map { "\($0.key)=\($0.value)" }
         var pid: pid_t = 0
         let result = withCStringArray(arguments) { argv in
-            withCStringArray(variables) { envp in posix_spawn(&pid, K.shellPath, &actions, &attributes, argv, envp) }
+            withCStringArray(variables) { envp in posix_spawn(&pid, executable, &actions, &attributes, argv, envp) }
         }
         close(input[0])
         close(output[1])

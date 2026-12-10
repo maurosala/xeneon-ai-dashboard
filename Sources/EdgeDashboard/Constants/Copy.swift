@@ -1,48 +1,60 @@
 import Foundation
 import DashboardCore
 
-/// Every user-visible string of the dashboard (Italian UI).
+/// Every user-visible string of the dashboard (English UI).
 enum Copy {
-    static let statsTitle = "Token ultimi \(AppConstants.statsDays) giorni"
-    static let today = "Oggi"
+    static let statsTitle = "Tokens, last \(AppConstants.statsDays) days"
+    static let today = "Today"
+    /// Under the token chart's first day: "-13D" for 14 days.
+    static func chartStart(days: Int) -> String { "-\(days - 1)d" }
     static let topProjects = "top"
     /// Marks an estimated value: "~42%" (spec §7b).
     static let approximatePrefix = "~"
     static let separator = " · "
-    /// Between items laid out with their own spacing: "66% · RESET TRA 3G".
+    /// Between items laid out with their own spacing: "66% · RESETS IN 3D".
     static let middleDot = "·"
-    /// Between a section title and its counts: "Sessioni // 2 aspettano te".
+    /// Between a section title and its counts: "Sessions // 2 waiting".
     static let labelSeparator = " // "
+    /// Between the parts of an accessibility label, read as a pause: "Inactive and ended (3), 1 error".
+    static let accessibilityListSeparator = ", "
 
     // App shell
-    static let appName = "Edge Agent Dashboard"
-    static let firstImport = "Primo import dei log…"
-    static let showWindow = "Mostra finestra"
-    static let keepDisplaysAwake = "Schermi sempre accesi"
-    static let refreshNow = "Aggiorna ora"
-    static let quit = "Esci"
-    static let anthropicLimitsToggle = "Leggi limiti da Anthropic"
-    static let settings = "Impostazioni…"
-    static let fullScreen = "Tutto schermo"
+    static let appName = "Xeneon AI Dashboard"
+    static let firstImport = "First import of the logs…"
+    static let showWindow = "Show Window"
+    static let keepDisplaysAwake = "Keep Displays Awake"
+    static let refreshNow = "Refresh Now"
+    static let quit = "Quit"
+    static let anthropicLimitsToggle = "Read Limits from Anthropic"
+    static let settings = "Settings…"
+    static let fullScreen = "Full Screen"
 
     // Settings window
-    static let settingsTitle = "Impostazioni"
-    static let appearanceSection = "Aspetto"
-    static let providersSection = "Provider"
+    static let settingsTitle = "Settings"
+    static let appearanceSection = "Appearance"
+    static let providersSection = "Providers"
+    static let anthropicSection = "Anthropic Limits"
+    static let supervisionSection = "Supervision"
+    static let supervisionToggle = "Follow the most urgent session automatically"
+    static let anthropicRenewalNote = """
+        Reads the limits from \(AnthropicUsageKeys.host) with the Claude Code login. When the Claude Code token in the \
+        Keychain expires, the dashboard renews it from \(ClaudeOAuthKeys.tokenHost), as Claude Code does. Uncheck \
+        to stop reading the limits and renewing the token.
+        """
     /// Window mode picker (settings) and the menu section of the mode items.
-    static let windowSetting = "Finestra"
-    static let fullOpacity = "Opacità piena"
-    static let backgroundSetting = "Sfondo"
-    static let opacitySetting = "Opacità"
-    static let blurSetting = "Sfocatura"
+    static let windowSetting = "Window"
+    static let fullOpacity = "Full Opacity"
+    static let backgroundSetting = "Background"
+    static let opacitySetting = "Opacity"
+    static let blurSetting = "Blur"
     static let opacityFloorNote =
-        "Senza sfocatura l'opacità resta almeno al \(PercentFormatter.whole(fraction: AppearanceDefaults.unblurredMinimumOpacity)), per leggibilità."
-    static let animationSetting = "Animazioni"
+        "Without blur, opacity stays at \(PercentFormatter.whole(fraction: AppearanceDefaults.unblurredMinimumOpacity)) or more, for legibility."
+    static let animationSetting = "Animations"
 
     static func backgroundStyle(_ style: BackgroundStyle) -> String {
         switch style {
-        case .solid: "Pieno"
-        case .translucent: "Semitrasparente"
+        case .solid: "Solid"
+        case .translucent: "Translucent"
         }
     }
 
@@ -51,16 +63,16 @@ enum Copy {
         switch mode {
         case .edge: "Edge"
         case .window: "Standard"
-        case .floating: "Flottante"
+        case .floating: "Floating"
         }
     }
 
-    static func showProvider(_ provider: Provider) -> String { "Mostra \(providerName(provider))" }
+    static func showProvider(_ provider: Provider) -> String { "Show \(providerName(provider))" }
 
     static func animationStyle(_ style: AnimationStyle) -> String {
         switch style {
-        case .live: "Vive"
-        case .still: "Statiche"
+        case .live: "Live"
+        case .still: "Still"
         }
     }
 
@@ -77,32 +89,35 @@ enum Copy {
     static func anthropicLimitsLines(status: UsagePollStatus, lastSuccess: Date?, now: Date) -> [String] {
         let statusLine = anthropicLimitsStatus(status, now: now)
         guard let lastUpdate = status.lastUpdateToShow(lastSuccess: lastSuccess) else { return [statusLine] }
-        return [statusLine, "Ultimo aggiornamento \(updateTime(lastUpdate, now: now))"]
+        return [statusLine, "Last update \(updateTime(lastUpdate, now: now))"]
     }
 
     static func anthropicLimitsStatus(_ status: UsagePollStatus, now: Date) -> String {
         switch status {
-        case .waiting: "Limiti Anthropic: in attesa…"
-        case .updated(let date): "Limiti Anthropic: aggiornati \(updateTime(date, now: now))"
-        case .tokenMissing: "Limiti Anthropic: token di Claude Code non trovato"
-        case .tokenExpired: "Limiti Anthropic: token scaduto, avvia `claude` per rinnovarlo"
-        case .unauthorized: "Limiti Anthropic: accesso rifiutato, avvia `claude` per rinnovare il login"
-        case .unrecognized: "Limiti Anthropic: risposta non riconosciuta"
-        case .offline: "Limiti Anthropic: rete non disponibile, riprovo"
-        case .disabled: "Limiti Anthropic: disattivati"
+        case .waiting: "Anthropic limits: waiting…"
+        case .updated(let date): "Anthropic limits: updated \(updateTime(date, now: now))"
+        case .tokenMissing: "Anthropic limits: Claude Code token not found"
+        case .tokenExpired: "Anthropic limits: token expired, run `claude` to renew it"
+        case .refreshRejected: "Anthropic limits: login expired, run `claude` in Terminal and log in"
+        case .tokenUnsaved: "Anthropic limits: token renewed but not saved, run `claude` in Terminal and log in"
+        case .cannotSave: "Anthropic limits: cannot save the renewed token in the Keychain"
+        case .unauthorized: "Anthropic limits: access denied, run `claude` to renew the login"
+        case .unrecognized: "Anthropic limits: unrecognized response"
+        case .offline: "Anthropic limits: network unavailable, retrying"
+        case .disabled: "Anthropic limits: off"
         }
     }
 
-    /// "alle 09:05", "ieri alle 23:59", "il 30/11 alle 14:07" (`UsageUpdateStampFormatter` decides the day).
+    /// "at 09:05", "yesterday at 23:59", "on 30/11 at 14:07" (`UsageUpdateStampFormatter` decides the day).
     static func updateTime(_ date: Date, now: Date) -> String {
         let stamp = UsageUpdateStampFormatter.stamp(for: date, now: now)
         switch stamp.day {
-        case .today: return "alle \(stamp.time)"
-        case .yesterday: return "ieri alle \(stamp.time)"
-        case .date(let day): return "il \(day) alle \(stamp.time)"
+        case .today: return "at \(stamp.time)"
+        case .yesterday: return "yesterday at \(stamp.time)"
+        case .date(let day): return "on \(day) at \(stamp.time)"
         }
     }
 
-    static func staleData(_ reason: String) -> String { "dati non aggiornati: \(reason)" }
-    static func resetIn(_ duration: String) -> String { "reset tra \(duration)" }
+    static func staleData(_ reason: String) -> String { "data not updated: \(reason)" }
+    static func resetIn(_ duration: String) -> String { "resets in \(duration)" }
 }

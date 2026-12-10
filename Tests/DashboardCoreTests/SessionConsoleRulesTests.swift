@@ -46,7 +46,7 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
         session(.codex, "wait-old", .waiting(.permission, since: at(1))),
         session(.claude, "unknown", .unknown(since: at(3))),
     ]
-    let groups = SessionGroups.make(sessions)
+    let groups = SessionGroups.make(sessions, now: at(60))
     #expect(ids(groups.requests) == ["wait-old", "wait-new"])
     #expect(ids(groups.ready) == ["ready"])
     #expect(ids(groups.working) == ["work-new", "work-old"])
@@ -56,7 +56,7 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
 
 @Test func endedProcessesJoinTheInactiveGroupWhateverTheirState() {
     let gone = ended(session(.claude, "gone", .ready(since: at(1))))
-    let groups = SessionGroups.make([gone, session(.claude, "ready", .ready(since: at(0)))])
+    let groups = SessionGroups.make([gone, session(.claude, "ready", .ready(since: at(0)))], now: at(60))
     #expect(ids(groups.ready) == ["ready"])
     #expect(ids(groups.inactive) == ["gone"])
     #expect(gone.hasEndedProcess)
@@ -73,18 +73,43 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
         session(.claude, "f", .failed(since: t0)),
         session(.claude, "u", .unknown(since: t0)),
         session(.claude, "i", .idle(since: t0)),
-    ])
+    ], now: t0.addingTimeInterval(AppConstants.readyPriorityWindow + 1))
     #expect(groups.headerCounts == [SessionCount(.waiting, 1), SessionCount(.ready, 2), SessionCount(.working, 1)])
     #expect(groups.inactiveCounts == [SessionCount(.failed, 1), SessionCount(.unknown, 1)])
     #expect(groups.inactive.count == 3)
 }
 
 @Test func headerCountsKeepWaitingAndWorkingAndDropEmptyExtras() {
-    let groups = SessionGroups.make([session(.claude, "i", .idle(since: t0))])
+    let groups = SessionGroups.make([session(.claude, "i", .idle(since: t0))], now: t0)
     #expect(groups.headerCounts == [SessionCount(.waiting, 0), SessionCount(.working, 0)])
     #expect(groups.inactiveCounts.isEmpty)
     #expect(!groups.isEmpty)
-    #expect(SessionGroups.make([]).isEmpty)
+    #expect(SessionGroups.make([], now: t0).isEmpty)
+}
+
+@Test func recentFailureGoesToErrorsGroup() {
+    let now = at(60)
+    let groups = SessionGroups.make([
+        session(.claude, "new", .failed(since: now.addingTimeInterval(-599))),
+        session(.claude, "old", .failed(since: now.addingTimeInterval(-601))),
+        session(.claude, "wait", .waiting(.question, since: at(0))),
+        session(.claude, "r", .ready(since: at(1))),
+    ], now: now)
+    #expect(ids(groups.errors) == ["new"])
+    #expect(ids(groups.inactive) == ["old"])
+    #expect(ids(groups.active) == ["wait", "new", "r"])
+    #expect(groups.headerCounts == [SessionCount(.waiting, 1), SessionCount(.failed, 1), SessionCount(.ready, 1), SessionCount(.working, 0)])
+    #expect(groups.inactiveCounts == [SessionCount(.failed, 1)])
+}
+
+@Test func inactiveCountsCountOnlyFailuresThatStayedInactive() {
+    let now = at(60)
+    let groups = SessionGroups.make([
+        session(.claude, "new", .failed(since: now.addingTimeInterval(-10))),
+        session(.claude, "old", .failed(since: now.addingTimeInterval(-3600))),
+    ], now: now)
+    #expect(groups.inactiveCounts == [SessionCount(.failed, 1)])
+    #expect(ids(groups.inactive) == ["old"])
 }
 
 // MARK: - Row facts
@@ -100,9 +125,12 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(working.timeInState(now: at(65)) == .inState("1h 5m"))
 }
 
-@Test func titlePrefersNameThenProjectThenID() {
+/// L2, M4: the provider's session name, then the project folder, then a short fallback ("Conversation" and the last
+/// six hex digits of the id, dashes removed), never the raw id.
+@Test func titlePrefersNameThenProjectThenShortFallback() {
     var snapshot = SessionSnapshot(
-        provider: .claude, sessionId: "abc", project: "repo", state: .idle(since: t0), lastAction: nil, name: "fix login"
+        provider: .antigravity, sessionId: "9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d", project: "repo",
+        state: .idle(since: t0), lastAction: nil, name: "fix login"
     )
     #expect(snapshot.title == "fix login")
     snapshot.name = " "
@@ -110,7 +138,13 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     snapshot.name = nil
     #expect(snapshot.title == "repo")
     snapshot.project = ""
-    #expect(snapshot.title == "abc")
+    #expect(snapshot.title == "Conversation 8b9c0d")
+    // Dashes are skipped: the last six hex digits, whatever the id's layout.
+    let short = SessionSnapshot(provider: .codex, sessionId: "0a-1b-2c-3d", project: " ", state: .idle(since: t0), lastAction: nil)
+    #expect(short.title == "Conversation 1b2c3d")
+    // An id without hex digits is shown as it is.
+    let odd = SessionSnapshot(provider: .claude, sessionId: "zz", project: "", state: .idle(since: t0), lastAction: nil)
+    #expect(odd.title == "zz")
 }
 
 @Test func requestToolIsTheToolOfAPermissionOnly() {
@@ -141,16 +175,4 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     snapshot.liveness = .noProcess(since: t0)
     #expect(snapshot.openablePID == nil, "the process is gone: nothing to open")
     #expect(snapshot.processStartedAt == nil)
-}
-
-// MARK: - Detail header
-
-@Test func detailHeaderFollowsOrOffersToFollow() {
-    let working = session(.claude, "k", .working(since: t0))
-    #expect(DetailHeader.make(mode: .follow, content: .session(working)) == .following)
-    #expect(DetailHeader.make(mode: .follow, content: .statistics) == .following)
-    #expect(DetailHeader.make(mode: .pinned(sessionID: working.id), content: .session(working)) == .pinned)
-    #expect(DetailHeader.make(mode: .statistics, content: .statistics) == .pinned)
-    #expect(DetailHeader.make(mode: .follow, content: .noProviders) == .hidden)
-    #expect(DetailHeader.make(mode: .statistics, content: .noProviders) == .hidden)
 }

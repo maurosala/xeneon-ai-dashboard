@@ -2,15 +2,16 @@ import Foundation
 
 /// Merges the `claude agents` view with the hook-derived sessions (pure), for the same Claude `sessionId`:
 /// - agents win on liveness, name, pid and cwd, always;
-/// - agents win on state, except (Ruling R5) when agents say `.unknown` (the hook state stands) or `.idle` while the
-///   hooks say `.ready` while the process lives (the ready answer stands: agents report a finished turn as idle; once
-///   the process is gone the session stays idle);
+/// - agents win on state, except (Ruling R5) when agents say `.unknown` (the hook state stands), `.idle` while the
+///   hooks say `.ready` or `.failed` while the process lives (the hook state stands: agents report a finished or
+///   failed turn as idle; once the process is gone the session stays idle), or `permission prompt` while the hooks
+///   say question or plan (the hook state and its `since` stand);
 /// - hooks lend `lastAction`, and `project` when they have one (else the agents cwd's last component stays);
 /// - when both see the same kind of state, the earlier `since` (the hooks saw it start) wins and the wait is no
 ///   longer "observed only".
 ///
 /// A stale agents snapshot (the reads are failing) yields to the hooks when they heard of the session after the last
-/// valid read (`HookActivity`): a session the hooks saw end shows as ended ("processo terminato", idle), one with a
+/// valid read (`HookActivity`): a session the hooks saw end shows as ended ("process ended", idle), one with a
 /// later hook event shows the hook state. The row then shows what the hooks know, so it is no longer flagged stale.
 /// An ended one drops out no later than the stale snapshot would have (it ended after the last valid read).
 ///
@@ -73,7 +74,10 @@ enum ClaudeSessionMerger {
     private static func hookStateWins(_ hook: SessionState, over agents: SessionSnapshot) -> Bool {
         switch (hook, agents.state) {
         case (_, .unknown): return true
-        case (.ready, .idle): return !agents.hasEndedProcess
+        // `claude agents` reports a finished or failed turn as idle: while the process lives the hook state stands.
+        case (.ready, .idle), (.failed, .idle): return !agents.hasEndedProcess
+        // `claude agents` reports a question or a plan as a permission prompt (it is one for Claude): the hooks know which.
+        case (.waiting(.question, _), .waiting(.permission, _)), (.waiting(.plan, _), .waiting(.permission, _)): return true
         default: return hook.hasSameKind(as: agents.state) && hook.since < agents.state.since
         }
     }

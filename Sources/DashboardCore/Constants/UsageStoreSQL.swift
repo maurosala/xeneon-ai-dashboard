@@ -18,6 +18,10 @@ enum UsageStoreSQL {
         provider TEXT NOT NULL, source TEXT NOT NULL, json TEXT NOT NULL, observed_at REAL NOT NULL,
         PRIMARY KEY(provider, source)
     );
+    CREATE TABLE IF NOT EXISTS quota_samples(
+        provider TEXT NOT NULL, window_kind TEXT NOT NULL, used_percent REAL NOT NULL, observed_at REAL NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS quota_samples_at ON quota_samples(observed_at);
     """
 
     static let begin = "BEGIN IMMEDIATE"
@@ -42,6 +46,10 @@ enum UsageStoreSQL {
     SELECT provider, project, ts, input, cache_creation, cache_read, output, reasoning
     FROM usage WHERE ts >= ? AND ts < ?
     """
+    static let selectSessionsSince = """
+    SELECT provider, session_id, input, cache_creation, cache_read, output, reasoning
+    FROM usage WHERE ts >= ? AND ts < ?
+    """
     static let selectProviderSince = """
     SELECT provider, project, ts, input, cache_creation, cache_read, output, reasoning
     FROM usage WHERE provider = ? AND ts >= ?
@@ -64,4 +72,13 @@ enum UsageStoreSQL {
 
     /// The table of the single merged row per provider, from before sources existed. Read-only now; never dropped.
     static let selectLegacyLimits = "SELECT json FROM limits WHERE provider = ?"
+
+    /// Only provider, window, percentage and time: nothing about the work being done.
+    static let insertQuotaSample = """
+    INSERT INTO quota_samples(provider, window_kind, used_percent, observed_at) VALUES(?, ?, ?, ?)
+    """
+    static let pruneQuotaSamples = "DELETE FROM quota_samples WHERE observed_at < ?"
+    static let selectQuotaSamples = """
+    SELECT provider, window_kind, used_percent, observed_at FROM quota_samples WHERE observed_at >= ? ORDER BY observed_at
+    """
 }

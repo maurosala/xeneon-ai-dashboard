@@ -1,0 +1,20 @@
+{
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "workspacePaths": [],
+  "transcriptPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001/transcript.jsonl",
+  "artifactDirectoryPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001",
+  "modelName": "gemini-4-carbon-medium",
+  "lastUserInput": "example prompt text",
+  "cwd": "",
+  "hookEventName": "PostToolUse",
+  "stepIdx": 4,
+  "toolCall": {
+    "id": "call_9",
+    "name": "run_command",
+    "args": {
+      "CommandLine": "echo example",
+      "Cwd": "/Users/example/dev/sample-project"
+    }
+  },
+  "error": ""
+}

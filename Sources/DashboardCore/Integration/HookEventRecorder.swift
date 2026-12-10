@@ -8,24 +8,34 @@ public enum HookEventRecorder {
 
     /// One `O_APPEND` write per line, so concurrent hooks from several sessions never interleave within a line.
     public static func record(event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
-        let line = try line(event: event, stdin: stdin, now: now)
+        try record(provider: .claude, event: event, stdin: stdin, paths: paths, now: now)
+    }
+
+    /// Codex and Antigravity lines carry their `provider`; Claude lines keep their original shape (no `provider` key).
+    public static func record(provider: Provider, event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
+        let line = try line(provider: provider, event: event, stdin: stdin, now: now)
         try FileManager.default.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
         try append(line, to: paths.hookEvents)
     }
 
-    /// Only `ClaudeIntegrationKeys.keptPayloadFields` of the stdin object are kept (Ruling R7): never the prompt
-    /// or the tool input. Stdin that is not a JSON object keeps nothing (empty payload).
-    static func line(event: String, stdin: Data, now: Date) throws -> Data {
-        let payload = trimmedPayload(stdin)
-        let object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
+    /// Only `ClaudeIntegrationKeys.keptPayloadFields` of a Claude or Codex stdin object are kept (Ruling R7): never
+    /// the prompt or the tool input. An Antigravity object goes through `AntigravityPayloadFilter` instead (nested
+    /// `toolCall`, derived `surface`). Stdin that is not a JSON object, or is over the limit, keeps nothing.
+    static func line(provider: Provider = .claude, event: String, stdin: Data, now: Date) throws -> Data {
+        let payload = stdin.count > AppConstants.hookStdinLimit ? [:] : trimmedPayload(stdin, provider: provider)
+        var object: [String: Any] = [K.lineTimestamp: now.timeIntervalSince1970, K.lineEvent: event, K.linePayload: payload]
+        if provider != .claude { object[HookRelayKeys.lineProvider] = provider.rawValue }
         var data = try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
         data.append(K.lineSeparator)
         return data
     }
 
-    private static func trimmedPayload(_ stdin: Data) -> [String: Any] {
+    private static func trimmedPayload(_ stdin: Data, provider: Provider) -> [String: Any] {
         guard let object = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any] else { return [:] }
-        return object.filter { K.keptPayloadFields.contains($0.key) }
+        switch provider {
+        case .claude, .codex: return object.filter { K.keptPayloadFields.contains($0.key) }
+        case .antigravity: return AntigravityPayloadFilter.filtered(object)
+        }
     }
 
     private static func append(_ data: Data, to url: URL) throws {

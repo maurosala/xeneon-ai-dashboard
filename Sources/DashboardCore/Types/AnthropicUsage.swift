@@ -1,7 +1,7 @@
 import Foundation
 
 /// Claude Code's OAuth access token and its expiry. The token is a secret: `description` never prints it.
-public struct ClaudeCredential: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+public struct ClaudeCredential: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let accessToken: String
     public let expiresAt: Date
 
@@ -35,24 +35,32 @@ public enum UsagePollStatus: Equatable, Sendable {
     case updated(at: Date)
     case tokenMissing
     case tokenExpired
+    /// The token endpoint refused the renewal (`invalid_grant` and alike): log in again with `claude`.
+    case refreshRejected
+    /// The renewed token could not be written back (found before asking for it): nothing was renewed.
+    case cannotSave
+    /// Limits updated with a renewed token that is only in memory (it could not be saved to the Keychain).
+    case tokenUnsaved(updatedAt: Date)
     case unauthorized
     case unrecognized
     case offline
     case disabled
 
-    /// The last successful update to show next to this status: none while the status itself is an update.
-    public func lastUpdateToShow(lastSuccess: Date?) -> Date? {
-        if case .updated = self { return nil }
-        return lastSuccess
+    /// When the limits were stored, for a status that reports a stored answer.
+    public var successDate: Date? {
+        switch self {
+        case .updated(let date), .tokenUnsaved(let date): date
+        default: nil
+        }
     }
 
-    /// Time of the newest stored answer, for the telemetry line ("ANTHROPIC 15:47"): the update itself while the
-    /// status is one, otherwise the last success the menu shows. `nil` while the poll is disabled.
-    public func latestUpdate(lastSuccess: Date?) -> Date? {
+    /// The last successful update to show next to this status: none while the status itself is an update; its own
+    /// time under the unsaved-token warning.
+    public func lastUpdateToShow(lastSuccess: Date?) -> Date? {
         switch self {
-        case .disabled: nil
-        case .updated(let date): date
-        default: lastUpdateToShow(lastSuccess: lastSuccess)
+        case .updated: nil
+        case .tokenUnsaved(let date): date
+        default: lastSuccess
         }
     }
 }

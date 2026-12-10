@@ -17,11 +17,15 @@ ICON_FILE="$REPO_ROOT/resources/$ICON_NAME.icns"
 APPS_DIR="${EDGE_DASHBOARD_APPS_DIR:-$HOME/Applications}"
 LAUNCH_AGENTS_DIR="${EDGE_DASHBOARD_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
 LOG_FILE="${EDGE_DASHBOARD_LOG_FILE:-$HOME/Library/Logs/EdgeDashboard.log}"
-# Letti anche dal CLI edge-dashboard-hook.
+# Letti anche dal CLI edge-dashboard-hook, che legge da solo anche EDGE_DASHBOARD_CODEX_HOOKS ed
+# EDGE_DASHBOARD_ANTIGRAVITY_HOOKS (i file hooks.json di Codex e di Antigravity): ereditati da questi script.
 SETTINGS_FILE="${EDGE_DASHBOARD_CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
 DATA_DIR="${EDGE_DASHBOARD_DATA_DIR:-$HOME/Library/Application Support/EdgeDashboard}"
 export EDGE_DASHBOARD_CLAUDE_SETTINGS="$SETTINGS_FILE"
 export EDGE_DASHBOARD_DATA_DIR="$DATA_DIR"
+# Solo per i messaggi: gli stessi percorsi che il CLI risolve da solo (non esportati, il CLI legge le variabili originali).
+CODEX_HOOKS_FILE="${EDGE_DASHBOARD_CODEX_HOOKS:-$HOME/.codex/hooks.json}"
+ANTIGRAVITY_HOOKS_FILE="${EDGE_DASHBOARD_ANTIGRAVITY_HOOKS:-$HOME/.gemini/config/hooks.json}"
 # Solo per provare gli script: un launchctl finto al posto di quello di sistema.
 LAUNCHCTL="${EDGE_DASHBOARD_LAUNCHCTL:-launchctl}"
 
@@ -31,7 +35,7 @@ LAUNCH_AGENT_PLIST="$LAUNCH_AGENTS_DIR/$LAUNCH_AGENT_LABEL.plist"
 
 DRY_RUN=0
 
-die() { echo "Errore: $*" >&2; exit 1; }
+die() { echo "Error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 
 # Esegue il comando, oppure lo stampa soltanto con --dry-run.
@@ -43,10 +47,15 @@ act() {
     fi
 }
 
-# Chiede conferma [s/N]; con stdin chiuso o vuoto risponde "no".
+# Chiede conferma [y/N] (accetta y o yes, maiuscole o minuscole); con stdin chiuso o vuoto risponde "no".
+# Minuscole con tr: la bash 3.2 di macOS non ha ${answer,,}.
 confirm() {
     local answer=""
-    printf '%s [s/N] ' "$1"
+    printf '%s [y/N] ' "$1"
     read -r answer || { echo; return 1; }
-    [ "$answer" = "s" ] || [ "$answer" = "S" ]
+    answer="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')"
+    case "$answer" in
+        y | yes) return 0 ;;
+        *) return 1 ;;
+    esac
 }

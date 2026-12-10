@@ -1,34 +1,22 @@
 import Foundation
 
-/// File side of `install` / `uninstall`: backup, original status line storage and settings writing.
-/// The edits themselves come from the pure `ClaudeSettingsPatcher`.
+/// File side of `install` / `uninstall`: backup, original status line storage and settings writing, on
+/// `JSONConfigFile`. The edits themselves come from the pure `ClaudeSettingsPatcher`; `ClaudeIntegrationInstaller`
+/// reuses the status-line steps for `setup` / `teardown`.
 public enum ClaudeSettingsInstaller {
     private typealias K = ClaudeIntegrationKeys
-    private static let jsonOptions: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    private static let trailingNewline = Data("\n".utf8)
+    private static let statusLineOptions: JSONSerialization.WritingOptions = [
+        .prettyPrinted, .sortedKeys, .withoutEscapingSlashes, .fragmentsAllowed,
+    ]
 
     /// Backs up the settings file once, saves the current status line (unless it is a wrapper, from any path)
     /// and writes the patched settings. A settings file that is not a JSON object is never overwritten.
     public static func install(paths: SourcePaths, hookBinary: String) throws {
-        let fileManager = FileManager.default
-        let settings = try readSettings(at: paths.claudeSettings)
-        if fileManager.fileExists(atPath: paths.claudeSettings.path), !fileManager.fileExists(atPath: paths.claudeSettingsBackup.path) {
-            try fileManager.copyItem(at: paths.claudeSettings, to: paths.claudeSettingsBackup)
-        }
-
-        let current = settings[K.statusLine]
-        if !ClaudeSettingsPatcher.isWrapperStatusLine(current) {
-            if let current {
-                try fileManager.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
-                let data = try JSONSerialization.data(withJSONObject: current, options: jsonOptions.union(.fragmentsAllowed))
-                try data.write(to: paths.originalStatusLine, options: .atomic)
-            } else if fileManager.fileExists(atPath: paths.originalStatusLine.path) {
-                try fileManager.removeItem(at: paths.originalStatusLine)   // stale: there is no status line to restore
-            }
-        }
-
-        let patched = ClaudeSettingsPatcher.install(into: settings, hookBinary: hookBinary)
-        try writeSettings(patched, to: paths.claudeSettings)
+        let file = settingsFile(paths)
+        let settings = try file.readObject()
+        try file.backUpOnce()
+        try saveOriginalStatusLine(of: settings, paths: paths)
+        try file.write(ClaudeSettingsPatcher.install(into: settings, hookBinary: hookBinary))
     }
 
     /// Removes our hooks (from any path), restores the original status line and deletes the saved copy.
@@ -38,9 +26,36 @@ public enum ClaudeSettingsInstaller {
     /// - Returns: warnings for the user (printed by the CLI).
     @discardableResult
     public static func uninstall(paths: SourcePaths) throws -> [IntegrationWarning] {
+        let file = settingsFile(paths)
+        guard file.exists else { return [] }
+        let (restored, warnings) = uninstalled(try file.readObject(), paths: paths)
+        try file.write(restored)
+        try removeSavedStatusLine(paths: paths)
+        return warnings
+    }
+
+    // MARK: - Steps shared with ClaudeIntegrationInstaller
+
+    static func settingsFile(_ paths: SourcePaths) -> JSONConfigFile {
+        JSONConfigFile(url: paths.claudeSettings, backup: paths.claudeSettingsBackup)
+    }
+
+    /// Saves `settings`' status line for uninstall, unless it is a wrapper; with none, removes a stale saved copy.
+    static func saveOriginalStatusLine(of settings: [String: Any], paths: SourcePaths) throws {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: paths.claudeSettings.path) else { return [] }
-        let settings = try readSettings(at: paths.claudeSettings)
+        let current = settings[K.statusLine]
+        guard !ClaudeSettingsPatcher.isWrapperStatusLine(current) else { return }
+        if let current {
+            try fileManager.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
+            let data = try JSONSerialization.data(withJSONObject: current, options: statusLineOptions)
+            try data.write(to: paths.originalStatusLine, options: .atomic)
+        } else if fileManager.fileExists(atPath: paths.originalStatusLine.path) {
+            try fileManager.removeItem(at: paths.originalStatusLine)   // stale: there is no status line to restore
+        }
+    }
+
+    /// `settings` without our entries, with the original status line put back when the current one is a wrapper.
+    static func uninstalled(_ settings: [String: Any], paths: SourcePaths) -> (settings: [String: Any], warnings: [IntegrationWarning]) {
         var warnings: [IntegrationWarning] = []
         var original: Any?
         if ClaudeSettingsPatcher.isWrapperStatusLine(settings[K.statusLine]) {
@@ -49,13 +64,13 @@ public enum ClaudeSettingsInstaller {
             case .unknown: warnings.append(.statusLineNotRestored(backupPath: paths.claudeSettingsBackup.path))
             }
         }
+        return (ClaudeSettingsPatcher.uninstall(from: settings, originalStatusLine: original), warnings)
+    }
 
-        let restored = ClaudeSettingsPatcher.uninstall(from: settings, originalStatusLine: original)
-        try writeSettings(restored, to: paths.claudeSettings)
-        if fileManager.fileExists(atPath: paths.originalStatusLine.path) {
-            try fileManager.removeItem(at: paths.originalStatusLine)
+    static func removeSavedStatusLine(paths: SourcePaths) throws {
+        if FileManager.default.fileExists(atPath: paths.originalStatusLine.path) {
+            try FileManager.default.removeItem(at: paths.originalStatusLine)
         }
-        return warnings
     }
 
     /// The status line saved at install time; `.known(nil)` means there was none.
@@ -70,32 +85,9 @@ public enum ClaudeSettingsInstaller {
            !(saved is NSNull), !ClaudeSettingsPatcher.isWrapperStatusLine(saved) {
             return .known(saved)
         }
-        guard FileManager.default.fileExists(atPath: paths.claudeSettingsBackup.path),
-              let backup = try? readSettings(at: paths.claudeSettingsBackup) else { return .unknown }
+        guard let data = try? Data(contentsOf: paths.claudeSettingsBackup),
+              let backup = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return .unknown }
         let backed = backup[K.statusLine]
         return ClaudeSettingsPatcher.isWrapperStatusLine(backed) ? .unknown : .known(backed)
-    }
-
-    private static func readSettings(at url: URL) throws -> [String: Any] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
-        let data = try Data(contentsOf: url)
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw IntegrationError.invalidSettings(path: url.path)
-        }
-        return object
-    }
-
-    /// Writes through a symlinked settings file (dotfile setups) and keeps the existing permissions.
-    private static func writeSettings(_ settings: [String: Any], to url: URL) throws {
-        let fileManager = FileManager.default
-        let target = url.resolvingSymlinksInPath()
-        let permissions = (try? fileManager.attributesOfItem(atPath: target.path))?[.posixPermissions]
-        try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-        var data = try JSONSerialization.data(withJSONObject: settings, options: jsonOptions)
-        data.append(trailingNewline)
-        try data.write(to: target, options: .atomic)
-        if let permissions {
-            try fileManager.setAttributes([.posixPermissions: permissions], ofItemAtPath: target.path)
-        }
     }
 }

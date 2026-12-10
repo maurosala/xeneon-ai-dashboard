@@ -7,9 +7,9 @@ enum ShellSettings {
     static let windowAutosaveName = "EdgeDashboardWindow"
     /// Smallest content in window mode: the single-column layout (quota cards, then the sessions, which scroll; the
     /// detail full height). Checked with `--render-preview`, which also renders this size.
-    static let windowMinContentSize = CGSize(width: 500, height: 600)
+    static let windowMinContentSize = CGSize(width: 500, height: 720)
     /// First-launch size in window mode (wide enough for the three-column layout).
-    static let windowDefaultSize = CGSize(width: 1440, height: 600)
+    static let windowDefaultSize = CGSize(width: 1440, height: 720)
     static let windowStyle: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
     /// Window mode: the dashboard background runs under the titlebar (transparent when translucent, so the
     /// titlebar never shows through to the desktop on its own). The layout keeps out of it (safe area).

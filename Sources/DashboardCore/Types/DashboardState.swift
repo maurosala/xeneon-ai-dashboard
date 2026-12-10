@@ -8,9 +8,18 @@ public struct DashboardState: Equatable, Sendable {
     public let todayTotal: Int
     /// Every project of today with its tokens per provider; the top N for display comes from `VisibleProjection`.
     public let topProjectsToday: [ProjectShare]
+    /// Effective tokens of today per session ("provider:sessionId", `SessionSnapshot.ID`), by the same formula as the
+    /// day total (`TokenUsage.effectiveTotal`), so the sessions add up to it.
+    public let sessionTokensToday: [SessionSnapshot.ID: Int]
     public let ingestionError: String?
     /// Whether each provider can be read; see `IntegrationStatus.defaults`.
     public let integrations: [Provider: IntegrationStatus]
+    /// The request text of each session that waits or failed, by session id. In memory only (`PendingRequestStore`).
+    public let requests: [SessionSnapshot.ID: RequestText]
+    /// The Activity Stream, newest first. In memory only (`ActivityLog`).
+    public let activity: [ActivityEvent]
+    /// How fast each quota window is being used, by provider and window; a window with no official sample has none.
+    public let burn: [Provider: [LimitWindowKind: QuotaBurn]]
 
     public init(
         limits: [Provider: ProviderLimitDisplay],
@@ -21,8 +30,12 @@ public struct DashboardState: Equatable, Sendable {
         daily: [DailyTokens],
         todayTotal: Int,
         topProjectsToday: [ProjectShare],
+        sessionTokensToday: [SessionSnapshot.ID: Int] = [:],
         ingestionError: String? = nil,
-        integrations: [Provider: IntegrationStatus] = [:]
+        integrations: [Provider: IntegrationStatus] = [:],
+        requests: [SessionSnapshot.ID: RequestText] = [:],
+        activity: [ActivityEvent] = [],
+        burn: [Provider: [LimitWindowKind: QuotaBurn]] = [:]
     ) {
         self.limits = limits
         self.sessions = sessions
@@ -32,8 +45,12 @@ public struct DashboardState: Equatable, Sendable {
         self.daily = daily
         self.todayTotal = todayTotal
         self.topProjectsToday = topProjectsToday
+        self.sessionTokensToday = sessionTokensToday
         self.ingestionError = ingestionError
         self.integrations = integrations
+        self.requests = requests
+        self.activity = activity
+        self.burn = burn
     }
 }
 
@@ -42,13 +59,17 @@ extension DashboardState {
     /// the ticker and the zone header always agree: a session whose process ended counts in none of them.
     public init(
         limits: [Provider: ProviderLimitDisplay], sessions: [SessionSnapshot], daily: [DailyTokens], todayTotal: Int,
-        topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:]
+        topProjectsToday: [ProjectShare], sessionTokensToday: [SessionSnapshot.ID: Int] = [:], ingestionError: String? = nil,
+        integrations: [Provider: IntegrationStatus] = [:],
+        requests: [SessionSnapshot.ID: RequestText] = [:], activity: [ActivityEvent] = [],
+        burn: [Provider: [LimitWindowKind: QuotaBurn]] = [:]
     ) {
-        let groups = SessionGroups.make(sessions)
+        let counts = SessionGroups.liveCounts(of: sessions)
         self.init(
-            limits: limits, sessions: sessions, waitingCount: groups.requests.count, workingCount: groups.working.count,
-            readyCount: groups.ready.count, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
-            ingestionError: ingestionError, integrations: integrations
+            limits: limits, sessions: sessions, waitingCount: counts.requests, workingCount: counts.working,
+            readyCount: counts.ready, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: ingestionError, integrations: integrations,
+            requests: requests, activity: activity, burn: burn
         )
     }
 
@@ -73,8 +94,39 @@ extension DashboardState {
     public func withIngestionError(_ error: String?) -> DashboardState {
         DashboardState(
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
-            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error,
-            integrations: integrations
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: error,
+            integrations: integrations, requests: requests, activity: activity, burn: burn
+        )
+    }
+
+    /// The same state with other request texts.
+    public func withRequests(_ requests: [SessionSnapshot.ID: RequestText]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests, activity: activity, burn: burn
+        )
+    }
+
+    /// The same state with another Activity Stream.
+    public func withActivity(_ activity: [ActivityEvent]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests, activity: activity, burn: burn
+        )
+    }
+
+    /// The same state with other burn rates.
+    public func withBurn(_ burn: [Provider: [LimitWindowKind: QuotaBurn]]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests, activity: activity, burn: burn
         )
     }
 }

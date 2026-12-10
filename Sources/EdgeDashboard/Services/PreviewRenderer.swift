@@ -24,6 +24,7 @@ enum PreviewRenderer {
     }
 
     private static func renderAll(to directory: URL) throws {
+        FontRegistry.registerBundledFonts()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for variant in PreviewSettings.variants {
             try render(variant, to: directory.appending(path: fileName(variant.size, suffix: variant.suffix)))
@@ -32,17 +33,23 @@ enum PreviewRenderer {
 
     /// Animations paused on a fixed phase (`HUDMotion.restingPhase`), so the snapshots are reproducible.
     private static func render(_ variant: PreviewVariant, to url: URL) throws {
-        let preferences = ConsolePreferences()
+        let preferences = ConsolePreferences(supervisionEnabled: variant.supervisionEnabled)
         let state = VisibleProjection.project(variant.state, visible: preferences.visibleProviders)
-        let detail = DetailSelection.resolve(mode: variant.detailMode, state: state, visible: preferences.visibleProviders)
+        let detail = DetailSelection.resolve(
+            mode: variant.detailMode, state: state, visible: preferences.visibleProviders, shown: nil,
+            now: PreviewData.referenceDate, supervisionEnabled: preferences.supervisionEnabled
+        )
         let view = DashboardView(
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
-            actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,
-            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail
+            actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode, attention: variant.attention,
+            presentsDetail: variant.presentsDetail,
+            presentsFilter: variant.presentsFilter
         )
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
+            .environment(\.stopsMotion, variant.stopsMotion)
+            .environment(\.increaseContrast, variant.increaseContrast)
             .environment(\.isSnapshot, true)
-            .defaultAppStorage(appStorage(expandsInactiveGroup: variant.expandsInactiveGroup))
+            .defaultAppStorage(appStorage(variant))
             .frame(width: variant.size.width, height: variant.size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale
@@ -56,9 +63,12 @@ enum PreviewRenderer {
     }
 
     /// Registered values only (the volatile registration domain): nothing is written to any defaults domain.
-    private static func appStorage(expandsInactiveGroup: Bool) -> UserDefaults {
+    private static func appStorage(_ variant: PreviewVariant) -> UserDefaults {
         let store = UserDefaults(suiteName: PreviewSettings.appStorageSuite) ?? .standard
-        store.register(defaults: [ConsolePreferencesKeys.inactiveGroupExpanded: expandsInactiveGroup])
+        store.register(defaults: [
+            ConsolePreferencesKeys.inactiveGroupExpanded: variant.expandsInactiveGroup,
+            ConsolePreferencesKeys.technicalExpanded: variant.expandsTechnical,
+        ])
         return store
     }
 

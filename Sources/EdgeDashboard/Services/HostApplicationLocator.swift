@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import DashboardCore
 
-/// "Apri nell'app": the app a session's process runs under, found by walking its parents (`ProcessAncestry`). Parents
+/// "OPEN SESSION": the app a session's process runs under, found by walking its parents (`ProcessAncestry`). Parents
 /// come from `sysctl(KERN_PROC_PID)`, no shell; an app is a running application with a bundle id and a regular
 /// activation policy (helpers and agents have bundle ids too, but cannot be brought to the front).
 @MainActor

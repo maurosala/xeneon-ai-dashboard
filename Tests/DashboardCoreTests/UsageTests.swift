@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import DashboardCore
 
@@ -17,6 +18,25 @@ import Testing
     #expect(paths.claudeSettings.path.hasSuffix("/.claude/settings.json"))
     #expect(paths.claudeSettingsBackup.path == paths.claudeSettings.path + ".edge-dashboard.bak")
     #expect(paths.originalStatusLine.deletingLastPathComponent() == paths.dataDir)
+    #expect(paths.codexHooksBackup.path == paths.codexHooks.path + ".edge-dashboard.bak")
+}
+
+@Test func antigravityHooksDefaultsToTheGlobalFileThenTheOverride() {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    #expect(SourcePaths.resolved(environment: [:]).antigravityHooks == home.appendingPathComponent(".gemini/config/hooks.json"))
+    #expect(SourcePaths.resolved(environment: ["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS": ""]).antigravityHooks.path.hasSuffix("/.gemini/config/hooks.json"))
+    let overridden = SourcePaths.resolved(environment: ["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS": "/tmp/agy-hooks.json"])
+    #expect(overridden.antigravityHooks.path == "/tmp/agy-hooks.json")
+    #expect(overridden.antigravityHooksBackup.path == "/tmp/agy-hooks.json.edge-dashboard.bak")
+}
+
+@Test func codexHooksFollowsCodexHomeThenTheOverride() {
+    let home = FileManager.default.homeDirectoryForCurrentUser
+    #expect(SourcePaths.resolved(environment: [:]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
+    #expect(SourcePaths.resolved(environment: ["CODEX_HOME": ""]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
+    #expect(SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home"]).codexHooks.path == "/tmp/codex-home/hooks.json")
+    let overridden = SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home", "EDGE_DASHBOARD_CODEX_HOOKS": "/tmp/edge-hooks.json"])
+    #expect(overridden.codexHooks.path == "/tmp/edge-hooks.json")
 }
 
 @Test func resolvedPathsApplyEnvironmentOverrides() {

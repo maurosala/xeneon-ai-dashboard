@@ -1,0 +1,14 @@
+{
+  "method": "account/rateLimits/updated",
+  "params": {
+    "rateLimits": {
+      "limitId": "codex",
+      "primary": {
+        "usedPercent": 4,
+        "windowDurationMins": 300,
+        "resetsAt": 1796785065
+      },
+      "secondary": null
+    }
+  }
+}

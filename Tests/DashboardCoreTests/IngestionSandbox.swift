@@ -15,7 +15,9 @@ struct IngestionSandbox {
             claudeProjects: root.appendingPathComponent("claude/projects", isDirectory: true),
             codexSessions: root.appendingPathComponent("codex/sessions", isDirectory: true),
             dataDir: root.appendingPathComponent("data", isDirectory: true),
-            claudeSettings: root.appendingPathComponent("settings.json")
+            claudeSettings: root.appendingPathComponent("settings.json"),
+            codexHooks: root.appendingPathComponent("codex/hooks.json"),
+            antigravityHooks: root.appendingPathComponent("gemini/config/hooks.json")
         )
         for dir in [paths.claudeProjects, paths.codexSessions, paths.dataDir] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

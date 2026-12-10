@@ -1,69 +1,96 @@
 import SwiftUI
 import DashboardCore
 
-/// The selected window: a small ring filled with the remaining share (its window, "5H" or "7G", in the center) and,
-/// beside it, the name, "RESIDUO 38%" with the value as the most prominent text of the card, and the reset time.
-/// A passed reset reads "in attesa di aggiornamento" with no percentage; no data reads "RESIDUO —" and "Non
-/// disponibile".
+/// The ring's window, the card's middle row: a ring filled with the remaining share (its window, "5H" or "7D", in
+/// the center), "REMAINING" over the value (the card's most prominent text) and the reset, then the burn box. A
+/// passed reset reads "awaiting update" in place of the value; no data reads "—" and "Not available".
 struct QuotaRingSection: View {
     let provider: Provider
     let window: LimitDisplay
     let kind: LimitWindowKind
-    let isDivergent: Bool
+    /// The ring window's burn (`QuotaBurn.shown`); nil shows "—".
+    let burn: QuotaBurn?
     let now: Date
     let scale: CGFloat
 
     private var color: Color { Theme.Palette.provider(provider) }
 
     var body: some View {
-        HStack(spacing: Theme.Quota.ringGap * scale) {
-            HUDRing(
-                fraction: window.remainingFraction, value: "", unit: Copy.windowLabel(kind),
-                color: color, box: Theme.Quota.ringBox * scale, scale: scale
-            )
-            VStack(alignment: .leading, spacing: 0) {
-                QuotaCardHeader(provider: provider, isDivergent: isDivergent, scale: scale)
-                readout
-                if let reset = QuotaText.reset(window, now: now) {
-                    Text(reset)
-                        .hudMono(Theme.FontSize.quotaMeta, tracking: Theme.Tracking.quotaMeta, scale: scale)
-                        .textCase(.uppercase)
-                }
-            }
-            .lineLimit(1)
-            // All the width the ring leaves: without it the stack offers the text an equal share and it shrinks.
-            .layoutPriority(1)
+        HStack(spacing: Theme.Quota.middleGap * scale) {
+            QuotaRing(fraction: window.remainingFraction, label: Copy.windowLabel(kind), color: color, scale: scale)
+            readout
+                .lineLimit(1)
+                // The readout's whole width first: the burn box takes what is left.
+                .layoutPriority(1)
+            QuotaBurnBox(burn: burn, color: color, scale: scale)
         }
     }
 
-    @ViewBuilder
     private var readout: some View {
-        if case .resetSinceObserved = window {
-            Text(Copy.awaitingUpdate)
-                .hudMono(Theme.FontSize.quotaAwaiting, tracking: Theme.Tracking.quotaMeta, scale: scale)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Copy.remaining)
+                .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                 .textCase(.uppercase)
-                .foregroundStyle(Theme.Palette.ice)
-                .lineLimit(Theme.Quota.awaitingLineLimit)
-                .minimumScaleFactor(Theme.Quota.awaitingMinimumScale)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Quota.readoutGap * scale) {
-                Text(Copy.remaining)
-                    .hudMono(Theme.FontSize.remainingLabel, tracking: Theme.Tracking.remainingLabel, scale: scale)
+            value
+            if let reset = QuotaText.reset(window, now: now) {
+                Text(reset)
+                    .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                     .textCase(.uppercase)
-                value
             }
         }
     }
 
     @ViewBuilder
     private var value: some View {
-        let text = Text(QuotaText.remaining(window) ?? Copy.missingValue)
-            .hudDisplay(Theme.FontSize.remainingValue, tracking: Theme.Tracking.remainingValue, scale: scale)
-        if QuotaText.remaining(window) != nil {
-            text.foregroundStyle(color).shadow(color: color, radius: Theme.Quota.valueGlow * scale)
+        if case .resetSinceObserved = window {
+            Text(Copy.awaitingUpdate)
+                .consoleMono(Theme.Quota.awaitingFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.ice)
+                .lineLimit(Theme.Quota.awaitingLineLimit)
+                .minimumScaleFactor(Theme.Quota.awaitingMinimumScale)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let remaining = QuotaText.remaining(window) {
+            Text(remaining)
+                .font(.consoleDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .foregroundStyle(color)
+                .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         } else {
-            text
+            Text(Copy.missingValue)
+                .font(.consoleDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         }
+    }
+}
+
+/// The ring: a faint full track and, from 12 o'clock clockwise, an arc in `color` for the remaining share; the
+/// window's label in the center. The arc moves only on a value change (event transition).
+private struct QuotaRing: View {
+    let fraction: Double
+    let label: String
+    let color: Color
+    let scale: CGFloat
+
+    var body: some View {
+        let box = Theme.Quota.ringBox * scale
+        let lineWidth = box / 2 * Theme.Quota.ringLineShare
+        let diameter = box * Theme.Quota.ringRadiusShare
+        ZStack {
+            Circle()
+                .stroke(Theme.Palette.borderBase.opacity(Theme.Quota.ringTrackOpacity), lineWidth: lineWidth)
+                .frame(width: diameter, height: diameter)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(Theme.Quota.ringStartDegrees))
+                .frame(width: diameter, height: diameter)
+                .eventAnimation(value: fraction)
+            Text(label)
+                .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.textPrimary)
+                .lineLimit(1)
+        }
+        .frame(width: box, height: box)
     }
 }

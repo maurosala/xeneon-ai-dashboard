@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// Menu bar items: window mode (Edge, Standard, Flottante), show window, full screen, displays awake, refresh, Anthropic limits toggle and
+/// Menu bar items: window mode (Edge, Standard, Floating), show window, full screen, displays awake, refresh, Anthropic limits toggle and
 /// status, settings, quit.
 struct MenuBarContent: View {
     let controller: AppController

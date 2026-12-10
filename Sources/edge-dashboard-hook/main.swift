@@ -1,17 +1,55 @@
 import DashboardCore
 import Foundation
 
-// Called by Claude Code hooks and status line. `hook` and `statusline` always exit 0 and never
-// write anything but the relayed status line to stdout: a broken dashboard must not break Claude Code.
+// Called by Claude Code, Codex and Antigravity hooks and by Claude's status line. `hook` and `statusline` always exit 0 and
+// never write anything to stdout but the relayed status line or the hook response: a broken dashboard must not
+// break the agent. `hook` ends by `AppConstants.hookRelayDeadline` whatever happens. Nothing written to stderr ever
+// includes stdin or request text. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install
+// scripts.
 
 signal(SIGPIPE, SIG_IGN)
 
 let paths = SourcePaths.resolved()
 let arguments = Array(CommandLine.arguments.dropFirst())
-let usage = "usage: edge-dashboard-hook hook <Event> | statusline | install | uninstall"
+let usage = HookCommandCopy.usage
 
 func readStandardInput() -> Data {
     (try? FileHandle.standardInput.readToEnd()) ?? Data()
+}
+
+/// One byte over the limit tells the recorder the input was too long. The rest is read and dropped, so the
+/// calling agent never gets a broken pipe.
+func readHookInput() -> Data {
+    let input = FileHandle.standardInput
+    let data = (try? input.read(upToCount: AppConstants.hookStdinLimit + 1)) ?? Data()
+    if data.count > AppConstants.hookStdinLimit {
+        while let chunk = try? input.read(upToCount: AppConstants.hookStdinLimit), !chunk.isEmpty {}
+    }
+    return data
+}
+
+/// One `hook` call:
+/// 1. the deadline is armed;
+/// 2. stdin is read;
+/// 3. the response goes out, before recording: whatever the stdin or the data dir, Antigravity always gets its
+///    answer (`PreToolUse` is never blocked), and Codex its `{}`; Claude gets nothing (the relay never decides);
+/// 4. `now` is taken once;
+/// 5. the line is recorded with that `now`;
+/// 6. for Claude, the request text (stamped with the same `now`) goes to the app's socket; no app, no text.
+func relayHook(_ invocation: HookInvocation) {
+    let response = HookRelayResponse(body: invocation.responseBody)
+    let deadline = HookRelayDeadline.arm(response: response)
+    let input = readHookInput()
+    response.writeOnce()
+    let now = Date()
+    do {
+        try HookEventRecorder.record(provider: invocation.provider, event: invocation.event, stdin: input, paths: paths, now: now)
+    } catch { warn("\(error)") }
+    if invocation.provider == .claude,
+       let text = ClaudeRequestExtractor.request(event: invocation.event, stdin: input, now: now) {
+        RequestTextSender.send(text, to: paths.requestSocket)
+    }
+    deadline.cancel()
 }
 
 func warn(_ message: String) {
@@ -25,7 +63,7 @@ func hookBinaryPath() -> String? {
 
 func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32 {
     guard let binary = hookBinaryPath() else {
-        warn("cannot determine the edge-dashboard-hook path")
+        warn(SetupCopy.binaryUnknown)
         return EX_SOFTWARE
     }
     do {
@@ -37,13 +75,35 @@ func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32
     }
 }
 
+/// `setup` / `teardown`: bad arguments print the usage and exit `EX_USAGE`.
+func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
+    let installers: [any AgentIntegrationInstaller] = [
+        ClaudeIntegrationInstaller(paths: paths), CodexHooksInstaller(paths: paths), AntigravityHooksInstaller(paths: paths),
+    ]
+    guard let options = SetupCommand.Options.parse(Array(arguments.dropFirst()), targets: installers.map(\.target)) else {
+        warn(SetupCopy.usage)
+        return EX_USAGE
+    }
+    let action: SetupCommand.Action
+    if isTeardown {
+        action = .teardown
+    } else {
+        guard let binary = hookBinaryPath() else {
+            warn(SetupCopy.binaryUnknown)
+            return EX_SOFTWARE
+        }
+        action = .setup(hookBinary: binary)
+    }
+    return SetupCommand(action: action, options: options, installers: installers).run()
+}
+
 switch arguments.first {
 case ClaudeIntegrationKeys.hookSubcommand:
-    let input = readStandardInput()
-    if arguments.count > 1 {
-        do { try HookEventRecorder.record(event: arguments[1], stdin: input, paths: paths) } catch { warn("\(error)") }
+    if let invocation = HookInvocation.parse(arguments) {
+        relayHook(invocation)
     } else {
         warn(usage)
+        try? FileHandle.standardOutput.write(contentsOf: HookInvocation.fallbackResponseBody(for: arguments))
     }
     exit(EXIT_SUCCESS)
 
@@ -60,6 +120,12 @@ case ClaudeIntegrationKeys.uninstallSubcommand:
     exit(runSettingsCommand { paths, _ in
         try ClaudeSettingsInstaller.uninstall(paths: paths).forEach { warn($0.description) }
     })
+
+case SetupCopy.setupSubcommand:
+    exit(runSetupCommand(teardown: false))
+
+case SetupCopy.teardownSubcommand:
+    exit(runSetupCommand(teardown: true))
 
 default:
     warn(usage)

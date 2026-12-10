@@ -1,11 +1,9 @@
 import Foundation
 
-/// Animation periods (seconds), keyframes and event durations of the holographic HUD (Global Constraints,
-/// "Animations (hybrid)"): only the ring rotation, the waiting pulse and the ticker move continuously, replayed by
-/// Core Animation in the render server (Ruling R10); everything else changes only through a short event transition.
+/// Animation periods (seconds), keyframes and event durations of the console: only the waiting and working pulse and
+/// the ticker move continuously, replayed by Core Animation in the render server (Ruling R10); everything else changes
+/// only through a short event transition.
 public enum HUDTiming {
-    public static let tickRingPeriod: TimeInterval = 24
-    public static let segmentRingPeriod: TimeInterval = 40
     public static let pulsePeriod: TimeInterval = 1.8
     public static let tickerPeriod: TimeInterval = 40
 
@@ -23,7 +21,4 @@ public enum HUDTiming {
     /// A request row that appears is "new" (and glows) only if the request began at most this long ago, so rows
     /// re-created by a layout change or an old request at launch do not flash. Covers the 5 s refresh tick.
     public static let arrivalWindow: TimeInterval = 10
-
-    /// One grid cell, in points before `LayoutMetrics.scale`.
-    public static let gridCell: Double = 48
 }

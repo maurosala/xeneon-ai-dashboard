@@ -1,7 +1,7 @@
 import Foundation
 import DashboardCore
 
-/// The console preferences (visible providers, quota window per card), saved in UserDefaults
+/// The console preferences (visible providers, quota window per card, supervision), saved in UserDefaults
 /// (`ConsolePreferencesStorage`). Every change is saved and handed to `onChange`, which applies it to the dashboard
 /// at once. Hiding a provider only filters what is shown: collection goes on.
 @MainActor
@@ -43,5 +43,11 @@ final class ConsolePreferencesStore {
 
     func selectLimit(_ kind: LimitWindowKind, for provider: Provider) {
         preferences.selectedLimit[provider] = kind
+    }
+
+    /// "Follow the most urgent session automatically" (the Supervision section).
+    var supervisionEnabled: Bool {
+        get { preferences.supervisionEnabled }
+        set { preferences.supervisionEnabled = newValue }
     }
 }

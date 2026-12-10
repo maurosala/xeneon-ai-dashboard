@@ -65,6 +65,36 @@ private func today(_ figures: ArchiveFigures) -> Int {
         #expect(updated.daily[AppConstants.statsDays - 4].byProvider[.claude] == 9)
     }
 
+    @Test func sessionTokensTodaySumsTodayOnly() throws {
+        let box = try IngestionSandbox()
+        defer { box.cleanUp() }
+        func usage(_ id: String, _ provider: Provider, session: String, at: Date, tokens: TokenUsage) -> UsageRecord {
+            UsageRecord(id: id, provider: provider, sessionId: session, project: "p", timestamp: at, tokens: tokens)
+        }
+        let yesterday = now.addingTimeInterval(-24 * 3600)
+        try box.store.insert([
+            usage("a1", .claude, session: "s1", at: now.addingTimeInterval(-60), tokens: TokenUsage(input: 10, output: 5)),
+            usage("a2", .claude, session: "s1", at: now, tokens: TokenUsage(input: 1, cacheCreation: 2, cacheRead: 900, output: 3)),
+            usage("b1", .codex, session: "s2", at: now, tokens: TokenUsage(input: 7, output: 1)),
+            usage("y1", .claude, session: "s1", at: yesterday, tokens: TokenUsage(output: 1_000)),
+        ])
+        var cache = ArchiveFiguresCache(store: box.store, calendar: calendar)
+
+        let figures = try cache.figures(now: now)
+        // The same effective total as the daily figures; yesterday's row and cache reads add nothing.
+        #expect(figures.sessionTokensToday == ["claude:s1": 21, "codex:s2": 8])
+        #expect(figures.sessionTokensToday.values.reduce(0, +) == today(figures))
+    }
+
+    @Test func newRowsOfTodayRefreshSessionTokens() throws {
+        let store = try UsageStore(inMemory: ())
+        var cache = ArchiveFiguresCache(store: store, calendar: calendar)
+        #expect(try cache.figures(now: now, after: .none).sessionTokensToday.isEmpty)
+        try store.insert([record("a", at: now, output: 4)])
+        let updated = try cache.figures(now: now, after: ArchiveChanges(earliestUsage: now))
+        #expect(updated.sessionTokensToday == ["claude:s": 4])
+    }
+
     @Test func dayRolloverRereadsEverythingEvenOnATick() throws {
         let store = try UsageStore(inMemory: ())
         try store.insert([record("a", at: now, output: 10)])

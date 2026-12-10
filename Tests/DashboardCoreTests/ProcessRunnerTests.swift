@@ -19,6 +19,32 @@ struct ProcessRunnerTests {
         return false
     }
 
+    @Test func cancellingTheTaskStopsTheProcessGroupPromptly() async throws {
+        let pidFile = FileManager.default.temporaryDirectory.appendingPathComponent("cancel-\(UUID().uuidString).pid")
+        defer { try? FileManager.default.removeItem(at: pidFile) }
+        let run = Task {
+            await ProcessRunner.run(
+                executable: shell, arguments: ["-c", "echo $$ > '\(pidFile.path)'; sleep 60 & wait"], timeout: 60,
+                outputLimit: 1024
+            )
+        }
+        var pid: pid_t?
+        for _ in 0..<500 where pid == nil {
+            pid = (try? String(contentsOf: pidFile, encoding: .utf8)).flatMap {
+                pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            if pid == nil { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        let started = Date()
+        run.cancel()
+        let result = await run.value
+
+        #expect(Date().timeIntervalSince(started) < 5)
+        #expect(result.timedOut)
+        let leader = try #require(pid)
+        #expect(await isGone(leader))
+    }
+
     @Test func capturesStdoutAndStderrSeparately() async {
         let result = await ProcessRunner.run(
             executable: shell, arguments: ["-c", "printf out; printf err >&2; exit 3"], timeout: 5, outputLimit: 1024

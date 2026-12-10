@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// Background, opacity, blur and animations. Opacity, "Opacità piena" and blur matter only with the translucent
+/// Background, opacity, blur and animations. Opacity, "Full Opacity" and blur matter only with the translucent
 /// background, so they are disabled with the solid one. Without blur a note says the opacity has a readability floor
 /// (`AppearanceSettings.effectiveBaseFillOpacity`).
 struct AppearanceSettingsSection: View {

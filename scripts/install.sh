@@ -14,25 +14,25 @@ for argument in "$@"; do
         --dry-run) DRY_RUN=1 ;;
         --no-build) BUILD=0 ;;
         --skip-launchctl) USE_LAUNCHCTL=0 ;;
-        *) die "opzione sconosciuta: $argument (usa --dry-run, --no-build, --skip-launchctl)" ;;
+        *) die "unknown option: $argument (use --dry-run, --no-build, --skip-launchctl)" ;;
     esac
 done
 
-[ "$DRY_RUN" -eq 1 ] && info "Modalita' dry-run: nessuna modifica verra' fatta"
+[ "$DRY_RUN" -eq 1 ] && info "Dry-run mode: nothing will be changed"
 
 # 1. Build
 if [ "$BUILD" -eq 1 ]; then
     if [ "$DRY_RUN" -eq 1 ]; then
-        info "[dry-run] eseguirei scripts/build-app.sh"
+        info "[dry-run] would run scripts/build-app.sh"
     else
         info "Build"
         "$REPO_ROOT/scripts/build-app.sh"
     fi
 fi
-[ -d "$DIST_APP" ] || [ "$DRY_RUN" -eq 1 ] || die "manca $DIST_APP: esegui scripts/build-app.sh (o togli --no-build)"
+[ -d "$DIST_APP" ] || [ "$DRY_RUN" -eq 1 ] || die "$DIST_APP is missing: run scripts/build-app.sh (or drop --no-build)"
 
 # 2. App
-info "Copia dell'app in $INSTALLED_APP"
+info "Copying the app to $INSTALLED_APP"
 act mkdir -p "$APPS_DIR"
 act rm -rf "$INSTALLED_APP"
 act ditto "$DIST_APP" "$INSTALLED_APP"
@@ -41,7 +41,7 @@ act ditto "$DIST_APP" "$INSTALLED_APP"
 info "LaunchAgent: $LAUNCH_AGENT_PLIST"
 EXECUTABLE="$INSTALLED_APP/Contents/MacOS/$APP_EXECUTABLE"
 if [ "$DRY_RUN" -eq 1 ]; then
-    echo "[dry-run] scriverei il LaunchAgent con ProgramArguments=$EXECUTABLE e log in $LOG_FILE"
+    echo "[dry-run] would write the LaunchAgent with ProgramArguments=$EXECUTABLE and the log in $LOG_FILE"
 else
     mkdir -p "$LAUNCH_AGENTS_DIR" "$(dirname "$LOG_FILE")"
     sed -e "s|@EXECUTABLE@|$EXECUTABLE|g" -e "s|@LOG@|$LOG_FILE|g" \
@@ -62,7 +62,7 @@ wait_for_bootout() {
     while "$LAUNCHCTL" print "$SERVICE_TARGET" > /dev/null 2>&1; do
         tries=$((tries + 1))
         if [ "$tries" -ge "$BOOTOUT_WAIT_TRIES" ]; then
-            info "il servizio risulta ancora caricato dopo il bootout: provo comunque"
+            info "the service still looks loaded after bootout: trying anyway"
             return 0
         fi
         sleep "$BOOTOUT_POLL_SECONDS"
@@ -71,13 +71,13 @@ wait_for_bootout() {
 
 bootstrap_launch_agent() {
     "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST" && return 0
-    info "bootstrap non riuscito, nuovo tentativo tra $BOOTSTRAP_RETRY_SECONDS s"
+    info "bootstrap failed, retrying in $BOOTSTRAP_RETRY_SECONDS s"
     sleep "$BOOTSTRAP_RETRY_SECONDS"
     "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST"
 }
 
 if [ "$USE_LAUNCHCTL" -eq 1 ]; then
-    info "Caricamento del LaunchAgent"
+    info "Loading the LaunchAgent"
     if [ "$DRY_RUN" -eq 1 ]; then
         act "$LAUNCHCTL" bootout "$SERVICE_TARGET"
         act "$LAUNCHCTL" bootstrap "gui/$UID" "$LAUNCH_AGENT_PLIST"
@@ -87,7 +87,7 @@ if [ "$USE_LAUNCHCTL" -eq 1 ]; then
         bootstrap_launch_agent
     fi
 else
-    info "launchctl saltato (--skip-launchctl)"
+    info "launchctl skipped (--skip-launchctl)"
 fi
 
 # 5. Diff di settings.json, calcolato su una copia temporanea (con una cartella dati temporanea)
@@ -97,35 +97,34 @@ else
     PREVIEW_HOOK="$INSTALLED_HOOK"
 fi
 if [ ! -x "$PREVIEW_HOOK" ]; then
-    info "[dry-run] nessun binario hook disponibile (build mancante): non posso mostrare il diff di $SETTINGS_FILE"
+    info "[dry-run] no hook binary available (build missing): cannot show the diff of $SETTINGS_FILE"
     exit 0
 fi
 
 PREVIEW_DIR="$(mktemp -d)"
 trap 'rm -rf "$PREVIEW_DIR"' EXIT
 PREVIEW_SETTINGS="$PREVIEW_DIR/settings.json"
-BEFORE="$SETTINGS_FILE"
-if [ -f "$SETTINGS_FILE" ]; then
-    cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
-else
-    BEFORE=/dev/null
-fi
-EDGE_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" EDGE_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
-    "$PREVIEW_HOOK" install
-info "Modifiche previste a $SETTINGS_FILE"
-# Il binario di anteprima puo' stare in dist/: nel diff mostra il percorso che verra' scritto davvero.
-diff -u --label "$SETTINGS_FILE (attuale)" --label "$SETTINGS_FILE (dopo l'installazione)" \
-    "$BEFORE" <(sed "s|$PREVIEW_HOOK|$INSTALLED_HOOK|g" "$PREVIEW_SETTINGS") || true
-
-APPLY_HINT="Per applicarle piu' tardi: \"$INSTALLED_HOOK\" install"
-if [ "$DRY_RUN" -eq 1 ]; then
-    info "[dry-run] nessuna modifica applicata a $SETTINGS_FILE"
+[ ! -f "$SETTINGS_FILE" ] || cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
+# `setup --dry-run` stampa solo il diff minimo (o "already configured") e non riscrive il file.
+PREVIEW_OUTPUT="$(EDGE_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" EDGE_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
+    "$PREVIEW_HOOK" setup --only claude --dry-run)" || die "could not compute the changes to $SETTINGS_FILE"
+if [[ "$PREVIEW_OUTPUT" == *"already configured"* ]]; then
+    info "Claude Code integration already up to date"
     exit 0
 fi
-if confirm "Applicare queste modifiche a ~/.claude/settings.json?"; then
-    "$INSTALLED_HOOK" install
-    info "Integrazione con Claude Code installata (backup: $SETTINGS_FILE.edge-dashboard.bak)"
+info "Planned changes to $SETTINGS_FILE"
+# Il binario di anteprima puo' stare in dist/ e il file e' una copia temporanea: nel diff mostra i percorsi veri.
+printf '%s\n' "$PREVIEW_OUTPUT" | sed -e "s|$PREVIEW_HOOK|$INSTALLED_HOOK|g" -e "s|$PREVIEW_SETTINGS|$SETTINGS_FILE|g"
+
+APPLY_HINT="To apply them later: \"$INSTALLED_HOOK\" setup --only claude"
+if [ "$DRY_RUN" -eq 1 ]; then
+    info "[dry-run] no changes applied to $SETTINGS_FILE"
+    exit 0
+fi
+if confirm "Apply these changes to ~/.claude/settings.json?"; then
+    "$INSTALLED_HOOK" setup --only claude --yes
+    info "Claude Code integration installed (one-time backup of the original: $SETTINGS_FILE.edge-dashboard.bak)"
 else
     echo
-    info "Modifiche NON applicate. $APPLY_HINT"
+    info "Changes NOT applied. $APPLY_HINT"
 fi

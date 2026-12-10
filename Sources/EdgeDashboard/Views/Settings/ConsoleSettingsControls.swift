@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// "Finestra": Edge / Standard / Flottante, the same choice as the menu (saved as the preference). Edge needs the
+/// "Window": Edge / Standard / Floating, the same choice as the menu (saved as the preference). Edge needs the
 /// Xeneon Edge connected.
 struct WindowModePicker: View {
     let controller: AppController
@@ -19,7 +19,7 @@ struct WindowModePicker: View {
     }
 }
 
-/// "Mostra Claude / Codex / Antigravity": hiding a provider only filters what the dashboard shows.
+/// "Show Claude / Codex / Antigravity": hiding a provider only filters what the dashboard shows.
 struct ProviderVisibilityToggles: View {
     let store: ConsolePreferencesStore
 
@@ -30,5 +30,15 @@ struct ProviderVisibilityToggles: View {
                 set: { store.setVisible(provider, $0) }
             ))
         }
+    }
+}
+
+/// "Follow the most urgent session automatically": on, the detail supervises (AUTO); off, it starts on the overview
+/// and SHOW MOST URGENT pins without turning AUTO on. Applies at once.
+struct SupervisionToggle: View {
+    @Bindable var store: ConsolePreferencesStore
+
+    var body: some View {
+        Toggle(Copy.supervisionToggle, isOn: $store.supervisionEnabled)
     }
 }

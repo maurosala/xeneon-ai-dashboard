@@ -6,13 +6,15 @@ public enum WaitReason: String, Codable, Sendable {
     case question
     case sandbox
     case dialog
+    /// The session proposes a plan (`ExitPlanMode`) and waits for it to be approved (Ruling P4-1).
+    case plan
 }
 
 extension WaitReason {
-    /// The session asks for an authorization (permission, sandbox) rather than for an answer (question, dialog).
+    /// The session asks for an authorization (permission, sandbox, plan) rather than for an answer (question, dialog).
     public var isApproval: Bool {
         switch self {
-        case .permission, .sandbox: true
+        case .permission, .sandbox, .plan: true
         case .question, .dialog: false
         }
     }
@@ -50,6 +52,10 @@ public struct SessionEvent: Equatable, Sendable {
         case heartbeat
         case notification(WaitReason)
         case stopped
+        /// The user cancelled the turn (Codex `Interrupt`): the session is idle, not ready.
+        case interrupted
+        /// The turn ended on an error (Antigravity `Stop` with `terminationReason: ERROR`): the session failed.
+        case failed
         case started
         case ended
     }
@@ -62,9 +68,13 @@ public struct SessionEvent: Equatable, Sendable {
     /// Emitted by a subagent of the session (hook payload with a non-empty `agent_id`): it never ends a
     /// permission/question wait of the main session (Ruling R11).
     public let isFromSubagent: Bool
+    /// The tool an event names when its kind does not carry one (Codex's `request_permissions` wait): it becomes the
+    /// session's last action, so the detail shows the tool the session waits on (M2). `nil` for every other event.
+    public let action: String?
 
     public init(
-        provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind, isFromSubagent: Bool = false
+        provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind, isFromSubagent: Bool = false,
+        action: String? = nil
     ) {
         self.provider = provider
         self.sessionId = sessionId
@@ -72,7 +82,19 @@ public struct SessionEvent: Equatable, Sendable {
         self.timestamp = timestamp
         self.kind = kind
         self.isFromSubagent = isFromSubagent
+        self.action = action
     }
+}
+
+extension SessionEvent {
+    /// The `SessionSnapshot.ID` of the session the event belongs to.
+    var sessionKey: SessionSnapshot.ID { "\(provider.rawValue):\(sessionId)" }
+}
+
+/// A tool named by an event, and when (`ClaudePermissionPairing`). Codable: it is part of the saved session state.
+struct ToolMark: Equatable, Codable, Sendable {
+    let name: String
+    let at: Date
 }
 
 /// When the hooks last heard of each session, and when the ended ones ended (`SessionStateMachine.activity`), keyed

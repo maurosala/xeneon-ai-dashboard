@@ -4,7 +4,7 @@ import Testing
 @testable import DashboardCore
 
 /// Temporary sources and data directory for one engine, removed by `cleanUp()`.
-private struct EngineSandbox {
+struct EngineSandbox {
     let root: URL
     let paths: SourcePaths
 
@@ -86,7 +86,72 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
     hookLine(event, session: session, at: date, extra: #","agent_id":"\#(agent)""# + extra)
 }
 
+private func codexHookLine(_ event: String, at date: Date, extra: String = "") -> String {
+    #"{"ts":\#(date.timeIntervalSince1970),"event":"\#(event)","provider":"codex","payload":{"session_id":"\#(codexSessionId)","cwd":"/Users/mock/Documents/Codex/mock-project","hook_event_name":"\#(event)"\#(extra)}}"#
+}
+
 @Suite struct DashboardEngineTests {
+    @Test func codexHookAndRolloutMergeIntoOneSession() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let rollout = box.paths.codexSessions.appendingPathComponent("2026/12/08/rollout-x.jsonl")
+        try FileManager.default.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(try fixtureData("codex-rollout")).write(to: rollout)
+        // The rollout turn starts at 2026-12-08T07:41:41Z; the hook line comes right after it.
+        let rolloutStart = Date(timeIntervalSince1970: 1_796_715_701.75)
+        try box.appendHookEvents([codexHookLine("PreToolUse", at: rolloutStart.addingTimeInterval(2), extra: #","tool_name":"Bash""#)])
+        let engine = try box.makeEngine()
+
+        let state = try await engine.refresh(now: rolloutStart.addingTimeInterval(3))
+        #expect(state.sessions.map(\.id) == ["codex:\(codexSessionId)"])
+        #expect(state.sessions.first?.lastAction == "Bash")
+    }
+
+    /// Claude Code 2.1.339 live: the generic `permission_prompt` ~6 s after the request must not turn a question or
+    /// a plan into "asks permission" in the Detail.
+    @Test func genericPermissionPromptKeepsTheQuestionAndPlanReasons() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let generic = #","notification_type":"permission_prompt","message":"Claude needs your permission""#
+        let planPrompt = #","notification_type":"permission_prompt","message":"Claude Code needs your approval for the plan""#
+        let tool = { (name: String) in #","tool_name":"\#(name)""# }
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "q", at: now, extra: tool("AskUserQuestion")),
+            hookLine("PermissionRequest", session: "q", at: now.addingTimeInterval(0.0002), extra: tool("AskUserQuestion")),
+            hookLine("Notification", session: "q", at: now.addingTimeInterval(6), extra: generic),
+            hookLine("PreToolUse", session: "p", at: now, extra: tool("ExitPlanMode")),
+            hookLine("PermissionRequest", session: "p", at: now.addingTimeInterval(0.0002), extra: tool("ExitPlanMode")),
+            hookLine("Notification", session: "p", at: now.addingTimeInterval(6), extra: planPrompt),
+        ])
+        let state = try await box.makeEngine().refresh(now: now.addingTimeInterval(8))
+        let byId = Dictionary(uniqueKeysWithValues: state.sessions.map { ($0.id, $0.state) })
+        #expect(byId["claude:q"] == .waiting(.question, since: now))
+        #expect(byId["claude:p"] == .waiting(.plan, since: now))
+    }
+
+    @Test func rolloutHeartbeatsDoNotEndACodexPermissionWait() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let rollout = box.paths.codexSessions.appendingPathComponent("2026/12/08/rollout-x.jsonl")
+        try FileManager.default.createDirectory(at: rollout.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try box.appendHookEvents([])
+        // Task started at 07:41:41.753Z, token_count heartbeats at :47.465Z and :48.100Z.
+        let taskStart = Date(timeIntervalSince1970: 1_796_715_701.753)
+        let permissionAt = taskStart.addingTimeInterval(1)   // before the first heartbeat
+        let lines = try fixtureLines("codex-rollout").prefix(4)
+        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: rollout)
+        try box.appendHookEvents([codexHookLine("PermissionRequest", at: permissionAt)])
+        let engine = try box.makeEngine()
+
+        let waiting = try await engine.refresh(now: taskStart.addingTimeInterval(20))
+        #expect(waiting.sessions.map(\.state) == [.waiting(.permission, since: permissionAt)])
+
+        // The approved tool ran: working again.
+        try box.appendHookEvents([codexHookLine("PostToolUse", at: taskStart.addingTimeInterval(10), extra: #","tool_name":"Bash""#)])
+        let working = try await engine.refresh(now: taskStart.addingTimeInterval(20))
+        #expect(working.sessions.map(\.state) == [.working(since: taskStart.addingTimeInterval(10))])
+    }
+
     @Test func storeLimitsShowsOfficialPercentImmediately() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
@@ -99,6 +164,64 @@ private func subagentHookLine(_ event: String, session: String, agent: String, a
 
         let state = try await engine.storeLimits(limits, now: now)
         #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
+    }
+
+    @Test func officialReadingsBecomeBurn() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let first = now.addingTimeInterval(-600)
+        let resetsAt = now.addingTimeInterval(3600)
+        func reading(_ percent: Double, at date: Date) -> ProviderLimits {
+            ProviderLimits(
+                provider: .claude, fiveHour: LimitWindow(usedPercent: percent, windowMinutes: 300, resetsAt: resetsAt),
+                weekly: nil, observedAt: date
+            )
+        }
+
+        _ = try await engine.storeLimits(reading(10, at: first), now: first)
+        let state = try await engine.storeLimits(reading(20, at: now), now: now)
+
+        #expect(state.burn[.claude]?[.fiveHour]?.current != nil)
+        #expect(state.burn[.claude]?[.weekly]?.current == nil)
+    }
+
+    @Test func estimatedReadingAddsNoSample() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let engine = box.makeEngine(store: store)
+        let observed = now.addingTimeInterval(-AppConstants.staleLimitsAge - 60)
+        let limits = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 30, windowMinutes: 300, resetsAt: now.addingTimeInterval(3600)),
+            weekly: nil, observedAt: observed
+        )
+
+        let state = try await engine.storeLimits(limits, now: now)
+
+        #expect(state.limits[.claude]?.fiveHour == .estimated(30, resetsAt: now.addingTimeInterval(3600)))
+        #expect(state.burn[.claude]?[.fiveHour]?.current == nil)
+        #expect(try store.quotaSamples(since: .distantPast).isEmpty)
+    }
+
+    @Test func storedSamplesLoadAtOpenAndFeedBurn() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let resetsAt = now.addingTimeInterval(3600)
+        try store.insertQuotaSample(
+            QuotaSample(provider: .claude, window: .fiveHour, usedPercent: 10, observedAt: now.addingTimeInterval(-600)),
+            pruningBefore: .distantPast
+        )
+        let engine = box.makeEngine(store: store)
+        let limits = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 20, windowMinutes: 300, resetsAt: resetsAt),
+            weekly: nil, observedAt: now
+        )
+
+        let state = try await engine.storeLimits(limits, now: now)
+
+        #expect(state.burn[.claude]?[.fiveHour]?.current != nil)
     }
 
     @Test func apiReadingWinsOverOlderStatusLineFile() async throws {
@@ -480,7 +603,7 @@ private struct AgentsReadFailure: Error {}
         #expect(session.liveness == .noProcess(since: now.addingTimeInterval(5)))
         #expect(state.waitingCount == 0)
         #expect(state.workingCount == 0)
-        #expect(SessionGroups.make(state.sessions).inactive.map(\.sessionId) == ["s1"])
+        #expect(SessionGroups.make(state.sessions, now: now).inactive.map(\.sessionId) == ["s1"])
     }
 
     @Test func agentsReadsAreShownWhileAnIngestionPassRuns() async throws {
@@ -532,8 +655,11 @@ private struct AgentsReadFailure: Error {}
         let engine = try box.makeEngine()
 
         let initial = try await engine.rebuild(now: now)
-        #expect(initial.integrations[.antigravity] == .needsSetup)
-        #expect(initial.integrations[.codex] == .notInstalled)
+        // Ruling R4 (extended to Antigravity, T3-a): no Codex or Antigravity status before its service reports.
+        #expect(initial.integrations[.codex] == nil)
+        #expect(initial.integrations[.antigravity] == nil)
+        #expect(initial.quotaProviders.contains(.antigravity))
+        #expect(initial.quotaProviders.contains(.codex))
         #expect(initial.integrations[.claude] == .ready)
 
         await engine.setIntegrationStatus(.notInstalled, for: .claude)
@@ -544,6 +670,93 @@ private struct AgentsReadFailure: Error {}
         let updated = try await engine.storeLimits(codexLimits, now: now)
         #expect(updated.integrations[.claude] == .notInstalled)
         #expect(updated.integrations[.codex] == .ready)
+    }
+
+    @Test func applyCodexQuotaStoresReadingAndStatus() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let reading = ProviderLimits(
+            provider: .codex, fiveHour: LimitWindow(usedPercent: 10, windowMinutes: 300, resetsAt: now.addingTimeInterval(600)),
+            weekly: nil, observedAt: now, source: .codexAppServer
+        )
+
+        let state = try await engine.applyCodexQuota(.limits(reading), now: now)
+        #expect(state.limits[.codex]?.source == .codexAppServer)
+        #expect(state.limits[.codex]?.fiveHour == .official(10, resetsAt: now.addingTimeInterval(600)))
+        #expect(state.integrations[.codex] == .ready)
+
+        // A failure keeps the last reading and reports the error; a signed-out account asks to sign in.
+        let failed = try await engine.applyCodexQuota(.failure(.timedOut), now: now.addingTimeInterval(60))
+        #expect(failed.limits[.codex]?.source == .codexAppServer)
+        #expect(failed.integrations[.codex] == .transientError(CodexAppServerError.timedOut.description))
+        let signedOut = try await engine.applyCodexQuota(.account(.signedOut), now: now.addingTimeInterval(120))
+        #expect(signedOut.integrations[.codex] == .loginRequired)
+    }
+
+    @Test func applyAntigravityQuotaStoresReadingAndStatus() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let reading = ProviderLimits(
+            provider: .antigravity, fiveHour: nil,
+            weekly: LimitWindow(usedPercent: 40, windowMinutes: 10_080, resetsAt: now.addingTimeInterval(600)),
+            observedAt: now, source: .antigravityCLI
+        )
+
+        let state = try await engine.applyAntigravityQuota(.limits(reading), now: now)
+        #expect(state.limits[.antigravity]?.source == .antigravityCLI)
+        #expect(state.limits[.antigravity]?.weekly == .official(40, resetsAt: now.addingTimeInterval(600)))
+        #expect(state.integrations[.antigravity] == .ready)
+
+        // Anything else stores nothing: the reading stays, the status follows the outcome.
+        let failed = try await engine.applyAntigravityQuota(.failure(.timedOut), now: now.addingTimeInterval(60))
+        #expect(failed.limits[.antigravity]?.source == .antigravityCLI)
+        #expect(failed.integrations[.antigravity] == .transientError(AntigravityCLIError.timedOut.description))
+        let flooded = try await engine.applyAntigravityQuota(.failure(.outputTooLarge), now: now.addingTimeInterval(90))
+        #expect(flooded.limits[.antigravity]?.weekly == .official(40, resetsAt: now.addingTimeInterval(600)))
+        let outdated = try await engine.applyAntigravityQuota(.outdated("agy 1.5.21"), now: now.addingTimeInterval(120))
+        #expect(outdated.integrations[.antigravity] == .unsupportedVersion)
+        let missing = try await engine.applyAntigravityQuota(.binaryMissing, now: now.addingTimeInterval(180))
+        #expect(missing.integrations[.antigravity] == .notInstalled)
+    }
+
+    /// Ruling R4: before the first Codex outcome the card has no status line; the first outcome sets it.
+    @Test func codexHasNoCardStatusBeforeTheFirstOutcome() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+
+        let initial = try await engine.rebuild(now: now)
+        #expect(initial.integrations[.codex].flatMap(QuotaCardStatus.make) == nil)
+        #expect(initial.limits[.codex]?.hasReading == false)
+
+        let missing = try await engine.applyCodexQuota(.binaryMissing, now: now)
+        #expect(missing.integrations[.codex].flatMap(QuotaCardStatus.make) == .notInstalled)
+    }
+
+    /// Ruling R4 extended to Antigravity (T3-a): no "Da configurare" while the first `agy` read runs; a reading saved
+    /// by an earlier run shows at launch (`.ready`, never replaced by a status line); the first outcome sets the status.
+    @Test func antigravityHasNoCardStatusBeforeTheFirstOutcome() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let initial = try await box.makeEngine().rebuild(now: now)
+        #expect(initial.integrations[.antigravity].flatMap(QuotaCardStatus.make) == nil)
+
+        let store = try UsageStore(inMemory: ())
+        try store.saveReading(ProviderLimits(
+            provider: .antigravity, fiveHour: nil,
+            weekly: LimitWindow(usedPercent: 100, windowMinutes: 10_080, resetsAt: now.addingTimeInterval(600)),
+            observedAt: now.addingTimeInterval(-120), source: .antigravityCLI
+        ))
+        let engine = box.makeEngine(store: store)
+        let launched = try await engine.rebuild(now: now)
+        #expect(launched.integrations[.antigravity] == .ready)
+        let display = try #require(launched.limits[.antigravity])
+        #expect(QuotaCardStatus.showsReadout(integration: launched.integrations[.antigravity], hasReading: display.hasReading))
+
+        let missing = try await engine.applyAntigravityQuota(.binaryMissing, now: now)
+        #expect(missing.integrations[.antigravity].flatMap(QuotaCardStatus.make) == .notInstalled)
     }
 
     @Test func agentsViewSurvivesARestart() async throws {
@@ -591,5 +804,386 @@ private struct AgentsReadFailure: Error {}
         let later = try await engine.rebuild(now: now.addingTimeInterval(AppConstants.finishedWaitExpiry))
 
         #expect(later.sessions.first?.state == .idle(since: now.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+}
+
+private func requestText(
+    _ kind: RequestText.Kind, session: String, at date: Date, questions: [RequestQuestion] = [], text: String? = nil,
+    failure: StopFailureKind? = nil
+) -> RequestText {
+    RequestText(
+        provider: .claude, sessionId: session, observedAt: date, kind: kind, questions: questions, text: text, failure: failure
+    )
+}
+
+private let twoQuestions = [
+    RequestQuestion(header: "Database", question: "Which database?", options: ["PostgreSQL", "SQLite"], multiSelect: false),
+    RequestQuestion(header: "Extras", question: "Which extras?", options: ["Metrics", "Tracing"], multiSelect: true),
+]
+
+private func askLine(_ event: String, session: String, at date: Date) -> String {
+    hookLine(event, session: session, at: date, extra: #","tool_name":"AskUserQuestion""#)
+}
+
+@Suite struct DashboardEngineRequestTextTests {
+    @Test func questionTextShowsWhileWaitingThenClears() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([askLine("PreToolUse", session: "s1", at: asked)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let shown = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: twoQuestions), now: now)
+
+        #expect(shown.sessions.first?.state == .waiting(.question, since: asked))
+        #expect(shown.requests["claude:s1"]?.questions.count == 2)
+
+        try box.appendHookEvents([askLine("PostToolUse", session: "s1", at: now.addingTimeInterval(-10))])
+        let answered = try await engine.refresh(now: now)
+        #expect(answered.requests.isEmpty)
+    }
+
+    @Test func textArrivingBeforeItsLineShowsOnceWaiting() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let asked = now.addingTimeInterval(-30)
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let early = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: twoQuestions), now: now)
+        #expect(early.requests.isEmpty)
+
+        try box.appendHookEvents([askLine("PreToolUse", session: "s1", at: asked)])
+        let state = try await engine.refresh(now: now)
+        #expect(state.requests["claude:s1"]?.questions.count == 2)
+    }
+
+    @Test func agentsListedSessionShowsHookText() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .waiting, waitingFor: .permissionPrompt)]), now: now)
+
+        let state = try await engine.applyRequestText(
+            requestText(.permission, session: "listed", at: now.addingTimeInterval(-5), text: "swift build"), now: now
+        )
+
+        #expect(state.sessions.first?.state.isWaiting == true)
+        #expect(state.requests["claude:listed"]?.text == "swift build")
+    }
+
+    @Test func failedSessionShowsFailure() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let failedAt = now.addingTimeInterval(-20)
+        try box.appendHookEvents([hookLine("StopFailure", session: "s1", at: failedAt)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let state = try await engine.applyRequestText(
+            requestText(.failure, session: "s1", at: failedAt, text: "429 Too Many Requests", failure: .rateLimit), now: now
+        )
+
+        #expect(state.sessions.first?.state == .failed(since: failedAt))
+        #expect(state.requests["claude:s1"]?.failure == .rateLimit)
+    }
+
+    /// Claude's async `PreToolUse` and `PermissionRequest` may be stamped in either order: the pair still shows a
+    /// permission wait with its command, until a later start of the tool.
+    @Test(arguments: [true, false])
+    func permissionPairShowsItsCommandInEitherOrder(inverted: Bool) async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let started = now.addingTimeInterval(-10)
+        let requested = started.addingTimeInterval(inverted ? -0.2 : 0.2)
+        let bash = #","tool_name":"Bash""#
+        let engine = try box.makeEngine()
+        // The tool start is read in one pass, the permission line in the next (the arrival order of two relays).
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: started, extra: bash)])
+        _ = try await engine.refresh(now: now)
+        let command = RequestText(provider: .claude, sessionId: "s1", observedAt: requested, kind: .permission,
+                                  toolName: "Bash", text: "swift build")
+        _ = try await engine.applyRequestText(command, now: now)
+        try box.appendHookEvents([hookLine("PermissionRequest", session: "s1", at: requested, extra: bash)])
+
+        let waiting = try await engine.refresh(now: now)
+
+        #expect(waiting.sessions.first?.state == .waiting(.permission, since: requested))
+        #expect(waiting.requests["claude:s1"]?.text == "swift build")
+
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: started.addingTimeInterval(5), extra: bash)])
+        let resumed = try await engine.refresh(now: now)
+        #expect(resumed.sessions.first?.state == .working(since: started.addingTimeInterval(5)))
+        #expect(resumed.requests.isEmpty)
+    }
+
+    /// Both lines in one pass (sorted by time): the inverted pair still waits.
+    @Test func invertedPermissionPairInOnePassWaits() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let started = now.addingTimeInterval(-10)
+        let requested = started.addingTimeInterval(-0.2)
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "s1", at: started, extra: bash),
+            hookLine("PermissionRequest", session: "s1", at: requested, extra: bash),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.applyRequestText(
+            RequestText(provider: .claude, sessionId: "s1", observedAt: requested, kind: .permission, toolName: "Bash",
+                        text: "swift build"), now: now)
+
+        let state = try await engine.refresh(now: now)
+
+        #expect(state.sessions.first?.state == .waiting(.permission, since: requested))
+        #expect(state.requests["claude:s1"]?.text == "swift build")
+    }
+
+    @Test func requestTextIsNeverSaved() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let marker = "SECRET-MARKER-\(UUID().uuidString)"
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([
+            askLine("PreToolUse", session: "s1", at: asked),
+            hookLine("StopFailure", session: "s2", at: asked),
+        ])
+        // An unreadable saved state makes the engine log a line, so the capture below is known to work.
+        try Data("not json".utf8).write(to: box.paths.sessionState)
+        let logged = Mutex<[String]>([])
+        let engine = DashboardEngine(
+            paths: box.paths, store: try UsageStore(databaseURL: box.paths.database),
+            calendar: Calendar(identifier: .gregorian), log: { line in logged.withLock { $0.append(line) } }
+        )
+        let loud = [RequestQuestion(header: marker, question: marker, options: [marker, marker], multiSelect: true)]
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: loud, text: marker), now: now)
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: asked, text: marker, failure: .serverError), now: now)
+        _ = try await engine.applyRequestText(requestText(.permission, session: "listed", at: asked, text: marker), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "s3", at: now.addingTimeInterval(-5))])
+        let state = try await engine.refresh(now: now)
+        #expect(state.requests.count == 3)
+
+        var scanned = 0
+        for subpath in try FileManager.default.subpathsOfDirectory(atPath: box.root.path) {
+            let url = box.root.appendingPathComponent(subpath)
+            if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true { continue }
+            scanned += 1
+            #expect(!(try Data(contentsOf: url)).contains(Data(marker.utf8)), "\(url.lastPathComponent) holds request text")
+        }
+        #expect(scanned >= 3)
+        #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+        #expect(FileManager.default.fileExists(atPath: box.paths.claudeAgentsState.path))
+
+        let lines = logged.withLock { $0 }
+        #expect(!lines.isEmpty)
+        #expect(lines.allSatisfy { !$0.contains(marker) }, "the engine log holds request text")
+    }
+}
+
+@Suite struct DashboardEngineActivityTests {
+    @Test func ingestFeedsActivity() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(-20), extra: #","tool_name":"Bash""#),
+            permissionLine(session: "s1", at: now.addingTimeInterval(-10)),
+        ])
+        let engine = try box.makeEngine()
+
+        // The first pass and the launch replay read the same lines: each transition is logged once.
+        var state = try await engine.refresh(now: now)
+        #expect(state.activity.map(\.kind) == [.needsApproval(.permission, tool: "Bash"), .toolChanged("Bash"), .startedWorking])
+        #expect(state.activity.map(\.at) == [-10, -20, -30].map { now.addingTimeInterval($0) })
+        #expect(state.activity.allSatisfy { $0.source == .hooks && $0.sessionKey == "claude:s1" && $0.project == "s1" })
+
+        try box.appendHookEvents([hookLine("Stop", session: "s1", at: now.addingTimeInterval(5))])
+        state = try await engine.refresh(now: now.addingTimeInterval(6))
+        #expect(state.activity.map(\.kind).first == .answerReady)
+        #expect(state.activity.count == 4)
+        // A rebuild records nothing new.
+        #expect(try await engine.rebuild(now: now.addingTimeInterval(7)).activity == state.activity)
+    }
+
+    /// A Claude `PermissionRequest` for Bash puts the tool on the approval line.
+    @Test func permissionRequestNamesTheToolInActivity() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("PermissionRequest", session: "s1", at: now.addingTimeInterval(-10), extra: bash),
+        ])
+        let engine = try box.makeEngine()
+
+        let state = try await engine.refresh(now: now)
+        #expect(state.activity.map(\.kind).first == .needsApproval(.permission, tool: "Bash"))
+        #expect(state.activity.filter { $0.kind.identity == .needsApproval(.permission, tool: nil) }.count == 1)
+    }
+
+    @Test func claudeAgentsChangeFeedsActivityOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+
+        var state = try await engine.applyClaudeAgents(.success([agent("solo", .busy)]), now: now)
+        #expect(state.activity.isEmpty)   // first sight: no history for an agents-only session
+        let waiting = [agent("solo", .waiting, waitingFor: .permissionPrompt)]
+        state = try await engine.applyClaudeAgents(.success(waiting), now: now.addingTimeInterval(2))
+        state = try await engine.applyClaudeAgents(.success(waiting), now: now.addingTimeInterval(4))
+        state = try await engine.rebuild(now: now.addingTimeInterval(5))
+
+        let event = try #require(state.activity.first)
+        #expect(state.activity.count == 1)
+        #expect(event.kind == .needsApproval(.permission, tool: nil))
+        #expect(event.source == .claudeAgents)
+        #expect(event.at == now.addingTimeInterval(2))
+        #expect(event.sessionKey == "claude:solo")
+    }
+
+    /// The socket text of a failure arrives before the first pass, which reads the `StopFailure` line that the launch
+    /// replay reads too: one event, with the failure's category.
+    @Test func failureReadByFirstPassAndReplayLoggedOnceWithItsKind() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let failedAt = now.addingTimeInterval(-20)
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s2", at: failedAt.addingTimeInterval(-5)),
+            hookLine("StopFailure", session: "s2", at: failedAt),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: failedAt, failure: .serverError), now: now)
+
+        let state = try await engine.refresh(now: now)
+
+        #expect(state.activity.map(\.kind) == [.failed(.serverError), .startedWorking])
+        #expect(state.activity.map(\.at) == [failedAt, failedAt.addingTimeInterval(-5)])
+    }
+
+    /// A session the hooks know logs nothing from `claude agents`, except its process going away: one `ended`.
+    @Test func agentsDepartureOfHookSessionLogsEndedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("Stop", session: "s1", at: now.addingTimeInterval(-20)),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .idle)]), now: now.addingTimeInterval(1))
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(2))
+        let state = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+
+        #expect(state.activity.map(\.kind) == [.ended, .answerReady, .startedWorking])
+        let ended = try #require(state.activity.first)
+        #expect(ended.source == .claudeAgents)
+        #expect(ended.at == now.addingTimeInterval(2))
+    }
+
+    /// A session only `claude agents` knows logs `ended` when its process goes away, at that time, once.
+    @Test func agentsOnlyDepartureLogsEndedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.success([agent("solo", .busy)]), now: now)
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(2))
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+        let state = try await engine.rebuild(now: now.addingTimeInterval(5))
+
+        #expect(state.activity.map(\.kind) == [.ended])
+        let ended = try #require(state.activity.first)
+        #expect(ended.source == .claudeAgents)
+        #expect(ended.sessionKey == "claude:solo")
+        #expect(ended.at == now.addingTimeInterval(2))
+    }
+
+    /// A session the hooks saw end is not ended again, nor turned idle, by `claude agents` seeing its process go.
+    @Test func hookEndedSessionNotEndedAgainByAgents() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30))])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .busy)]), now: now.addingTimeInterval(1))
+        try box.appendHookEvents([hookLine("SessionEnd", session: "s1", at: now.addingTimeInterval(2))])
+        _ = try await engine.refresh(now: now.addingTimeInterval(3))
+        let state = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+
+        #expect(state.activity.map(\.kind) == [.ended, .startedWorking])
+        #expect(state.activity.allSatisfy { $0.source == .hooks })
+    }
+
+    /// A hook log the replay cannot read is reported once, with no text from it.
+    @Test func unreadableHookLogLoggedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try FileManager.default.createDirectory(at: box.paths.hookEvents, withIntermediateDirectories: true)
+        let logged = Mutex<[String]>([])
+        let engine = box.makeEngine(store: try UsageStore(inMemory: ()), log: { line in logged.withLock { $0.append(line) } })
+
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.refresh(now: now.addingTimeInterval(1))
+
+        #expect(logged.withLock { $0 }.filter { $0 == EngineLogCopy.activityReplayUnreadable }.count == 1)
+    }
+
+    /// Review Focus 3: a hidden provider's events stay in memory but are not shown.
+    @Test func hiddenProviderActivityProjected() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-20)),
+            codexHookLine("UserPromptSubmit", at: now.addingTimeInterval(-10)),
+        ])
+        let state = try await box.makeEngine().refresh(now: now)
+        #expect(Set(state.activity.map(\.provider)) == [.claude, .codex])
+
+        #expect(VisibleProjection.project(state, visible: [.claude]).activity.map(\.provider) == [.claude])
+        #expect(VisibleProjection.project(state, visible: [.codex]).activity.map(\.provider) == [.codex])
+        #expect(VisibleProjection.project(state, visible: []).activity.isEmpty)
+    }
+
+    /// The activity log lives in memory only: no new file, and request texts reach neither a file nor the log.
+    @Test func activityNeverSaved() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let marker = "SECRET-MARKER-\(UUID().uuidString)"
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: asked.addingTimeInterval(-5)),
+            askLine("PreToolUse", session: "s1", at: asked),
+            hookLine("StopFailure", session: "s2", at: asked),
+        ])
+        try Data("not json".utf8).write(to: box.paths.sessionState)
+        let logged = Mutex<[String]>([])
+        let engine = DashboardEngine(
+            paths: box.paths, store: try UsageStore(databaseURL: box.paths.database),
+            calendar: Calendar(identifier: .gregorian), log: { line in logged.withLock { $0.append(line) } }
+        )
+        _ = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, text: marker), now: now)
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: asked, text: marker, failure: .serverError), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .busy)]), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .idle)]), now: now.addingTimeInterval(1))
+        let state = try await engine.refresh(now: now.addingTimeInterval(2))
+        #expect(state.activity.contains { $0.source == .hooks })
+        #expect(state.activity.contains { $0.source == .claudeAgents })
+
+        // The database may come with its `-wal` / `-shm` companions.
+        let known = Set([box.paths.hookEvents, box.paths.sessionState, box.paths.claudeAgentsState, box.paths.database]
+            .map(\.lastPathComponent))
+        for subpath in try FileManager.default.subpathsOfDirectory(atPath: box.root.path) {
+            let url = box.root.appendingPathComponent(subpath)
+            if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true { continue }
+            let name = url.lastPathComponent
+            #expect(known.contains { name.hasPrefix($0) }, "\(name) is a new file")
+            #expect(!(try Data(contentsOf: url)).contains(Data(marker.utf8)), "\(name) holds request text")
+        }
+        let lines = logged.withLock { $0 }
+        #expect(!lines.isEmpty)
+        #expect(lines.allSatisfy { !$0.contains(marker) }, "the engine log holds request text")
     }
 }

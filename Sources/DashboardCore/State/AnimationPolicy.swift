@@ -5,7 +5,7 @@ public enum AnimationPolicy {
         windowVisible && displaysAwake && !reduceMotion && style == .live
     }
 
-    /// The 0.2 s event transitions and the arrival glow: off under "Riduci movimento" and with "Statiche", which
+    /// The 0.2 s event transitions and the arrival glow: off under "Riduci movimento" and with "Still", which
     /// stops every movement (Ruling R11). Occlusion and display sleep do not matter: nothing is seen then anyway.
     public static func allowsEventTransitions(reduceMotion: Bool, style: AnimationStyle) -> Bool {
         !reduceMotion && style == .live

@@ -7,7 +7,7 @@ import DashboardCore
 /// whose frame is remembered under `ShellSettings.windowAutosaveName`; it can go full screen. Closing it only hides
 /// it. `.floating`: the same window at `ShellSettings.floatingWindowLevel`; placing it never activates the app (no
 /// focus stealing), and full screen drops it to the normal level until it exits.
-/// `animationGate` follows this window's visibility, so the HUD animations stop while it cannot be seen.
+/// `animationGate` follows this window's visibility, so the animations stop while it cannot be seen.
 /// The appearance (solid or translucent, blur) is kept across mode switches and full screen.
 @MainActor
 final class EdgeWindowController {
@@ -99,7 +99,7 @@ final class EdgeWindowController {
         window.setFrame(frame, display: true)
     }
 
-    /// Solid: an opaque window in the HUD background color, with the standard (dark) titlebar. Translucent: a clear
+    /// Solid: an opaque window in the background color, with the standard (dark) titlebar. Translucent: a clear
     /// window with a transparent titlebar, with the desktop blurred behind the dashboard when blur is on; the
     /// dashboard draws its base fill at the chosen opacity. Only the titlebar's look changes here, never the style
     /// mask: `.fullSizeContentView` stays, so the safe area does not move and full screen is left alone.
@@ -137,8 +137,20 @@ final class EdgeWindowController {
         if window.frameAutosaveName.isEmpty, !window.setFrameUsingName(ShellSettings.windowAutosaveName) {
             window.setContentSize(Self.withTitlebar(ShellSettings.windowDefaultSize))
             window.center()
+        } else {
+            clampToMinimumSize()
         }
         window.setFrameAutosaveName(ShellSettings.windowAutosaveName)
+    }
+
+    /// A frame remembered by an older version may be smaller than today's minimum: grow it, keeping the top-left.
+    private func clampToMinimumSize() {
+        let minimum = window.contentMinSize
+        let content = window.contentRect(forFrameRect: window.frame).size
+        guard content.width < minimum.width || content.height < minimum.height else { return }
+        let topLeft = CGPoint(x: window.frame.minX, y: window.frame.maxY)
+        window.setContentSize(CGSize(width: max(content.width, minimum.width), height: max(content.height, minimum.height)))
+        window.setFrameTopLeftPoint(topLeft)
     }
 
     private func placeAsFloating() {

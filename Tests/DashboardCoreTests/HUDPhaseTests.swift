@@ -4,16 +4,8 @@ import Testing
 
 @Test func phaseZeroIsAtRest() {
     let p = HUDPhase.still
-    #expect(p.tickRotationDegrees == 0)
-    #expect(p.segmentRotationDegrees == 0)
     #expect(p.pulse == 0)
     #expect(p.tickerFraction == 0)
-}
-
-@Test func rotationsFollowTheirPeriods() {
-    #expect(abs(HUDPhase(elapsed: 6).tickRotationDegrees - 90) < 0.001)
-    #expect(abs(HUDPhase(elapsed: 10).segmentRotationDegrees + 90) < 0.001)
-    #expect(abs(HUDPhase(elapsed: 24).tickRotationDegrees) < 0.001)
 }
 
 @Test func pulseStaysInUnitRangeAndPeaksMidPeriod() {
@@ -41,9 +33,7 @@ import Testing
     #expect(motion.elapsed(at: start.addingTimeInterval(-1)) == 0)
 }
 
-@Test func cyclesStartAtRestAndEndOneWholeTurnOrCopyLater() {
-    #expect(HUDCycle.tickRotation.keyframes == [0, 360])
-    #expect(HUDCycle.segmentRotation.keyframes == [0, -360])
+@Test func cyclesStartAtRestAndEndOneWholeCopyLater() {
     #expect(HUDCycle.ticker.keyframes == [0, 1])
     for cycle in HUDCycle.allCases {
         #expect(cycle.keyframes.first == cycle.value(at: .still))
@@ -64,8 +54,6 @@ import Testing
 
 @Test func cycleValueAtAPhaseMatchesHUDPhase() {
     let phase = HUDPhase(elapsed: 6)
-    #expect(HUDCycle.tickRotation.value(at: phase) == phase.tickRotationDegrees)
-    #expect(HUDCycle.segmentRotation.value(at: phase) == phase.segmentRotationDegrees)
     #expect(HUDCycle.pulse.value(at: phase) == phase.pulse)
     #expect(HUDCycle.ticker.value(at: phase) == phase.tickerFraction)
 }

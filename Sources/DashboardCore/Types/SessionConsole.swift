@@ -1,5 +1,7 @@
-/// The state a session row and the detail name, always as text as well as colour (Global Constraints): `Al lavoro`,
-/// `Attende risposta`, `Attende autorizzazione`, `Risposta pronta`, `Inattiva`, `Errore`, `Stato non aggiornato`.
+import Foundation
+
+/// The state a session row and the detail name, always as text as well as colour (Global Constraints): `Working`,
+/// `Waiting for answer`, `Waiting for approval`, `Answer ready`, `Idle`, `Error`, `Not updated`.
 public enum SessionStatusKind: Equatable, Sendable, CaseIterable {
     case working
     case awaitingAnswer
@@ -11,36 +13,59 @@ public enum SessionStatusKind: Equatable, Sendable, CaseIterable {
 }
 
 /// How long a session has been in its state. `observedWaiting`: it was already waiting when first seen, so the
-/// duration counts from then ("rilevata in attesa da…"), not from the start of the wait.
+/// duration counts from then ("at least …"), not from the start of the wait.
 public enum TimeInState: Equatable, Sendable {
     case inState(String)
     case observedWaiting(String)
 }
 
-/// The sessions zone's rows in display order (spec: requests, then ready answers, then work in progress, then the
-/// collapsible "Inattive e concluse" group). Each group is ordered by `SessionSnapshot.isOrderedBefore`.
+/// The sessions zone's rows in display order (spec: requests, then recent errors, then ready answers, then work in
+/// progress, then the collapsible "Inactive and ended" group). Each group is ordered by
+/// `SessionSnapshot.isOrderedBefore`; errors are oldest first.
 public struct SessionGroups: Equatable, Sendable {
-    /// Blocked on the user (`Attende risposta` / `Attende autorizzazione`), oldest first.
+    /// Blocked on the user (`Waiting for answer` / `Waiting for approval`), oldest first.
     public let requests: [SessionSnapshot]
+    /// Failures from the last `AppConstants.readyPriorityWindow` (P1), oldest first.
+    public let errors: [SessionSnapshot]
     public let ready: [SessionSnapshot]
     public let working: [SessionSnapshot]
-    /// Idle, failed and unknown sessions, and every session whose process ended ("processo terminato").
+    /// Idle, failed and unknown sessions, and every session whose process ended ("process ended").
     public let inactive: [SessionSnapshot]
 
-    public init(requests: [SessionSnapshot], ready: [SessionSnapshot], working: [SessionSnapshot], inactive: [SessionSnapshot]) {
+    public init(
+        requests: [SessionSnapshot], errors: [SessionSnapshot], ready: [SessionSnapshot], working: [SessionSnapshot],
+        inactive: [SessionSnapshot]
+    ) {
         self.requests = requests
+        self.errors = errors
         self.ready = ready
         self.working = working
         self.inactive = inactive
     }
 }
 
-/// What the detail panel's header offers.
+/// What the detail panel's header shows beside its title.
 public enum DetailHeader: Equatable, Sendable {
-    /// Follow mode: "In evidenza: segue la richiesta più urgente".
-    case following
-    /// A pinned session or the pinned statistics: the "Segui automaticamente" button.
-    case pinned
-    /// No provider visible: the panel shows only its empty state.
+    /// AUTO (`.follow`): the supervising indicator, no button.
+    case auto
+    /// MANUAL (a pinned session or the overview): the "show most urgent" button, highlighted while `isAlerting`
+    /// (a request arrived that the user has not seen, `RequestAttention`).
+    case manual(isAlerting: Bool)
+    /// The pinned statistics, or no provider visible: nothing.
     case hidden
+}
+
+/// One request: a session and the start of its wait. A new wait of the same session is another request.
+public struct RequestKey: Hashable, Sendable {
+    public let sessionID: SessionSnapshot.ID
+    public let since: Date
+
+    public init(sessionID: SessionSnapshot.ID, since: Date) {
+        self.sessionID = sessionID
+        self.since = since
+    }
+
+    public init(_ session: SessionSnapshot) {
+        self.init(sessionID: session.id, since: session.state.since)
+    }
 }

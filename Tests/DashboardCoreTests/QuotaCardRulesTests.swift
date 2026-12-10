@@ -14,29 +14,26 @@ struct QuotaFreshnessFormatterTests {
         calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
     }
 
-    @Test func todayIsReadAtTime() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(12, 8, 9, 5), now: date(12, 8, 18, 0), calendar: calendar)
-        #expect(text == "letta alle 09:05")
+    /// The card's top-right stamp: the same day rule without the "letta alle" / "ultimo dato:" prefixes.
+    @Test func stampTodayIsTheTimeOnly() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 8, 14, 47), now: date(12, 8, 18, 0), calendar: calendar) == "14:47")
     }
 
-    @Test func yesterdayIsLastDataYesterday() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(12, 7, 23, 59), now: date(12, 8, 0, 10), calendar: calendar)
-        #expect(text == "ultimo dato: ieri 23:59")
+    @Test func stampYesterdaySaysIeri() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 7, 23, 40), now: date(12, 8, 0, 10), calendar: calendar) == "yesterday 23:40")
     }
 
-    @Test func olderIsLastDataWithDayAndMonth() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(11, 30, 14, 7), now: date(12, 8, 18, 0), calendar: calendar)
-        #expect(text == "ultimo dato: 30/11 14:07")
+    @Test func stampOlderHasDayAndMonth() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(11, 30, 14, 7), now: date(12, 8, 18, 0), calendar: calendar) == "30/11 14:07")
     }
 
-    @Test func dayAndTimeFollowTheCalendarTimeZone() {
-        // 23:30 in Rome on 7/12 is 22:30 UTC the same day, but 07:30 on 8/12 in Tokyo.
-        let observed = date(12, 7, 23, 30)
-        let now = date(12, 8, 10, 0)
+    @Test func stampFollowsTheCalendarTimeZone() {
         var tokyo = calendar
         tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
-        #expect(QuotaFreshnessFormatter.text(observedAt: observed, now: now, calendar: calendar) == "ultimo dato: ieri 23:30")
-        #expect(QuotaFreshnessFormatter.text(observedAt: observed, now: now, calendar: tokyo) == "letta alle 07:30")
+        let observed = date(12, 7, 23, 30)
+        let now = date(12, 8, 10, 0)
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: calendar) == "yesterday 23:30")
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: tokyo) == "07:30")
     }
 }
 
@@ -93,9 +90,19 @@ struct ConsoleProviderListsTests {
 
     @Test func hiddenProvidersGetNoCard() {
         let full = state(limits: [.claude: display, .codex: display, .antigravity: display],
-                         integrations: IntegrationStatus.defaults(codexHasData: true))
+                         integrations: IntegrationStatus.defaults(providersWithData: [.codex]))
         let projected = VisibleProjection.project(full, visible: [.codex])
         #expect(projected.quotaProviders == [.codex])
+    }
+
+    /// Ruling R4, extended to Antigravity (T3-a): Claude is assumed readable; Codex and Antigravity are ready once any
+    /// data of theirs is known, otherwise they have no status until their quota service reports (never "Da configurare"
+    /// by default).
+    @Test func integrationDefaultsFollowKnownData() {
+        #expect(IntegrationStatus.defaults(providersWithData: []) == [.claude: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: [.codex]) == [.claude: .ready, .codex: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: [.antigravity]) == [.claude: .ready, .antigravity: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: Set(Provider.allCases)).values.allSatisfy { $0 == .ready })
     }
 
     /// Ruling R4: a provider with no tokens in the chart (Antigravity in phase 1) gets no legend entry.
@@ -165,6 +172,26 @@ struct StaleDataIndicatorTests {
         #expect(StaleDataIndicator.providers(in: failing, now: now) == [.claude])
         let atLimit = state([.claude: reading(.anthropicAPI, observedAgo: AppConstants.staleLimitsAge)])
         #expect(StaleDataIndicator.providers(in: atLimit, now: now) == nil)
+    }
+
+    /// The Codex app-server is a provider fetch too: an old primary means its poller fails.
+    @Test func staleCodexAppServerFetchTriggers() {
+        let failing = state([.codex: reading(.codexAppServer, observedAgo: tooOld)])
+        #expect(StaleDataIndicator.providers(in: failing, now: now) == [.codex])
+        let fresh = state([.codex: reading(.codexAppServer, observedAgo: AppConstants.staleLimitsAge)])
+        #expect(StaleDataIndicator.providers(in: fresh, now: now) == nil)
+    }
+
+    /// A status line that replaces the reading (`QuotaCardStatus.keepsReading` false) hides the old fetch, so the bar
+    /// does not call it stale for as long as that status lasts; a status that keeps the reading (Ruling R3) does.
+    @Test func overdueFetchUnderAReplacingStatusDoesNotTrigger() {
+        let old = reading(.codexAppServer, observedAgo: tooOld)
+        for status in [IntegrationStatus.quotaNotApplicable, .unsupportedVersion, .needsSetup] {
+            #expect(StaleDataIndicator.providers(in: state([.codex: old], [.codex: status]), now: now) == nil)
+        }
+        for status in [IntegrationStatus.notInstalled, .loginRequired, .ready] {
+            #expect(StaleDataIndicator.providers(in: state([.codex: old], [.codex: status]), now: now) == [.codex])
+        }
     }
 
     @Test func transientErrorNamesItsProviderOnce() {

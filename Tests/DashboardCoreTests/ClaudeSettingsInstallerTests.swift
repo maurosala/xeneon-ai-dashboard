@@ -75,4 +75,22 @@ import Testing
         #expect(try ClaudeSettingsInstaller.uninstall(paths: paths).isEmpty)
         #expect(try statusLine() == original as NSDictionary)
     }
+
+    /// An older version wrote the wrapper unguarded: installing over it migrates the command but never saves it as
+    /// the user's original, so uninstall still restores the real one.
+    @Test func legacyWrapperIsNeverSavedAsTheOriginal() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try installOver(["statusLine": original])
+        var current = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: paths.claudeSettings)) as? [String: Any])
+        current["statusLine"] = ["type": "command", "command": "'/old place/edge-dashboard-hook' statusline"]
+        try JSONSerialization.data(withJSONObject: current).write(to: paths.claudeSettings)
+        try ClaudeSettingsInstaller.install(paths: paths, hookBinary: hookBinary)
+
+        let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: paths.originalStatusLine)) as? NSDictionary
+        #expect(saved == original as NSDictionary)
+        let command = try #require(try statusLine()?["command"] as? String)
+        #expect(command.hasPrefix("[ -x "))
+        #expect(try ClaudeSettingsInstaller.uninstall(paths: paths).isEmpty)
+        #expect(try statusLine() == original as NSDictionary)
+    }
 }
