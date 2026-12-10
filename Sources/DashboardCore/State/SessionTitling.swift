@@ -24,7 +24,7 @@ public enum SessionTitling {
     static func antigravityLookupIds(sessions: [SessionSnapshot], known: [String: AntigravityConversationSummary]) -> [String] {
         let ids = sessions.filter { $0.provider == .antigravity }.map(\.sessionId).filter { id in
             guard let summary = known[id] else { return true }
-            return !summary.isSubagent && isBlank(summary.title)
+            return !summary.isFinal
         }
         return Set(ids).sorted()
     }

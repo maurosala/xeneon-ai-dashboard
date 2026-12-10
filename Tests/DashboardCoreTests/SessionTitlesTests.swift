@@ -255,9 +255,11 @@ private func codexLine(_ event: String, _ id: String, at offset: TimeInterval) -
     #expect(state.waitingCount == 1)
     #expect(state.workingCount == 3)
 
-    // The title of the conversation still untitled appears later: read again at the next refresh.
+    // The title of the conversation still untitled appears later: read again, but not before 45 s (M3).
     try SummariesDB.run("UPDATE conversation_summaries SET title = 'Nuovo titolo' WHERE conversation_id = '\(rows[3].id)';", at: db.url)
-    state = try await engine.refresh(now: now)
+    state = try await engine.refresh(now: now.addingTimeInterval(AppConstants.antigravityTitleLookupInterval - 1))
+    #expect(state.sessions.first { $0.sessionId == rows[3].id }?.title != "Nuovo titolo")
+    state = try await engine.refresh(now: now.addingTimeInterval(AppConstants.antigravityTitleLookupInterval))
     #expect(state.sessions.first { $0.sessionId == rows[3].id }?.title == "Nuovo titolo")
 
     state = try await engine.applyCodexThreadNames(
@@ -267,6 +269,30 @@ private func codexLine(_ event: String, _ id: String, at offset: TimeInterval) -
     // A rename to null takes the name away again.
     state = try await engine.applyCodexThreadNames([CodexThreadName(threadId: "00000000-0000-4000-8000-000000000045", name: nil)], now: now)
     #expect(state.sessions.first { $0.provider == .codex }?.title == "fai-x20")
+}
+
+/// M3: an untitled conversation is looked up for 10 minutes from its first sight, then no more.
+@Test func engineStopsLookingUpTitlesAfterTheWindow() async throws {
+    let db = try SummariesDB(layout: .rollback, rows: rows)
+    defer { db.cleanUp() }
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("titles-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = SourcePaths(
+        claudeProjects: root.appendingPathComponent("claude", isDirectory: true),
+        codexSessions: root.appendingPathComponent("codex", isDirectory: true),
+        dataDir: root.appendingPathComponent("data", isDirectory: true),
+        antigravitySummaries: db.url
+    )
+    try FileManager.default.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
+    let late = "00000000-0000-4000-8000-0000000000aa"
+    try Data((antigravityLine("PreInvocation", late, at: 0) + "\n").utf8).write(to: paths.hookEvents)
+    let engine = DashboardEngine(paths: paths, store: try UsageStore(inMemory: ()), calendar: Calendar(identifier: .gregorian), log: { _ in })
+    let firstSight = t0.addingTimeInterval(10)
+
+    _ = try await engine.refresh(now: firstSight)
+    try SummariesDB.run("INSERT INTO conversation_summaries (conversation_id, title) VALUES ('\(late)', 'Troppo tardi');", at: db.url)
+    let state = try await engine.refresh(now: firstSight.addingTimeInterval(AppConstants.titleLookupWindow + 1))
+    #expect(state.sessions.first { $0.sessionId == late }?.title != "Troppo tardi")
 }
 
 /// The ids the Codex service already asked: bounded, the oldest forgotten first.

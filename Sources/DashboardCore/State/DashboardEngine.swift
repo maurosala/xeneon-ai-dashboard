@@ -25,8 +25,10 @@ import Foundation
 ///   so old files load as before and a missing agents file is an empty view.
 /// - Session titles (`SessionTitles`): Codex thread names arrive through `applyCodexThreadNames(_:now:)`; Antigravity
 ///   titles and subagent links are read from the summaries DB (`AntigravitySummaryReader`) after each pass, only for
-///   the conversations seen and still untitled. Both are kept in memory for the sessions the state machine still
-///   holds, so they stay bounded; subagent conversations are hidden from the state (never from collection).
+///   the conversations seen and still untitled, each at most every `antigravityTitleLookupInterval` and for
+///   `titleLookupWindow` after its first sight (`TitleLookupLedger`, M3). Both are kept in memory for the sessions
+///   the state machine still holds, so they stay bounded; subagent conversations are hidden from the state (never
+///   from collection).
 /// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents`, by
 ///   the last Codex app-server read (`applyCodexQuota(_:now:)`) and by `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
@@ -44,6 +46,8 @@ public actor DashboardEngine {
     private let summaryReader: AntigravitySummaryReader?
     /// By conversation id, for the Antigravity sessions the state machine holds.
     private var antigravitySummaries: [String: AntigravityConversationSummary] = [:]
+    /// Which untitled conversations to read from the summaries DB now.
+    private var antigravityTitleLookups = TitleLookupLedger(policy: .antigravityTitles)
     /// By thread id (the hook `session_id`), for the Codex sessions the state machine holds.
     private var codexThreadNames: [String: String] = [:]
     private var ingestionError: String?
@@ -212,15 +216,26 @@ public actor DashboardEngine {
     }
 
     /// Keeps the titles of the sessions the machine still holds, then reads the Antigravity summaries of the
-    /// conversations seen and still untitled (a title appears a few seconds after the conversation starts).
+    /// conversations seen and still untitled that are due (a title appears a few seconds after the conversation
+    /// starts): a final summary settles the id, anything else is read again later, within the ledger's window.
     private func refreshTitles(now: Date) {
         let held = sessions.snapshots(at: now)
         let heldIds = Set(held.map(\.sessionId))
         codexThreadNames = codexThreadNames.filter { heldIds.contains($0.key) }
         antigravitySummaries = antigravitySummaries.filter { heldIds.contains($0.key) }
         guard let summaryReader else { return }
-        let ids = SessionTitling.antigravityLookupIds(sessions: held, known: antigravitySummaries)
-        antigravitySummaries.merge(summaryReader.summaries(for: ids)) { _, read in read }
+        let candidates = SessionTitling.antigravityLookupIds(sessions: held, known: antigravitySummaries)
+        let ids = antigravityTitleLookups.due(Set(candidates), now: now)
+        guard !ids.isEmpty else { return }
+        let read = summaryReader.summaries(for: ids)
+        antigravitySummaries.merge(read) { _, read in read }
+        for id in ids {
+            if read[id]?.isFinal == true {
+                antigravityTitleLookups.settle(id)
+            } else {
+                antigravityTitleLookups.answeredEmpty(id, at: now)
+            }
+        }
     }
 
     /// Nothing cached and no pass writing the archive: it is consistent, so its figures are read now, to be shown

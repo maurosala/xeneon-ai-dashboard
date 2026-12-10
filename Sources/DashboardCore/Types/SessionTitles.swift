@@ -20,6 +20,9 @@ public struct SessionTitles: Equatable, Sendable {
 struct AntigravityConversationSummary: Equatable, Sendable {
     let title: String
     let isSubagent: Bool
+
+    /// Nothing more to learn: a subagent's conversation (hidden, whatever its title), or one with a title.
+    var isFinal: Bool { isSubagent || !title.trimmingCharacters(in: .whitespaces).isEmpty }
 }
 
 /// How a provider is asked again for a session title (`TitleLookupLedger`).
