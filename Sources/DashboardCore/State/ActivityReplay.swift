@@ -9,19 +9,34 @@ import Foundation
 /// - Lines are parsed with `HookEventParser` (bad ones are skipped), kept within `recentSessionWindow`
 ///   (`SessionEventFilter`), ordered by time (stable), and passed to a scratch `SessionStateMachine`: each change,
 ///   event by event, becomes an `ActivityEvent` at the event's own time, source `.hooks`.
-/// - Never throws: a file that cannot be read gives no lines.
+/// - Never throws: a file that cannot be read gives no lines, and the outcome says so (`isHookLogUnreadable`); a
+///   missing file is no error (no hook has run yet, or the log was just rotated).
 public enum ActivityReplay {
-    public static func events(
+    public struct Outcome: Equatable, Sendable {
+        /// Newest first, as `ActivityLog.events`.
+        public let events: [ActivityEvent]
+        /// The hook log, or its rotated file, exists but could not be read.
+        public let isHookLogUnreadable: Bool
+    }
+
+    public static func replay(
         hookLog: URL, rotated: URL?, now: Date, maxBytes: Int = AppConstants.activityReplayBytes
-    ) -> [ActivityEvent] {
+    ) -> Outcome {
         let current = tail(of: hookLog, maxBytes: maxBytes)
-        let older = rotated.map { tail(of: $0, maxBytes: maxBytes - current.bytes).lines } ?? []
-        let parsed = (older + current.lines).compactMap(HookEventParser.parse(line:))
+        let older = rotated.map { tail(of: $0, maxBytes: maxBytes - current.bytes) } ?? Tail()
+        let parsed = (older.lines + current.lines).compactMap(HookEventParser.parse(line:))
         let events = SessionEventFilter.recent(parsed, now: now)
             .enumerated()
             .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
             .map(\.element)
-        return replay(events)
+        return Outcome(events: replay(events), isHookLogUnreadable: current.isUnreadable || older.isUnreadable)
+    }
+
+    /// `replay(...).events`.
+    public static func events(
+        hookLog: URL, rotated: URL?, now: Date, maxBytes: Int = AppConstants.activityReplayBytes
+    ) -> [ActivityEvent] {
+        replay(hookLog: hookLog, rotated: rotated, now: now, maxBytes: maxBytes).events
     }
 
     private static func replay(_ events: [SessionEvent]) -> [ActivityEvent] {
@@ -37,16 +52,25 @@ public enum ActivityReplay {
         return log.events
     }
 
-    /// The complete lines in the last `maxBytes` of `url` (none when there is no budget or the file cannot be read),
-    /// and how many bytes the file holds within that budget.
-    private static func tail(of url: URL, maxBytes: Int) -> (lines: [String], bytes: Int) {
-        guard maxBytes > 0,
-              let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64
-        else { return ([], 0) }
+    /// The complete lines in the last `maxBytes` of a file, and how many bytes it holds within that budget.
+    private struct Tail {
+        var lines: [String] = []
+        var bytes = 0
+        var isUnreadable = false
+    }
+
+    /// Nothing when there is no budget or no file; flagged unreadable when the file exists but cannot be read.
+    private static func tail(of url: URL, maxBytes: Int) -> Tail {
+        guard maxBytes > 0, FileManager.default.fileExists(atPath: url.path) else { return Tail() }
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? UInt64 else {
+            return Tail(isUnreadable: true)
+        }
         let budget = UInt64(maxBytes)
         let start = size > budget ? size - budget : 0
-        guard let read = try? JSONLTailReader.readNewLines(at: url, from: start, maxBytes: maxBytes) else { return ([], 0) }
+        guard let read = try? JSONLTailReader.readNewLines(at: url, from: start, maxBytes: maxBytes) else {
+            return Tail(isUnreadable: true)
+        }
         let lines = start > 0 ? Array(read.lines.dropFirst()) : read.lines
-        return (lines, Int(min(size, budget)))
+        return Tail(lines: lines, bytes: Int(min(size, budget)))
     }
 }

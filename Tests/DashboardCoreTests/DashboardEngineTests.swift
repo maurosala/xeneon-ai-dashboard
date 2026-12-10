@@ -971,6 +971,75 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(event.sessionKey == "claude:solo")
     }
 
+    /// The socket text of a failure arrives before the first pass, which reads the `StopFailure` line that the launch
+    /// replay reads too: one event, with the failure's category.
+    @Test func failureReadByFirstPassAndReplayLoggedOnceWithItsKind() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let failedAt = now.addingTimeInterval(-20)
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s2", at: failedAt.addingTimeInterval(-5)),
+            hookLine("StopFailure", session: "s2", at: failedAt),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: failedAt, failure: .serverError), now: now)
+
+        let state = try await engine.refresh(now: now)
+
+        #expect(state.activity.map(\.kind) == [.failed(.serverError), .startedWorking])
+        #expect(state.activity.map(\.at) == [failedAt, failedAt.addingTimeInterval(-5)])
+    }
+
+    /// A session the hooks know logs nothing from `claude agents`, except its process going away: one `ended`.
+    @Test func agentsDepartureOfHookSessionLogsEndedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("Stop", session: "s1", at: now.addingTimeInterval(-20)),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .idle)]), now: now.addingTimeInterval(1))
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(2))
+        let state = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+
+        #expect(state.activity.map(\.kind) == [.ended, .answerReady, .startedWorking])
+        let ended = try #require(state.activity.first)
+        #expect(ended.source == .claudeAgents)
+        #expect(ended.at == now.addingTimeInterval(2))
+    }
+
+    /// A session the hooks saw end is not ended again, nor turned idle, by `claude agents` seeing its process go.
+    @Test func hookEndedSessionNotEndedAgainByAgents() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30))])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("s1", .busy)]), now: now.addingTimeInterval(1))
+        try box.appendHookEvents([hookLine("SessionEnd", session: "s1", at: now.addingTimeInterval(2))])
+        _ = try await engine.refresh(now: now.addingTimeInterval(3))
+        let state = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+
+        #expect(state.activity.map(\.kind) == [.ended, .startedWorking])
+        #expect(state.activity.allSatisfy { $0.source == .hooks })
+    }
+
+    /// A hook log the replay cannot read is reported once, with no text from it.
+    @Test func unreadableHookLogLoggedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try FileManager.default.createDirectory(at: box.paths.hookEvents, withIntermediateDirectories: true)
+        let logged = Mutex<[String]>([])
+        let engine = box.makeEngine(store: try UsageStore(inMemory: ()), log: { line in logged.withLock { $0.append(line) } })
+
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.refresh(now: now.addingTimeInterval(1))
+
+        #expect(logged.withLock { $0 }.filter { $0 == DashboardEngine.activityReplayUnreadableMessage }.count == 1)
+    }
+
     /// Review Focus 3: a hidden provider's events stay in memory but are not shown.
     @Test func hiddenProviderActivityProjected() async throws {
         let box = try EngineSandbox()

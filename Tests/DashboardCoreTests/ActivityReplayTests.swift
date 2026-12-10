@@ -97,6 +97,23 @@ private func write(_ lines: [String], to url: URL) throws {
         #expect(ActivityReplay.events(hookLog: dir.url, rotated: nil, now: fixtureNow).isEmpty)   // a directory
     }
 
+    @Test func replayReportsUnreadableLog() throws {
+        let dir = try ShortTempDirectory()
+        let log = dir.url.appendingPathComponent(AppConstants.hookEventsFileName)
+        let rotated = URL(fileURLWithPath: log.path + AppConstants.rotatedLogSuffix)
+        #expect(!ActivityReplay.replay(hookLog: log, rotated: rotated, now: fixtureNow).isHookLogUnreadable)   // missing
+
+        try write([activityHookLine("UserPromptSubmit", session: "s", at: fixtureNow - 60)], to: log)
+        #expect(!ActivityReplay.replay(hookLog: log, rotated: rotated, now: fixtureNow).isHookLogUnreadable)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: log.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: log.path) }
+        let outcome = ActivityReplay.replay(hookLog: log, rotated: rotated, now: fixtureNow)
+        #expect(outcome.isHookLogUnreadable)
+        #expect(outcome.events.isEmpty)
+        #expect(ActivityReplay.replay(hookLog: dir.url, rotated: nil, now: fixtureNow).isHookLogUnreadable)   // a directory
+    }
+
     @Test func replayHonours24hWindow() throws {
         let dir = try ShortTempDirectory()
         let log = dir.url.appendingPathComponent(AppConstants.hookEventsFileName)

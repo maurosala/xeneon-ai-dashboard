@@ -5,7 +5,9 @@ import Foundation
 /// change (`record`) and seeds it with the launch replay (`seed`).
 ///
 /// An event equal on `(sessionKey, kind, at)` to one already held is skipped, so the same change seen by the hooks
-/// and by the `claude agents` merge, or by the first pass and the replay, is logged once.
+/// and by the `claude agents` merge, or by the first pass and the replay, is logged once. A failure's category is not
+/// part of that identity (`ActivityEvent.ID`): a `failed(kind)` meeting a held `failed(nil)` replaces it, so the
+/// category the replay cannot know is kept.
 public struct ActivityLog: Equatable, Sendable {
     public private(set) var events: [ActivityEvent] = []
 
@@ -38,6 +40,11 @@ public struct ActivityLog: Equatable, Sendable {
                              kind: kind, source: source))
     }
 
+    /// Whether the session's newest event is `ended` (a later event means it was resumed).
+    public func hasEnded(_ sessionKey: SessionSnapshot.ID) -> Bool {
+        events.first { $0.sessionKey == sessionKey }?.kind == .ended
+    }
+
     /// Adds events from elsewhere (the launch replay, newest first), skipping those already held.
     public mutating func seed(with seeded: [ActivityEvent]) {
         for event in seeded.reversed() { insert(event) }
@@ -56,7 +63,10 @@ public struct ActivityLog: Equatable, Sendable {
 
     /// Keeps `events` newest first; among equal times the later insert counts as newer. Over capacity the oldest go.
     private mutating func insert(_ event: ActivityEvent) {
-        guard !events.contains(where: { $0.id == event.id }) else { return }
+        if let held = events.firstIndex(where: { $0.id == event.id }) {
+            if events[held].kind == .failed(nil), event.kind != .failed(nil) { events[held] = event }
+            return
+        }
         let index = events.firstIndex { $0.at <= event.at } ?? events.endIndex
         events.insert(event, at: index)
         if events.count > AppConstants.activityLogCapacity { events.removeLast(events.count - AppConstants.activityLogCapacity) }

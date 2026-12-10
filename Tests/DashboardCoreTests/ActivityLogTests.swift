@@ -113,6 +113,33 @@ func reflectedStrings(in value: Any) -> [String] {
         #expect(log.events.count == 2)
     }
 
+    /// The replay cannot know a failure's category (texts are never written); the live event can. Whichever comes
+    /// first, one event stays, with the category.
+    @Test func failureKindReplacesBareFailure() {
+        let before = session(.working(since: t0))
+        let after = session(.failed(since: t0 + 1))
+        var liveFirst = ActivityLog()
+        liveFirst.record(before: before, after: after, at: t0 + 1, source: .hooks, failure: .serverError)
+        liveFirst.record(before: before, after: after, at: t0 + 1, source: .hooks)
+        var bareFirst = ActivityLog()
+        bareFirst.record(before: before, after: after, at: t0 + 1, source: .hooks)
+        bareFirst.record(before: before, after: after, at: t0 + 1, source: .hooks, failure: .serverError)
+        #expect(liveFirst.events.map(\.kind) == [.failed(.serverError)])
+        #expect(bareFirst.events.map(\.kind) == [.failed(.serverError)])
+        // Another category never replaces a known one.
+        bareFirst.record(before: before, after: after, at: t0 + 1, source: .hooks, failure: .rateLimit)
+        #expect(bareFirst.events.map(\.kind) == [.failed(.serverError)])
+    }
+
+    @Test func hasEndedLooksAtTheNewestEvent() {
+        var log = ActivityLog()
+        #expect(!log.hasEnded("claude:s1"))
+        log.record(before: session(.idle(since: t0)), after: nil, at: t0 + 1, source: .hooks)
+        #expect(log.hasEnded("claude:s1"))
+        log.record(before: nil, after: session(.working(since: t0 + 2)), at: t0 + 2, source: .hooks)
+        #expect(!log.hasEnded("claude:s1"))   // resumed
+    }
+
     @Test func seedSkipsDuplicatesAndKeepsOrder() {
         var live = ActivityLog()
         live.record(before: session(.idle(since: t0)), after: session(.working(since: t0 + 5)), at: t0 + 5, source: .hooks)
@@ -146,6 +173,8 @@ func reflectedStrings(in value: Any) -> [String] {
             now: t0 + 3)
         let state = try await engine.refresh(now: t0 + 3)
         #expect(state.requests.count == 2)
+        // s1 started and asks; s2 started and failed. The launch replay adds no duplicate.
+        #expect(state.activity.count == 4)
         #expect(state.activity.contains { $0.kind == .needsAnswer(.question) })
         #expect(state.activity.contains { $0.kind == .failed(.serverError) })
         let strings = state.activity.flatMap { reflectedStrings(in: $0) }

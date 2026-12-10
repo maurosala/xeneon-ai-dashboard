@@ -52,6 +52,8 @@ public actor DashboardEngine {
     private var activity = ActivityLog()
     /// The sessions only `claude agents` knew at the last state, to find their state changes.
     private var lastAgentsOnly: [SessionSnapshot.ID: SessionSnapshot] = [:]
+    /// The sessions both `claude agents` and the hooks knew at the last state, to find their process going away.
+    private var lastHookKnownAgents: [SessionSnapshot.ID: SessionSnapshot] = [:]
     private let hookLogURL: URL
     private let rotatedHookLogURL: URL
     private var hasStartedActivityReplay = false
@@ -199,7 +201,7 @@ public actor DashboardEngine {
         let merged = ClaudeSessionMerger.merge(
             hook: hookSessions, activity: sessions.activity, agents: Array(claudeAgents.sessions.values), now: now
         )
-        recordAgentsOnlyChanges(merged: merged, hook: hookSessions)
+        recordClaudeAgentsChanges(merged: merged, hook: hookSessions)
         let withData = Self.providersWithData(figures: figures, sessions: hookSessions)
         let integrations = IntegrationStatus.defaults(providersWithData: withData)
             .merging(reportedIntegrations) { _, reported in reported }
@@ -211,20 +213,31 @@ public actor DashboardEngine {
             .withActivity(activity.events)
     }
 
-    /// The sessions only `claude agents` knows (no hook snapshot) have no events: a state change between the last state
-    /// and this one is logged at the new state's `since`. A first sight logs nothing (no history, design §3). The
-    /// sessions the hooks know are logged from their events only, so a poll that sees a change before the hook log
-    /// does cannot log it twice, at two times or (a question reported as a permission prompt) as two kinds.
-    private func recordAgentsOnlyChanges(merged: [SessionSnapshot], hook: [SessionSnapshot]) {
+    /// What `claude agents` alone can tell, logged between the last state and this one (source claude agents):
+    /// - the sessions only `claude agents` knows (no hook snapshot) have no events: a state change is logged at the new
+    ///   state's `since`. A first sight logs nothing (no history, design §3);
+    /// - the sessions the hooks know are logged from their events, so a poll that sees a change before the hook log
+    ///   does cannot log it twice, at two times or (a question reported as a permission prompt) as two kinds. Only
+    ///   their process going away (`noProcess`) is logged, as `ended` at that time.
+    /// Nothing is logged for a session whose newest event is already `ended`.
+    private func recordClaudeAgentsChanges(merged: [SessionSnapshot], hook: [SessionSnapshot]) {
         let hookIds = Set(hook.map(\.id))
-        var current: [SessionSnapshot.ID: SessionSnapshot] = [:]
-        for session in merged where !hookIds.contains(session.id) {
-            current[session.id] = session
-            if let previous = lastAgentsOnly[session.id], previous.state != session.state {
+        let listedIds = Set(claudeAgents.sessions.values.map(\.id))
+        var agentsOnly: [SessionSnapshot.ID: SessionSnapshot] = [:]
+        var hookKnown: [SessionSnapshot.ID: SessionSnapshot] = [:]
+        for session in merged where listedIds.contains(session.id) {
+            let isHookKnown = hookIds.contains(session.id)
+            if isHookKnown { hookKnown[session.id] = session } else { agentsOnly[session.id] = session }
+            guard !activity.hasEnded(session.id) else { continue }
+            if isHookKnown, let previous = lastHookKnownAgents[session.id], !previous.hasEndedProcess,
+               case .noProcess(let since) = session.liveness {
+                activity.recordStateChange(before: previous, after: nil, at: since, source: .claudeAgents)
+            } else if !isHookKnown, let previous = lastAgentsOnly[session.id], previous.state != session.state {
                 activity.recordStateChange(before: previous, after: session, at: session.state.since, source: .claudeAgents)
             }
         }
-        lastAgentsOnly = current
+        lastAgentsOnly = agentsOnly
+        lastHookKnownAgents = hookKnown
     }
 
     /// The providers with any limit, token or session known.
@@ -259,7 +272,7 @@ public actor DashboardEngine {
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         record(pass.changes)
         refreshTitles(now: now)
-        if let replay { activity.seed(with: await replay.value) }
+        if let replay { seedActivity(with: await replay.value) }
     }
 
     /// One event to the sessions and request texts, and the change it made to the activity log.
@@ -274,14 +287,22 @@ public actor DashboardEngine {
         )
     }
 
+    static let activityReplayUnreadableMessage = "activity replay: hook log unreadable"
+
+    /// Seeds the log with the launch replay; a hook log it could not read is logged, with no text from it.
+    private func seedActivity(with outcome: ActivityReplay.Outcome) {
+        if outcome.isHookLogUnreadable { log(Self.activityReplayUnreadableMessage) }
+        activity.seed(with: outcome.events)
+    }
+
     /// The launch replay of the hook log's tail, started by the first pass only. It runs detached, beside the pass,
     /// so the actor stays free and the first states are never held up; the pass seeds the log with it when both end.
-    private func startActivityReplay(now: Date) -> Task<[ActivityEvent], Never>? {
+    private func startActivityReplay(now: Date) -> Task<ActivityReplay.Outcome, Never>? {
         guard !hasStartedActivityReplay else { return nil }
         hasStartedActivityReplay = true
         let hookLog = hookLogURL
         let rotated = rotatedHookLogURL
-        return Task.detached(priority: .utility) { ActivityReplay.events(hookLog: hookLog, rotated: rotated, now: now) }
+        return Task.detached(priority: .utility) { ActivityReplay.replay(hookLog: hookLog, rotated: rotated, now: now) }
     }
 
     /// Keeps the titles of the sessions the machine still holds, then reads the Antigravity summaries of the

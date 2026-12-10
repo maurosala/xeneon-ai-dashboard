@@ -32,7 +32,9 @@ public enum ActivitySource: Equatable, Sendable {
 
 /// One line of the Activity Stream. In memory only (`ActivityLog`): never saved.
 public struct ActivityEvent: Equatable, Sendable, Identifiable {
-    /// Unique within an `ActivityLog`, which skips an event equal on these three to one it holds.
+    /// Unique within an `ActivityLog`, which skips an event equal on these three to one it holds. `kind` is
+    /// `ActivityKind.identity`: a failure is one event whether its category is known or not (the replay never knows
+    /// it), so the row keeps its identity when the category arrives.
     public struct ID: Hashable, Sendable {
         public let sessionKey: SessionSnapshot.ID
         public let kind: ActivityKind
@@ -58,7 +60,7 @@ public struct ActivityEvent: Equatable, Sendable, Identifiable {
         self.source = source
     }
 
-    public var id: ID { ID(sessionKey: sessionKey, kind: kind, at: at) }
+    public var id: ID { ID(sessionKey: sessionKey, kind: kind.identity, at: at) }
 
     /// A state change; a tool change is a secondary line.
     public var isPrimary: Bool {
@@ -74,6 +76,11 @@ extension ActivityKind {
         case .answerReady, .startedWorking: .medium
         case .toolChanged, .idle, .ended: .low
         }
+    }
+
+    /// The kind as an event's identity: a failure without its category, every other kind as it is.
+    var identity: ActivityKind {
+        if case .failed = self { .failed(nil) } else { self }
     }
 
     /// The line a session entering `state` gives; nil for `.unknown`, which says nothing.
