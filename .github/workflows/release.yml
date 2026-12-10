@@ -46,8 +46,10 @@ jobs:
       - name: Controlla la toolchain
         run: scripts/ci-check-toolchain.sh
 
+      # Serial on the runner: in parallel the few CPUs starve the tests that time process spawns, timeouts and kills
+      # (wall-clock bounds of 2-5 s), which then fail with no product bug. Locally the suite stays parallel.
       - name: Test
-        run: swift test
+        run: swift test --no-parallel
 
       - name: Build dell'app
         run: scripts/build-app.sh
