@@ -66,6 +66,8 @@ public enum AppConstants {
     public static let burnBucketSpan: TimeInterval = 10 * 60
     /// Sparkline buckets: `burnChartSpan / burnBucketSpan`.
     public static let burnBucketCount = 18
+    /// A burn rate from this many %/h up is shown as a whole number; below it, with one decimal (`BurnFormatter`).
+    public static let burnWholeNumberFrom = 9.95
     /// Quota samples older than this are dropped from the store (seconds).
     public static let quotaSampleRetention: TimeInterval = 24 * 3600
     /// A sample with the same percentage as the last one, closer than this, is a duplicate (seconds).
