@@ -1,8 +1,9 @@
 import SwiftUI
 import DashboardCore
 
-/// The console's top strip: the Mac's name, "◆ N WORKING" and "◆ N WAITING" (amber while someone waits),
-/// both from the projected state, a discreet "⚠ CODEX STALE DATA" when a visible provider's data is degraded
+/// The console's top strip: the Mac's name, "◆ N WORKING", "◆ N NEEDS YOU" (amber while someone waits, outlined in
+/// amber while a request is unseen) and "◆ N READY" (green while answers wait), all from the projected state, a
+/// discreet "⚠ CODEX STALE DATA" when a visible provider's data is degraded
 /// (`StaleDataIndicator`), then STATISTICS, ⚙ and the window-mode menu. When it does not fit, the name goes and the
 /// controls and the note keep only their symbols.
 struct TopBar: View {
@@ -13,6 +14,8 @@ struct TopBar: View {
     let actions: ConsoleActions
     /// The detail shows the statistics: STATISTICS is lit.
     var isStatisticsActive = false
+    /// A request arrived that the user has not seen (`ConsoleZones.unseen`): NEEDS YOU is outlined in amber.
+    var hasUnseenRequests = false
 
     @Environment(\.hudScale) private var scale
     @Environment(\.reduceTransparency) private var reduceTransparency
@@ -38,8 +41,10 @@ struct TopBar: View {
                     .shadow(color: Theme.Palette.labelGlow, radius: Theme.TopBar.nameGlow * scale)
             }
             count(Copy.workingCount(state.workingCount), color: Theme.Palette.working)
-            count(Copy.waitingCount(state.waitingCount), color: state.waitingCount > 0
-                  ? Theme.Palette.waiting : Theme.Palette.secondaryText(highContrast: increaseContrast))
+            count(Copy.needsYouCount(state.waitingCount), color: litColor(Theme.Palette.waiting, isLit: state.waitingCount > 0))
+                .overlay { if hasUnseenRequests { AlertOutline(scale: scale) } }
+                .accessibilityValue(hasUnseenRequests ? Copy.newRequestsWaiting : "")
+            count(Copy.readyCount(state.readyCount), color: litColor(Theme.Palette.ready, isLit: state.readyCount > 0))
             Spacer(minLength: 0)
             if let stale = StaleDataIndicator.providers(in: state, now: now) {
                 StaleDataNote(providers: stale, showsText: !isCompact, scale: scale)
@@ -59,6 +64,11 @@ struct TopBar: View {
             .fixedSize()
     }
 
+    /// A count in its colour while above 0, muted otherwise.
+    private func litColor(_ color: Color, isLit: Bool) -> Color {
+        isLit ? color : Theme.Palette.secondaryText(highContrast: increaseContrast)
+    }
+
     private var divider: some View {
         Rectangle()
             .fill(LinearGradient(
@@ -66,6 +76,20 @@ struct TopBar: View {
                 startPoint: .leading, endPoint: .trailing
             ))
             .frame(height: Theme.TopBar.dividerHeight * scale)
+    }
+}
+
+/// The amber border and glow around NEEDS YOU while a request is unseen: just outside the count, so the bar keeps its
+/// layout. Static: it stays on until the request is seen or answered.
+private struct AlertOutline: View {
+    let scale: CGFloat
+
+    var body: some View {
+        Rectangle()
+            .strokeBorder(Theme.Palette.waiting, lineWidth: Theme.TopBar.alertOutlineWidth * scale)
+            .shadow(color: Theme.Palette.hotGlow, radius: Theme.TopBar.alertGlow * scale)
+            .padding(-Theme.TopBar.alertOutlineInset * scale)
+            .allowsHitTesting(false)
     }
 }
 

@@ -196,6 +196,8 @@ enum Theme {
         /// "‹ Sessions" (single-column detail) and ✕ (the detail panel over the sessions).
         static let back = "chevron.left"
         static let close = "xmark"
+        /// "◉": the row AUTO shows.
+        static let followed = "smallcircle.filled.circle"
 
         static func windowMode(_ mode: WindowMode) -> String {
             switch mode {

@@ -37,6 +37,8 @@ struct ConsoleActions {
     var pin: @MainActor (String) -> Void = { _ in }
     /// Back to following the most urgent request (a second STATISTICS press or a second tap on the pinned row).
     var followAutomatically: @MainActor () -> Void = {}
+    /// SHOW MOST URGENT (the MANUAL detail header): AUTO again, or with supervision off the most urgent session pinned.
+    var showMostUrgent: @MainActor () -> Void = {}
     /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Open in app" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
 
@@ -54,6 +56,7 @@ struct ConsoleActions {
         )
         copy.pin = pin
         copy.followAutomatically = followAutomatically
+        copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication
         return copy
     }
@@ -80,6 +83,7 @@ struct ConsoleActions {
         )
         copy.pin = { id in pin(id); extra() }
         copy.followAutomatically = followAutomatically
+        copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication
         return copy
     }
@@ -97,10 +101,19 @@ struct ConsoleZones {
     let hasNoProviders: Bool
     let now: Date
     let actions: ConsoleActions
+    /// Requests that arrived after the user last chose what to see and are not on screen (`RequestAttention`): their
+    /// rows are tagged NEW, the top bar's NEEDS YOU is outlined and SHOW MOST URGENT turns amber.
+    var unseen: Set<SessionSnapshot.ID> = []
 
-    /// The row to highlight: only a session pinned by a tap (following highlights nothing).
+    /// The row a tap pinned: outlined.
     var pinnedID: String? {
         if case .pinned(let id) = detailMode { id } else { nil }
+    }
+
+    /// The session AUTO shows: outlined and marked ◉.
+    var followedID: SessionSnapshot.ID? {
+        guard detailMode == .follow, case .session(let session) = detail else { return nil }
+        return session.id
     }
 
     /// The provider the session list is filtered to (`groups` already is), from the quota cards.

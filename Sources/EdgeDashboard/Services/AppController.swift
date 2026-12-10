@@ -57,7 +57,11 @@ final class AppController {
     func start() {
         let paths = SourcePaths.resolved()
         viewModel.visibleProviders = preferences.visibleProviders
-        preferences.onChange = { [weak self] in self?.viewModel.visibleProviders = $0.visibleProviders }
+        viewModel.supervisionEnabled = preferences.supervisionEnabled
+        preferences.onChange = { [weak self] in
+            self?.viewModel.visibleProviders = $0.visibleProviders
+            self?.viewModel.supervisionEnabled = $0.supervisionEnabled
+        }
         viewModel.start(paths: paths, anthropicAPIEnabled: usagePoller.isEnabled)
         startRequestListener(paths)
         usagePoller.onEnabledChange = { [weak self] in self?.viewModel.setAnthropicAPIEnabled($0) }
@@ -141,6 +145,7 @@ final class AppController {
         )
         actions.pin = { [weak self] id in self?.viewModel.pin(id) }
         actions.followAutomatically = { [weak self] in self?.viewModel.followAutomatically() }
+        actions.showMostUrgent = { [weak self] in self?.viewModel.showMostUrgent() }
         actions.hostApplication = HostApplicationLocator.hostApplication(for:)
         return actions
     }

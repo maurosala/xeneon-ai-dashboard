@@ -30,7 +30,9 @@ enum PreviewSettings {
     /// over the sessions on the statistics (STATISTICS lit); the single-column detail of a working session; the
     /// session list filtered to Claude by its quota card (outlined card, "ONLY CLAUDE"); on the Edge and at half
     /// size, the request texts pinned: two questions with their options, a plan cut at `Theme.Detail.planLines`
-    /// lines and the `rate_limit` error (the permission's command shows in the following snapshots).
+    /// lines and the `rate_limit` error (the permission's command shows in the following snapshots). Supervision: on
+    /// the Edge and at half size, MANUAL on a working session with two unseen requests (NEW, NEEDS YOU outlined, SHOW
+    /// MOST URGENT amber) and a recent error (ERRORS); on the Edge, the overview with supervision off.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: half),
@@ -59,5 +61,16 @@ enum PreviewSettings {
         PreviewVariant(size: half, suffix: "-detail-plan", detailMode: .pinned(sessionID: PreviewData.planID)),
         PreviewVariant(size: wide, suffix: "-detail-failure", detailMode: .pinned(sessionID: PreviewData.failureID)),
         PreviewVariant(size: half, suffix: "-detail-failure", detailMode: .pinned(sessionID: PreviewData.failureID)),
+        manualAlert(wide),
+        manualAlert(half),
+        PreviewVariant(size: wide, suffix: "-overview", detailMode: .overview, supervisionEnabled: false),
     ]
+
+    private static func manualAlert(_ size: CGSize) -> PreviewVariant {
+        PreviewVariant(
+            size: size, suffix: "-manual-alert", state: DashboardState.sampleAlert.withRequests(PreviewData.requests),
+            detailMode: .pinned(sessionID: PreviewData.workingID),
+            attention: RequestAttention(lastChoiceAt: PreviewData.alertLastChoiceAt)
+        )
+    }
 }

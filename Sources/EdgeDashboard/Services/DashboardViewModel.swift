@@ -13,7 +13,10 @@ import DashboardCore
 /// - Results are applied in the order they were requested, so a slow rebuild cannot overwrite a newer refresh.
 ///   A result equal to the shown state changes nothing, so the 2 s `claude agents` reads redraw only on news.
 /// - `visibleState` is `state` for `visibleProviders` (`VisibleProjection`); `detail` is resolved on it by
-///   `DetailSelection`, which also unpins a session that vanished or whose provider was hidden.
+///   `DetailSelection`, which also unpins a session that vanished or whose provider was hidden. The clock tick
+///   re-resolves it too, so AUTO crosses `AppConstants.readyPriorityWindow` even when nothing else changes.
+/// - `attention` records the user's last choice of what to see (`RequestAttention`): a row tap, STATISTICS,
+///   SHOW MOST URGENT, a return to AUTO, the app start.
 @MainActor
 @Observable
 final class DashboardViewModel {
@@ -32,12 +35,20 @@ final class DashboardViewModel {
     }
     /// What the console shows: only the visible providers.
     private(set) var visibleState: DashboardState = .empty
-    /// The "Supervision" preference: its default until the settings toggle is bound to it.
-    private let supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled
+    /// The "Supervision" preference, from `ConsolePreferencesStore`. A change applies at once: off leaves AUTO for the
+    /// overview, on leaves the overview for AUTO; a pinned session or the statistics stay.
+    var supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled {
+        didSet {
+            guard supervisionEnabled != oldValue else { return }
+            applySupervisionPreference()
+        }
+    }
     private(set) var detailMode = DetailSelection.initialMode(
         supervisionEnabled: ConsolePreferences.defaultSupervisionEnabled
     )
     private(set) var detail: DetailContent = .statistics
+    /// The user's last choice of what to see: the requests that arrived after it are unseen until shown.
+    private(set) var attention = RequestAttention(lastChoiceAt: Date())
 
     @ObservationIgnored private var engine: DashboardEngine?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -59,6 +70,7 @@ final class DashboardViewModel {
             state = state.withIngestionError(ErrorText.short(error))
             return
         }
+        attention.userChose(at: Date())
         requestRefresh()
         startClock()
     }
@@ -133,21 +145,43 @@ final class DashboardViewModel {
     /// Pins the detail on a session (a row tap): updates never move it; only `followAutomatically()` (a second tap on
     /// the row, `ConsoleActions.togglingPin`), the session disappearing or its provider being hidden release it.
     func pin(_ sessionID: String) {
-        detailMode = .pinned(sessionID: sessionID)
-        resolveDetail()
+        choose(.pinned(sessionID: sessionID))
     }
 
     /// STATISTICS (top bar): the detail shows the statistics until a second press or a row tap.
     func showStatistics() {
-        detailMode = .statistics
-        resolveDetail()
+        choose(.statistics)
     }
 
     /// Back to following (AUTO): `SupervisionPriority.candidate`, else the overview. With supervision off, the
     /// overview.
     func followAutomatically() {
-        detailMode = .follow
-        resolveDetail()
+        choose(.follow)
+    }
+
+    /// SHOW MOST URGENT (`DetailSelection.afterShowMostUrgent`): back to AUTO with supervision on, otherwise the most
+    /// urgent session pinned. AUTO picks afresh (no `shown` to stay on): the user asked for the most urgent.
+    func showMostUrgent() {
+        let mode = DetailSelection.afterShowMostUrgent(
+            state: visibleState, visible: visibleProviders, now: now, supervisionEnabled: supervisionEnabled
+        )
+        choose(mode, keepsShown: false)
+    }
+
+    /// A choice of what to see: stored, resolved, and the requests waiting until now count as seen.
+    private func choose(_ mode: DetailMode, keepsShown: Bool = true) {
+        attention.userChose(at: Date())
+        detailMode = mode
+        resolveDetail(shown: keepsShown ? shownSessionID : nil)
+    }
+
+    /// AUTO ↔ overview when the preference changes; a pinned session or the statistics are left alone.
+    private func applySupervisionPreference() {
+        switch (detailMode, supervisionEnabled) {
+        case (.follow, false): choose(.overview)
+        case (.overview, true): choose(.follow)
+        default: resolveDetail()
+        }
     }
 
     private func reproject() {
@@ -156,8 +190,12 @@ final class DashboardViewModel {
     }
 
     private func resolveDetail() {
+        resolveDetail(shown: shownSessionID)
+    }
+
+    private func resolveDetail(shown: SessionSnapshot.ID?) {
         let resolved = DetailSelection.resolve(
-            mode: detailMode, state: visibleState, visible: visibleProviders, shown: shownSessionID, now: now,
+            mode: detailMode, state: visibleState, visible: visibleProviders, shown: shown, now: now,
             supervisionEnabled: supervisionEnabled
         )
         if detail != resolved.content { detail = resolved.content }
@@ -180,6 +218,9 @@ final class DashboardViewModel {
 
     private func tick() async {
         now = Date()
+        // The clock alone moves priorities (a ready answer or an error leaves its level after
+        // `AppConstants.readyPriorityWindow`), so AUTO is resolved again even when the rebuild changes nothing.
+        resolveDetail()
         // Also while a pass runs: the engine is free meanwhile, so expiry keeps moving during a long import.
         await update { engine, now in try await engine.rebuild(now: now) }
     }

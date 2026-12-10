@@ -18,6 +18,8 @@ struct DashboardView: View {
     /// Resolved by `DetailSelection` on `state`.
     var detail = DetailContent.statistics
     var detailMode = DetailMode.follow
+    /// The user's last choice of what to see (`DashboardViewModel.attention`); `nil`: no request is unseen.
+    var attention: RequestAttention?
     /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
     var anthropicUpdatedAt: Date?
     var isImporting = false
@@ -44,7 +46,8 @@ struct DashboardView: View {
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: metrics.scaled(Theme.TopBar.gap)) {
                     TopBar(state: state, now: now, macName: macName, actions: zones.actions,
-                           isStatisticsActive: isStatisticsShown(mode: metrics.mode))
+                           isStatisticsActive: isStatisticsShown(mode: metrics.mode),
+                           hasUnseenRequests: !zones.unseen.isEmpty)
                         .frame(height: metrics.scaled(Theme.TopBar.height))
                     layout(zones, mode: metrics.mode, size: zonesSize, scale: metrics.scale)
                         .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
@@ -96,6 +99,18 @@ struct DashboardView: View {
         detailMode == .statistics && isDetailShown(mode: mode)
     }
 
+    /// The requests the user has not seen: a session counts as seen only while the detail shows it on screen, so with
+    /// the medium / narrow detail closed every request that arrived since the last choice stays unseen.
+    private func unseenRequests(mode: LayoutMode) -> Set<SessionSnapshot.ID> {
+        guard let attention else { return [] }
+        let onScreen: SessionSnapshot.ID? = if isDetailShown(mode: mode), case .session(let session) = detail {
+            session.id
+        } else {
+            nil
+        }
+        return attention.unseen(in: state.sessions, shown: onScreen, now: now)
+    }
+
     /// Outside the wide layout, a row tap and STATISTICS also open the detail; a second STATISTICS closes it. With
     /// the detail on screen, a second tap on the pinned row goes back to following.
     private func consoleZones(mode: LayoutMode) -> ConsoleZones {
@@ -110,7 +125,7 @@ struct DashboardView: View {
                 state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit, filter: filterChoice
             ),
             detail: detail, detailMode: detailMode, hasNoProviders: preferences.visibleProviders.isEmpty, now: now,
-            actions: opened
+            actions: opened, unseen: unseenRequests(mode: mode)
         )
     }
 

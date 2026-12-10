@@ -9,15 +9,20 @@ extension ButtonStyle where Self == HUDButtonStyle {
 
     /// A slimmer HUD button that fits a section label's line (the detail header's controls).
     static var hudCompact: HUDButtonStyle { HUDButtonStyle(isCompact: true) }
+
+    /// `hudCompact` in amber while `isAlerting` (SHOW MOST URGENT while a request is unseen).
+    static func hudCompact(isAlerting: Bool) -> HUDButtonStyle { HUDButtonStyle(isCompact: true, isAlerting: isAlerting) }
 }
 
 struct HUDButtonStyle: ButtonStyle {
     var isActive = false
     var isCompact = false
+    var isAlerting = false
 
     func makeBody(configuration: Configuration) -> some View {
         HUDButtonFace(
-            label: configuration.label, isPressed: configuration.isPressed, isActive: isActive, isCompact: isCompact
+            label: configuration.label, isPressed: configuration.isPressed, isActive: isActive, isCompact: isCompact,
+            isAlerting: isAlerting
         )
     }
 }
@@ -28,6 +33,7 @@ struct HUDButtonFace<Label: View>: View {
     var isPressed = false
     var isActive = false
     var isCompact = false
+    var isAlerting = false
     @Environment(\.hudScale) private var scale
     @Environment(\.increaseContrast) private var increaseContrast
 
@@ -37,17 +43,32 @@ struct HUDButtonFace<Label: View>: View {
             .hudMono(Theme.FontSize.hudButton, tracking: Theme.Tracking.hudButton, scale: scale)
             .textCase(.uppercase)
             .lineLimit(1)
-            .foregroundStyle(increaseContrast || isActive ? Theme.Palette.textPrimary : Theme.Palette.ice)
+            .foregroundStyle(textColor)
             .padding(.horizontal, Theme.HUDButton.paddingH * scale)
             .padding(.vertical, (isCompact ? Theme.HUDButton.compactPaddingV : Theme.HUDButton.paddingV) * scale)
-            .background(shape.fill(Theme.Palette.cyan.opacity(fillOpacity)))
+            .background(shape.fill(tint.opacity(fillOpacity)))
             .overlay(shape.strokeBorder(
-                Theme.Palette.cyan.opacity(increaseContrast || isActive ? Theme.Glass.highContrastBorderOpacity : Theme.HUDButton.borderOpacity),
+                tint.opacity(isEmphasized ? Theme.Glass.highContrastBorderOpacity : Theme.HUDButton.borderOpacity),
                 lineWidth: (increaseContrast ? Theme.Glass.highContrastBorderWidth : Theme.HUDButton.borderWidth) * scale
             ))
-            .shadow(color: isActive ? Theme.Palette.labelGlow : .clear, radius: Theme.HUDButton.activeGlow * scale)
+            .shadow(color: glowColor, radius: (isAlerting ? Theme.HUDButton.alertGlow : Theme.HUDButton.activeGlow) * scale)
             .contentShape(shape)
             .fixedSize()
+    }
+
+    /// Cyan, amber while alerting.
+    private var tint: Color { isAlerting ? Theme.Palette.waiting : Theme.Palette.cyan }
+
+    private var isEmphasized: Bool { increaseContrast || isActive || isAlerting }
+
+    private var textColor: Color {
+        if isAlerting { return Theme.Palette.waiting }
+        return increaseContrast || isActive ? Theme.Palette.textPrimary : Theme.Palette.ice
+    }
+
+    private var glowColor: Color {
+        if isAlerting { return Theme.Palette.hotGlow }
+        return isActive ? Theme.Palette.labelGlow : .clear
     }
 
     private var fillOpacity: Double {

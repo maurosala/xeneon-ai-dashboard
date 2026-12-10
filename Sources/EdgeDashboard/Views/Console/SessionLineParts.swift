@@ -88,3 +88,41 @@ struct SelectionOutline: View {
             .allowsHitTesting(false)
     }
 }
+
+/// "NEW" on a request the user has not seen: an amber outlined tag, like the provider tag. When it appears it glows
+/// once (`HUDTiming.arrivalGlowDuration`), only where event transitions run: with Still, Reduce Motion and in the
+/// snapshots it is the tag alone.
+struct NewRequestTag: View {
+    let scale: CGFloat
+
+    @Environment(\.stopsMotion) private var stopsMotion
+    @Environment(\.isSnapshot) private var isSnapshot
+    @State private var highlights = 0
+
+    var body: some View {
+        OutlinedTag(text: Copy.newRequestTag, color: Theme.Palette.waiting, scale: scale)
+            .opacity(Theme.Opacity.tag)
+            .keyframeAnimator(initialValue: 0.0, trigger: highlights) { tag, strength in
+                tag.shadow(color: Theme.Palette.hotPulse.opacity(strength), radius: Theme.SessionLine.newTagGlow * scale)
+            } keyframes: { _ in
+                CubicKeyframe(Theme.Pulse.arrivalPeakOpacity, duration: HUDTiming.eventTransition)
+                CubicKeyframe(0, duration: HUDTiming.arrivalGlowDuration - HUDTiming.eventTransition)
+            }
+            .onAppear { if !stopsMotion, !isSnapshot { highlights += 1 } }
+    }
+}
+
+/// "◉" of the row AUTO shows, placed left of the state diamond in the row's leading padding: white like the outline,
+/// not read aloud (the row says "Shown by supervision").
+struct FollowedMarker: View {
+    let scale: CGFloat
+
+    var body: some View {
+        Image(systemName: Theme.Symbol.followed)
+            .font(.hudMono(size: Theme.SessionLine.followedMarkerFont, scale: scale))
+            .foregroundStyle(Theme.Palette.selection)
+            .fixedSize()
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
+    }
+}

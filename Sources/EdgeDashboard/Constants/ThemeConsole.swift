@@ -14,6 +14,10 @@ extension Theme {
         static let dividerOpacity = 0.35
         static let nameGlow: CGFloat = 6
         static let countGlow: CGFloat = 5
+        /// The amber outline of NEEDS YOU while a request is unseen: just outside the count, layout unchanged.
+        static let alertOutlineInset: CGFloat = 6
+        static let alertOutlineWidth: CGFloat = 1.5
+        static let alertGlow: CGFloat = 8
     }
 
     enum HUDButton {
@@ -27,6 +31,8 @@ extension Theme {
         /// A button showing the current mode (STATISTICS while the statistics are shown).
         static let activeFillOpacity = 0.2
         static let activeGlow: CGFloat = 8
+        /// An alerting button (SHOW MOST URGENT while a request is unseen): amber border, text and glow.
+        static let alertGlow: CGFloat = 8
         static let borderOpacity = 0.5
         static let borderWidth: CGFloat = 1
     }

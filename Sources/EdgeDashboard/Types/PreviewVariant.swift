@@ -10,6 +10,10 @@ struct PreviewVariant {
     /// The still frame by default; the pulse variant renders the peak of the waiting glow.
     var phase = HUDPhase.still
     var detailMode = DetailMode.follow
+    /// The "Supervision" preference the snapshot runs with.
+    var supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled
+    /// The user's last choice of what to see: by default just made, so no request is unseen.
+    var attention = RequestAttention(lastChoiceAt: PreviewData.referenceDate)
     /// The "Inactive and ended" group open (its saved state, collapsed by default in the app).
     var expandsInactiveGroup = true
     /// The medium / narrow detail open.

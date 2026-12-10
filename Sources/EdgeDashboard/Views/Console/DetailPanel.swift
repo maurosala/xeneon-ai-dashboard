@@ -2,8 +2,8 @@ import SwiftUI
 import DashboardCore
 
 /// "DETAIL": what `DetailSelection` resolved (a request, another session, the overview, the statistics or the
-/// no-provider state) on one glass panel, under a header that says, in AUTO, that the panel follows the most urgent
-/// request (in MANUAL it says nothing yet: a second tap on the row or STATISTICS goes back). `dismissal` adds ✕
+/// no-provider state) on one glass panel, under a header (`DetailHeader`) that shows "AUTO · SUPERVISING" in AUTO and
+/// SHOW MOST URGENT in MANUAL, amber while a request is unseen. `dismissal` adds ✕
 /// (panel over the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second
 /// press of that button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content
 /// changes.
@@ -15,11 +15,12 @@ struct DetailPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
             DetailHeaderBar(
-                // Not alerting yet: the unseen requests reach the console with the MANUAL header.
                 header: DetailHeader.make(
-                    mode: zones.detailMode, hasProviders: zones.detail != .noProviders, isAlerting: false
+                    mode: zones.detailMode, hasProviders: zones.detail != .noProviders,
+                    isAlerting: !zones.unseen.isEmpty
                 ),
-                dismissal: zones.detailMode == .statistics ? .none : dismissal, scale: scale
+                dismissal: zones.detailMode == .statistics ? .none : dismissal,
+                showMostUrgent: zones.actions.showMostUrgent, scale: scale
             )
             content
                 // A new identity per selection and content kind, so a change cross-fades, while a refresh of the
@@ -58,18 +59,19 @@ struct DetailPanel: View {
     }
 }
 
-/// "‹ SESSIONS" · "— DETAIL" · "Following the most urgent request" (AUTO only) · ✕.
-/// When one line does not fit, the follow text goes under the title.
+/// "‹ SESSIONS" · "— DETAIL" · "AUTO · SUPERVISING" or SHOW MOST URGENT · ✕.
+/// When one line does not fit, the indicator or the button goes under the title.
 private struct DetailHeaderBar: View {
     let header: DetailHeader
     let dismissal: DetailDismissal
+    let showMostUrgent: @MainActor () -> Void
     let scale: CGFloat
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Detail.headerGap * scale) {
                 leading
-                follow
+                supervision
                 trailing
             }
             VStack(alignment: .leading, spacing: Theme.Size.textLineGap * scale) {
@@ -77,7 +79,7 @@ private struct DetailHeaderBar: View {
                     leading
                     trailing
                 }
-                follow
+                supervision
             }
         }
         .buttonStyle(.hudCompact)
@@ -98,16 +100,22 @@ private struct DetailHeaderBar: View {
         }
     }
 
+    /// AUTO: a label, not a button (AUTO is left by tapping a row). MANUAL: the button, amber while alerting.
     @ViewBuilder
-    private var follow: some View {
+    private var supervision: some View {
         switch header {
         case .auto:
-            Text(Copy.following)
+            Text(Copy.autoSupervising)
                 .hudMono(Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale)
-                .foregroundStyle(Theme.Palette.textMuted)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.working)
                 .lineLimit(1)
                 .fixedSize()
-        case .manual, .hidden:
+        case .manual(let isAlerting):
+            Button(Copy.showMostUrgent, action: showMostUrgent)
+                .buttonStyle(.hudCompact(isAlerting: isAlerting))
+                .accessibilityValue(isAlerting ? Copy.newRequestsWaiting : "")
+        case .hidden:
             EmptyView()
         }
     }

@@ -30,6 +30,8 @@ enum Copy {
     static let appearanceSection = "Appearance"
     static let providersSection = "Providers"
     static let anthropicSection = "Anthropic Limits"
+    static let supervisionSection = "Supervision"
+    static let supervisionToggle = "Follow the most urgent session automatically"
     static let anthropicRenewalNote = """
         Reads the limits from \(AnthropicUsageKeys.host) with the Claude Code login. When the Claude Code token in the \
         Keychain expires, the dashboard renews it from \(ClaudeOAuthKeys.tokenHost), as Claude Code does. Uncheck \

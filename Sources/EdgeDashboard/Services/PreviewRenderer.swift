@@ -32,7 +32,7 @@ enum PreviewRenderer {
 
     /// Animations paused on a fixed phase (`HUDMotion.restingPhase`), so the snapshots are reproducible.
     private static func render(_ variant: PreviewVariant, to url: URL) throws {
-        let preferences = ConsolePreferences()
+        let preferences = ConsolePreferences(supervisionEnabled: variant.supervisionEnabled)
         let state = VisibleProjection.project(variant.state, visible: preferences.visibleProviders)
         let detail = DetailSelection.resolve(
             mode: variant.detailMode, state: state, visible: preferences.visibleProviders, shown: nil,
@@ -40,7 +40,7 @@ enum PreviewRenderer {
         )
         let view = DashboardView(
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
-            actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,
+            actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode, attention: variant.attention,
             anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail,
             presentsFilter: variant.presentsFilter
         )

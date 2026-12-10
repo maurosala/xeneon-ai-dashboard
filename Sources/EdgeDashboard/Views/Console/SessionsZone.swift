@@ -1,9 +1,11 @@
 import SwiftUI
 import DashboardCore
 
-/// "SESSIONS ON THIS MAC // 1 WAITING · 1 READY · 2 WORKING": requests, ready answers and working sessions,
-/// then the collapsible "Inactive and ended (N)" group (open state saved, collapsed by default). Rows keep their
-/// identity (`SessionSnapshot.id`) while the list reorders; a tap pins the row in the detail. The zone scrolls on its
+/// "SESSIONS ON THIS MAC // 1 WAITING · 1 ERROR · 1 READY · 2 WORKING": requests, the "ERRORS" group (failures of the
+/// last `AppConstants.readyPriorityWindow`), ready answers and working sessions, then the collapsible "Inactive and
+/// ended (N)" group (open state saved, collapsed by default). Rows keep their identity (`SessionSnapshot.id`) while
+/// the list reorders; a tap pins the row in the detail. The row AUTO shows is outlined and marked ◉, the pinned row
+/// outlined, unseen requests tagged NEW. The zone scrolls on its
 /// own. With no provider visible it says so instead of showing an empty list. While a quota card filters the list to
 /// its provider, the rows and the header counts are that provider's and "ONLY CLAUDE" follows the header.
 struct SessionsZone: View {
@@ -32,7 +34,14 @@ struct SessionsZone: View {
                     } else if groups.isEmpty {
                         note(zones.filter.current.map(Copy.noProviderSessions) ?? Copy.noSessions)
                     }
-                    ForEach(groups.active) { row($0) }
+                    // One list for the active groups, the ERRORS header among the rows, so a row changing group
+                    // keeps its identity.
+                    ForEach(ActiveListItem.items(groups)) { item in
+                        switch item {
+                        case .errorsHeader: ErrorsGroupHeader(scale: scale)
+                        case .session(let session): row(session)
+                        }
+                    }
                     if !groups.inactive.isEmpty {
                         InactiveGroupHeader(
                             count: groups.inactive.count, counts: groups.inactiveCounts,
@@ -55,6 +64,7 @@ struct SessionsZone: View {
         Button { zones.actions.pin(session.id) } label: {
             SessionLine(
                 session: session, now: zones.now, isPinned: session.id == zones.pinnedID,
+                isFollowed: session.id == zones.followedID, isUnseen: zones.unseen.contains(session.id),
                 isCompact: width < Theme.SessionLine.singleLineMinWidth * scale,
                 titleMaxWidth: width * Theme.SessionLine.titleMaxShare, scale: scale
             )
@@ -88,6 +98,42 @@ struct SessionsZone: View {
         Text(text)
             .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
             .foregroundStyle(Theme.Palette.textMuted)
+    }
+}
+
+/// The active part of the list in order: requests, the ERRORS header with the recent errors, ready, working.
+private enum ActiveListItem: Identifiable {
+    case errorsHeader
+    case session(SessionSnapshot)
+
+    /// No session id has this form (ids are "provider:session").
+    private static let errorsHeaderID = "#errors-header"
+
+    var id: String {
+        switch self {
+        case .errorsHeader: Self.errorsHeaderID
+        case .session(let session): session.id
+        }
+    }
+
+    static func items(_ groups: SessionGroups) -> [ActiveListItem] {
+        let errors = groups.errors.isEmpty ? [] : [errorsHeader] + groups.errors.map(session)
+        return groups.requests.map(session) + errors + (groups.ready + groups.working).map(session)
+    }
+}
+
+/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour.
+private struct ErrorsGroupHeader: View {
+    let scale: CGFloat
+
+    var body: some View {
+        Text(Copy.errorsGroup)
+            .hudMono(Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.Palette.error)
+            .lineLimit(1)
+            .padding(.vertical, Theme.SessionLine.groupHeaderPaddingV * scale)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

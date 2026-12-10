@@ -10,6 +10,13 @@ extension PreviewData {
     static let sessions = makeSessions(freshness: .fresh)
     /// `claude agents` timing out: the Claude sessions keep their last state, flagged stale.
     static let staleSessions = makeSessions(freshness: .stale(lastReceivedAt: ago(3 * minute)))
+    /// The sample plus a Codex run that failed four minutes ago: the ERRORS group (`AppConstants.readyPriorityWindow`).
+    static let alertSessions = sessions + [
+        codex("ledger-sync", .failed(since: ago(4 * minute)), "Bash", name: "Sync the ledger exports"),
+    ]
+    /// The MANUAL snapshot's last choice: after the two oldest requests, before the plan and the Antigravity question,
+    /// which are therefore unseen (NEW).
+    static let alertLastChoiceAt = ago(3 * minute + 30)
 
     /// The permission request the detail follows; the question pinned by the detail-request snapshot.
     static let requestID = "claude:worker.zero-parser"

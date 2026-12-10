@@ -143,6 +143,10 @@ extension DashboardState {
     static let sampleAntigravityGroups = PreviewData.state(
         limits: PreviewData.antigravityGroupsLimits, integrations: PreviewData.integrations
     )
+    /// The sample with a recent Codex error (the ERRORS group).
+    static let sampleAlert = PreviewData.state(
+        limits: PreviewData.officialLimits, integrations: PreviewData.integrations, sessions: PreviewData.alertSessions
+    )
     static let sampleDegraded = PreviewData.state(
         limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations,
         sessions: PreviewData.staleSessions

@@ -3,12 +3,17 @@ import DashboardCore
 
 /// One session on a glass panel: state diamond, title, provider tag, state text, last action, tags and time in state.
 /// Requests are amber and pulse (the one pulsing signal), ready answers green and static, errors coral; idle rows are
-/// dimmed. `isCompact` puts the provider tag, state, action and tags on a second line (narrow zones). The pinned row is outlined.
-/// A change of state is animated (0.2 s); a request that just arrived glows once.
+/// dimmed. `isCompact` puts the provider tag, state, action and tags on a second line (narrow zones). The pinned row is
+/// outlined; the row AUTO shows is outlined and marked ◉; an unseen request is tagged NEW. A change of state is
+/// animated (0.2 s); a request that just arrived glows once.
 struct SessionLine: View {
     let session: SessionSnapshot
     let now: Date
     let isPinned: Bool
+    /// The session AUTO shows in the detail.
+    var isFollowed = false
+    /// A request the user has not seen yet (`ConsoleZones.unseen`).
+    var isUnseen = false
     let isCompact: Bool
     /// Longest the title may grow before truncating, so the action keeps room.
     let titleMaxWidth: CGFloat
@@ -27,10 +32,11 @@ struct SessionLine: View {
             .waitingPulse(kind.isRequest, scale: scale)
             .arrivalGlow(session, now: now, scale: scale)
             .opacity(kind == .idle ? Theme.Opacity.idleRow : 1)
-            .overlay { if isPinned { SelectionOutline(scale: scale) } }
+            .overlay { if isPinned || isFollowed { SelectionOutline(scale: scale) } }
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isPinned ? .isSelected : [])
+            .accessibilityValue(isFollowed ? Copy.followedRow : "")
             .accessibilityHint(isPinned ? Copy.unpinRowHint : "")
             // Keyed on the state kind, not on `since`: a refresh of the same state does not animate.
             .eventAnimation(value: kind)
@@ -41,8 +47,9 @@ struct SessionLine: View {
         if isCompact {
             VStack(alignment: .leading, spacing: Theme.SessionLine.lineGap * scale) {
                 HStack(spacing: gap) {
-                    StateDiamond(kind: kind, scale: scale)
+                    diamond
                     title
+                    newTag
                     Spacer(minLength: 0)
                     time
                 }
@@ -55,8 +62,9 @@ struct SessionLine: View {
             }
         } else {
             HStack(spacing: gap) {
-                StateDiamond(kind: kind, scale: scale)
+                diamond
                 title
+                newTag
                 ProviderTag(provider: session.provider, scale: scale)
                 StateText(kind: kind, scale: scale)
                 action
@@ -64,6 +72,17 @@ struct SessionLine: View {
                 time
             }
         }
+    }
+
+    /// The state diamond, with ◉ just before it on the row AUTO shows (in the row's leading padding: no shift).
+    private var diamond: some View {
+        StateDiamond(kind: kind, scale: scale)
+            .overlay(alignment: .trailing) {
+                if isFollowed {
+                    FollowedMarker(scale: scale)
+                        .offset(x: -(Theme.Row.diamond + Theme.SessionLine.followedMarkerGap) * scale)
+                }
+            }
     }
 
     private var tone: GlassTone {
@@ -89,6 +108,11 @@ struct SessionLine: View {
             .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
             .foregroundStyle(kind.isRequest ? Theme.Palette.hotText : Theme.Palette.textMuted)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var newTag: some View {
+        if isUnseen { NewRequestTag(scale: scale) }
     }
 
     @ViewBuilder

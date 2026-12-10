@@ -74,6 +74,11 @@ extension Copy {
 
     static func waitingCount(_ count: Int) -> String { "\(count) waiting" }
     static func workingCount(_ count: Int) -> String { "\(count) working" }
+    static func readyCount(_ count: Int) -> String { "\(count) ready" }
+    /// The top bar's requests: "1 NEEDS YOU".
+    static func needsYouCount(_ count: Int) -> String { "\(count) needs you" }
+    /// Accessibility value of the outlined NEEDS YOU count and of the amber SHOW MOST URGENT.
+    static let newRequestsWaiting = "New requests waiting"
 
     // Sessions zone
     static let sessionsZoneTitle = "Sessions on this Mac"
@@ -90,6 +95,12 @@ extension Copy {
     /// Disclosure marks of the inactive group: collapsed, expanded.
     static let groupCollapsed = "▸"
     static let groupExpanded = "▾"
+    /// The group of the sessions that failed in the last `AppConstants.readyPriorityWindow`, under the requests.
+    static let errorsGroup = "Errors"
+    /// Tag of a request that arrived after the user last chose what to see ("NEW").
+    static let newRequestTag = "New"
+    /// Accessibility value of that row (the marker itself is not read).
+    static let followedRow = "Shown by supervision"
 
     static func inactiveGroup(_ count: Int) -> String { "Inactive and ended (\(count))" }
 
@@ -119,7 +130,7 @@ extension Copy {
         let value = count.value
         return switch count.kind {
         case .waiting: waitingCount(value)
-        case .ready: "\(value) ready"
+        case .ready: readyCount(value)
         case .working: workingCount(value)
         case .failed: value == 1 ? "1 error" : "\(value) errors"
         case .unknown: "\(value) not updated"
@@ -128,7 +139,10 @@ extension Copy {
 
     // Detail panel
     static let detailTitle = "Detail"
-    static let following = "Following the most urgent request"
+    /// The AUTO indicator of the detail header: "AUTO · SUPERVISING".
+    static let autoSupervising = "Auto · Supervising"
+    /// The MANUAL button of the detail header: "SHOW MOST URGENT".
+    static let showMostUrgent = "Show most urgent"
     /// The overview's title (uppercased by `SectionLabel`: "SYSTEM OPERATIONAL").
     static let systemOperational = "System operational"
     static let closeDetail = "Close"

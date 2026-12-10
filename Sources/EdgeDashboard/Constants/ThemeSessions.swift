@@ -41,6 +41,12 @@ extension Theme {
         static let selectionOpacity = 0.85
         static let groupHeaderPaddingV: CGFloat = 10
         static let emptyNoteGap: CGFloat = 14
+        /// "◉" of the row AUTO shows, in the row's leading padding (`paddingH`) left of the diamond: the row keeps its
+        /// layout. Font plus gap stay under `paddingH`.
+        static let followedMarkerFont: CGFloat = 13
+        static let followedMarkerGap: CGFloat = 5
+        /// The NEW tag's one highlight when it appears (Live only): its glow at the peak.
+        static let newTagGlow: CGFloat = 10
     }
 
     /// The detail zone: header, then one glass panel with the selected session, the statistics or the empty state.
@@ -64,6 +70,7 @@ extension Theme {
         static let commandPaddingV: CGFloat = 12
         static let commandBorderOpacity = 0.6
         static let commandFillOpacity = 0.1
+        /// "AUTO · SUPERVISING".
         static let followFont: CGFloat = 13
         static let followTracking: CGFloat = 0.12
         static let titleGlow: CGFloat = 6

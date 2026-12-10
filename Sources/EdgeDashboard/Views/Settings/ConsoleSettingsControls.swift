@@ -32,3 +32,13 @@ struct ProviderVisibilityToggles: View {
         }
     }
 }
+
+/// "Follow the most urgent session automatically": on, the detail supervises (AUTO); off, it starts on the overview
+/// and SHOW MOST URGENT pins without turning AUTO on. Applies at once.
+struct SupervisionToggle: View {
+    @Bindable var store: ConsolePreferencesStore
+
+    var body: some View {
+        Toggle(Copy.supervisionToggle, isOn: $store.supervisionEnabled)
+    }
+}
