@@ -15,7 +15,8 @@ import Foundation
 ///   `claudeTokenRefreshMargin`, as `TokenRefreshSchedule` allows (no retry for 15 minutes after a failure except
 ///   after a wake, none after a refusal until the item changes). A renewed token is used at once; a token still valid
 ///   is used when its renewal fails; an expired one gives the failure's status (`offline`, `unrecognized`,
-///   `refreshRejected`). Without `renew` an expired token is `tokenExpired`. Disabled: no read, so no renewal.
+///   `refreshRejected`, `cannotSave`). Without `renew` an expired token is `tokenExpired`. Disabled: no read, so no
+///   renewal. A token renewed but not saved (`renewedUnsaved`) is used too; its update is `tokenUnsaved`.
 public actor UsagePollLoop {
     public typealias Read = @Sendable () async -> ClaudeCredential?
     public typealias Fetch = @Sendable (_ token: String, _ now: Date) async -> UsageFetchOutcome
@@ -131,8 +132,12 @@ public actor UsagePollLoop {
             return
         }
         let credential: ClaudeCredential
+        var isUnsaved = false
         switch await usable(stored, now: now()) {
         case .use(let usable): credential = usable
+        case .useUnsaved(let usable):
+            credential = usable
+            isUnsaved = true
         case .stop(let status):
             await publish(status)
             return
@@ -150,7 +155,7 @@ public actor UsagePollLoop {
         switch outcome {
         case .limits(let limits):
             // A store that failed is not an update: the status keeps saying when the last one was.
-            if await apply(limits) { await publish(.updated(at: now())) }
+            if await apply(limits) { await publish(isUnsaved ? .tokenUnsaved(updatedAt: now()) : .updated(at: now())) }
         case .unauthorized: await publish(.unauthorized)
         case .rateLimited, .retryLater: await publish(.offline)
         case .failed: await publish(.unrecognized)
@@ -159,6 +164,8 @@ public actor UsagePollLoop {
 
     private enum Usability {
         case use(ClaudeCredential)
+        /// A renewed token that only this process holds (not saved to the Keychain).
+        case useUnsaved(ClaudeCredential)
         case stop(UsagePollStatus)
         case cancelled
     }
@@ -178,6 +185,7 @@ public actor UsagePollLoop {
             refreshSchedule.record(outcome, credential: read, now: now())
         }
         if case .renewed(let renewed) = outcome { return .use(renewed) }
+        if case .renewedUnsaved(let renewed) = outcome { return .useUnsaved(renewed) }
         return read.expiresAt > now() ? .use(read) : .stop(Self.status(after: outcome))
     }
 
@@ -186,7 +194,7 @@ public actor UsagePollLoop {
         case .rejected: .refreshRejected
         case .cannotSave: .cannotSave
         case .offline: .offline
-        case .failed, .renewed: .unrecognized
+        case .failed, .renewed, .renewedUnsaved: .unrecognized
         }
     }
 

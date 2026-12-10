@@ -45,6 +45,11 @@ struct UsageUpdateStampTests {
         #expect(UsagePollStatus.updated(at: success).lastUpdateToShow(lastSuccess: success) == nil)
         #expect(UsagePollStatus.tokenExpired.lastUpdateToShow(lastSuccess: success) == success)
         #expect(UsagePollStatus.offline.lastUpdateToShow(lastSuccess: nil) == nil)
+        // An update made with a token that is not saved: the status is a warning, so the update time is shown under it.
+        #expect(UsagePollStatus.tokenUnsaved(updatedAt: success).lastUpdateToShow(lastSuccess: nil) == success)
+        #expect(UsagePollStatus.tokenUnsaved(updatedAt: success).successDate == success)
+        #expect(UsagePollStatus.updated(at: success).successDate == success)
+        #expect(UsagePollStatus.offline.successDate == nil)
     }
 
     @Test func latestUpdateForTelemetryIsTheNewestStoredAnswerUnlessDisabled() {
@@ -52,6 +57,7 @@ struct UsageUpdateStampTests {
         let now = date(2026, 12, 8, 15, 47)
         #expect(UsagePollStatus.updated(at: now).latestUpdate(lastSuccess: now) == now)
         #expect(UsagePollStatus.offline.latestUpdate(lastSuccess: earlier) == earlier)
+        #expect(UsagePollStatus.tokenUnsaved(updatedAt: now).latestUpdate(lastSuccess: earlier) == now)
         #expect(UsagePollStatus.waiting.latestUpdate(lastSuccess: nil) == nil)
         #expect(UsagePollStatus.disabled.latestUpdate(lastSuccess: earlier) == nil)
     }

@@ -28,7 +28,7 @@ public struct TokenRefreshSchedule: Sendable {
     /// `credential`: the one the poll read before renewing; its expiry marks a refusal.
     public mutating func record(_ outcome: TokenRenewalOutcome, credential: ClaudeCredential, now: Date) {
         switch outcome {
-        case .renewed:
+        case .renewed, .renewedUnsaved:
             rejectedExpiry = nil
             retryAt = nil
             lastFailure = nil

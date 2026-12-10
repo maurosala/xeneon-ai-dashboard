@@ -17,6 +17,10 @@ final class FakeClaudeKeychain: Sendable {
         var writeIsLost = false
         /// What the writer's preparation says: the account is readable and the item fits a transport.
         var canSave = true
+        /// The writer sends nothing (`write` returns false).
+        var writeIsRefused = false
+        /// Time passed since `FakeClaudeKeychain.now`.
+        var elapsed: TimeInterval = 0
         var prepares = 0
         var refreshGate: AsyncGate?
         var reads = 0
@@ -64,13 +68,14 @@ final class FakeClaudeKeychain: Sendable {
                 }
             },
             write: { json, _ in
-                self.set { state in
+                self.state.withLock { state in
+                    guard !state.writeIsRefused else { return false }
                     state.writes.append(json)
                     if !state.writeIsLost { state.json = json }
+                    return true
                 }
-                return true
             },
-            now: { Self.now }
+            now: { Self.now.addingTimeInterval(self[\.elapsed]) }
         )
     }
 
@@ -163,12 +168,80 @@ struct ClaudeTokenRenewerTests {
         #expect(keychain[\.posts].isEmpty)
     }
 
-    /// A write that did not take (the item reads back unchanged) is a failure: the new token is not used.
-    @Test func aWriteThatDidNotTakeIsAFailure() async {
+    private static let grantedCredential = ClaudeCredential(
+        accessToken: "fake-access-2", expiresAt: FakeClaudeKeychain.now.addingTimeInterval(28800)
+    )
+
+    /// C1 step 2: a grant arrived but the write did not take (the item reads back unchanged), or was not sent: the new
+    /// token is used in memory (`renewedUnsaved`), never thrown away: the old refresh token is already spent.
+    @Test func aGrantThatWasNotSavedIsStillUsed() async {
+        for lost in [true, false] {
+            let keychain = FakeClaudeKeychain(expiresIn: -60)
+            keychain.set { if lost { $0.writeIsLost = true } else { $0.writeIsRefused = true } }
+            #expect(await keychain.makeRenewer().renew() == .renewedUnsaved(Self.grantedCredential))
+            #expect(keychain[\.writes].count == (lost ? 1 : 0))
+            #expect(keychain.oauth["accessToken"] as? String == "fake-access-1")
+        }
+    }
+
+    /// While the unsaved token is valid it is reused: no new POST with the spent refresh token.
+    @Test func anUnsavedGrantIsReusedWithoutAnotherRequest() async {
         let keychain = FakeClaudeKeychain(expiresIn: -60)
         keychain.set { $0.writeIsLost = true }
-        #expect(await keychain.makeRenewer().renew() == .failed)
-        #expect(keychain[\.writes].count == 1)
+        let renewer = keychain.makeRenewer()
+        _ = await renewer.renew()
+        keychain.set { $0.elapsed = 3600 }
+        #expect(await renewer.renew() == .renewedUnsaved(Self.grantedCredential))
+        #expect(keychain[\.posts] == ["fake-refresh-1"])
+    }
+
+    /// When the unsaved token is due, the next renewal sends the in-memory refresh token, never the old one; a grant
+    /// without a new refresh token keeps the in-memory one. A later save that takes ends the in-memory state.
+    @Test func theNextRenewalUsesTheInMemoryRefreshToken() async {
+        let keychain = FakeClaudeKeychain(expiresIn: -60)
+        keychain.set { $0.writeIsLost = true }
+        let renewer = keychain.makeRenewer()
+        _ = await renewer.renew()
+
+        keychain.set {
+            $0.elapsed = 28800
+            $0.refreshOutcome = .granted(OAuthTokenGrant(accessToken: "fake-access-3", expiresIn: 28800, refreshToken: nil))
+        }
+        let third = ClaudeCredential(accessToken: "fake-access-3", expiresAt: FakeClaudeKeychain.now.addingTimeInterval(57600))
+        #expect(await renewer.renew() == .renewedUnsaved(third))
+
+        keychain.set {
+            $0.elapsed = 57600
+            $0.writeIsLost = false
+            $0.refreshOutcome = .granted(OAuthTokenGrant(accessToken: "fake-access-4", expiresIn: 28800, refreshToken: "fake-refresh-4"))
+        }
+        let fourth = ClaudeCredential(accessToken: "fake-access-4", expiresAt: FakeClaudeKeychain.now.addingTimeInterval(86400))
+        #expect(await renewer.renew() == .renewed(fourth))
+        #expect(keychain[\.posts] == ["fake-refresh-1", "fake-refresh-2", "fake-refresh-2"])
+        #expect(keychain.oauth["refreshToken"] as? String == "fake-refresh-4")
+        #expect(keychain.oauth["subscriptionType"] as? String == "max")
+
+        keychain.set { $0.elapsed = 86400 }
+        _ = await renewer.renew()
+        #expect(keychain[\.posts].last == "fake-refresh-4")
+    }
+
+    /// The Keychain item changed meanwhile (the user logged in again with `claude`): the in-memory grant is dropped
+    /// and the item is used, its refresh token included.
+    @Test func aChangedItemReplacesTheUnsavedGrant() async {
+        let keychain = FakeClaudeKeychain(expiresIn: -60)
+        keychain.set { $0.writeIsLost = true }
+        let renewer = keychain.makeRenewer()
+        _ = await renewer.renew()
+
+        let login = FakeClaudeKeychain.item(accessToken: "fake-access-login", refreshToken: "fake-refresh-login", expiresIn: 3600)
+        keychain.set { $0.json = login; $0.writeIsLost = false }
+        let fresh = ClaudeCredential(accessToken: "fake-access-login", expiresAt: FakeClaudeKeychain.now.addingTimeInterval(3600))
+        #expect(await renewer.renew() == .renewed(fresh))
+
+        keychain.set { $0.elapsed = 3600 }
+        _ = await renewer.renew()
+        #expect(keychain[\.posts] == ["fake-refresh-1", "fake-refresh-login"])
     }
 
     /// Single flight: renewals asked while one runs join it: one POST, one write.

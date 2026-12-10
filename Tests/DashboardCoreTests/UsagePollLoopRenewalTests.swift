@@ -177,6 +177,18 @@ struct UsagePollLoopRenewalTests {
         await loop.stop()
     }
 
+    /// C1 step 2: a renewed token that could not be saved is still used for the usage GET; the status says so, with
+    /// the time of the update.
+    @Test func unsavedRenewalIsUsedAndShown() async {
+        let fakes = RenewalFakes(expiresIn: -60)
+        fakes.set { $0.renewals = [.renewedUnsaved(RenewalFakes.credential("fake-access-2", expiresIn: 28800))] }
+        let loop = fakes.makeLoop()
+        await loop.start()
+        #expect(await fakes.waitForStatuses(1) == [.tokenUnsaved(updatedAt: FakeClaudeKeychain.now)])
+        #expect(fakes[\.fetchedTokens] == ["fake-access-2"])
+        await loop.stop()
+    }
+
     /// The Anthropic toggle off: no read, so no renewal.
     @Test func noRenewalWhileDisabled() async {
         let fakes = RenewalFakes(expiresIn: -60)

@@ -95,7 +95,7 @@ final class AnthropicUsagePoller {
 
     private func receive(_ newStatus: UsagePollStatus) {
         status = newStatus
-        if case .updated(let date) = newStatus { lastSuccess = date }
+        if let date = newStatus.successDate { lastSuccess = date }
     }
 
     private func send(_ command: @escaping @Sendable (UsagePollLoop) async -> Void) {

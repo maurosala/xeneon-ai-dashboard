@@ -93,6 +93,7 @@ enum Copy {
         case .tokenMissing: "Limiti Anthropic: token di Claude Code non trovato"
         case .tokenExpired: "Limiti Anthropic: token scaduto, avvia `claude` per rinnovarlo"
         case .refreshRejected: "Limiti Anthropic: accesso da rinnovare, esegui `claude` nel Terminale e accedi"
+        case .tokenUnsaved: "Limiti Anthropic: token rinnovato ma non salvato, esegui `claude` nel Terminale e accedi"
         case .cannotSave: "Limiti Anthropic: impossibile salvare il token rinnovato nel portachiavi"
         case .unauthorized: "Limiti Anthropic: accesso rifiutato, avvia `claude` per rinnovare il login"
         case .unrecognized: "Limiti Anthropic: risposta non riconosciuta"
