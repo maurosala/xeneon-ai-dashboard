@@ -3,7 +3,7 @@ import DashboardCore
 
 /// One session on a glass panel: state diamond, title, provider tag, state text, last action, tags and time in state.
 /// Requests are amber and pulse (the one pulsing signal), ready answers green and static, errors coral; idle rows are
-/// dimmed. `isCompact` puts the state, action and tags on a second line (narrow zones). The pinned row is outlined.
+/// dimmed. `isCompact` puts the provider tag, state, action and tags on a second line (narrow zones). The pinned row is outlined.
 /// A change of state is animated (0.2 s); a request that just arrived glows once.
 struct SessionLine: View {
     let session: SessionSnapshot
@@ -42,11 +42,11 @@ struct SessionLine: View {
                 HStack(spacing: gap) {
                     StateDiamond(kind: kind, scale: scale)
                     title
-                    ProviderTag(provider: session.provider, scale: scale)
                     Spacer(minLength: 0)
                     time
                 }
                 HStack(spacing: gap) {
+                    ProviderTag(provider: session.provider, scale: scale)
                     StateText(kind: kind, scale: scale)
                     action
                     tags

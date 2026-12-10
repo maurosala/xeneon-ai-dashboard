@@ -2,9 +2,9 @@
 public enum DetailMode: Equatable, Sendable {
     /// Automatic: the most urgent request, else the most recent working session, else statistics.
     case follow
-    /// A tapped session: only "Segui automaticamente" or the session disappearing (or being hidden) unpins it.
+    /// A tapped session: only "Mostra la più urgente" or the session disappearing (or being hidden) unpins it.
     case pinned(sessionID: String)
-    /// Statistics pinned from the top bar; left only by "Segui automaticamente" or a row tap.
+    /// Statistics pinned from the top bar; left by a second STATISTICHE press, "Mostra la più urgente" or a row tap.
     case statistics
 }
 

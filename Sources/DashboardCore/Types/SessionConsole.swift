@@ -39,7 +39,7 @@ public struct SessionGroups: Equatable, Sendable {
 public enum DetailHeader: Equatable, Sendable {
     /// Follow mode: "In evidenza: segue la richiesta più urgente".
     case following
-    /// A pinned session or the pinned statistics: the "Segui automaticamente" button.
+    /// A pinned session or the pinned statistics: the "Mostra la più urgente" button.
     case pinned
     /// No provider visible: the panel shows only its empty state.
     case hidden

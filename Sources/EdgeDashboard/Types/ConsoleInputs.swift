@@ -26,16 +26,16 @@ struct HostApplication {
 
 /// What the console's controls do, handed down from `AppController`; the snapshots use `.inert`.
 struct ConsoleActions {
-    /// STATISTICHE: pins the detail on the statistics.
+    /// STATISTICHE: pins the detail on the statistics (`togglingStatistics` turns a second press into "back").
     let showStatistics: @MainActor () -> Void
     /// ⚙ and "Apri impostazioni": `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
     let showSettings: @MainActor (_ open: () -> Void) -> Void
     /// A quota card's secondary row: that window becomes the card's ring (saved in `ConsolePreferences`).
     let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
     let windowMode: WindowModeChoice
-    /// A row tap: the detail shows that session until "Segui automaticamente" (`SessionSnapshot.id`).
+    /// A row tap: the detail shows that session until "Mostra la più urgente" (`SessionSnapshot.id`).
     var pin: @MainActor (String) -> Void = { _ in }
-    /// "Segui automaticamente".
+    /// "Mostra la più urgente".
     var followAutomatically: @MainActor () -> Void = {}
     /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Apri nell'app" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
@@ -43,6 +43,20 @@ struct ConsoleActions {
     static let inert = ConsoleActions(
         showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.edge)
     )
+
+    /// STATISTICHE as a toggle: while the statistics are on screen (`isActive`), a second press goes back to following
+    /// the most urgent request and runs `leave` (the medium / narrow layouts close their detail panel this way).
+    func togglingStatistics(isActive: Bool, leave: @escaping @MainActor () -> Void) -> ConsoleActions {
+        guard isActive else { return self }
+        var copy = ConsoleActions(
+            showStatistics: { followAutomatically(); leave() }, showSettings: showSettings,
+            selectLimit: selectLimit, windowMode: windowMode
+        )
+        copy.pin = pin
+        copy.followAutomatically = followAutomatically
+        copy.hostApplication = hostApplication
+        return copy
+    }
 
     /// The same actions, each also running `extra` after it (the layouts open their detail panel this way).
     func opening(detail extra: @escaping @MainActor () -> Void) -> ConsoleActions {

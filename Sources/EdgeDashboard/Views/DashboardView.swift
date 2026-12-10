@@ -39,7 +39,7 @@ struct DashboardView: View {
             ZStack(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: metrics.scaled(Theme.TopBar.gap)) {
                     TopBar(state: state, now: now, macName: macName, actions: zones.actions,
-                           isStatisticsActive: detailMode == .statistics)
+                           isStatisticsActive: isStatisticsShown(mode: metrics.mode))
                         .frame(height: metrics.scaled(Theme.TopBar.height))
                     layout(zones, mode: metrics.mode, size: zonesSize, scale: metrics.scale)
                         .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
@@ -66,9 +66,17 @@ struct DashboardView: View {
         Binding(get: { detailPresentation ?? presentsDetail }, set: { detailPresentation = $0 })
     }
 
-    /// Outside the wide layout, a row tap and STATISTICHE also open the detail.
+    /// The statistics are on screen: pinned, and outside the wide layout also with the detail open.
+    private func isStatisticsShown(mode: LayoutMode) -> Bool {
+        detailMode == .statistics && (mode == .wide || isDetailPresented.wrappedValue)
+    }
+
+    /// Outside the wide layout, a row tap and STATISTICHE also open the detail; a second STATISTICHE closes it.
     private func consoleZones(mode: LayoutMode) -> ConsoleZones {
-        let opened = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
+        let opening = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
+        let opened = opening.togglingStatistics(isActive: isStatisticsShown(mode: mode)) {
+            if mode != .wide { isDetailPresented.wrappedValue = false }
+        }
         return ConsoleZones(
             state: state, groups: SessionGroups.make(state.sessions),
             quotas: QuotaZoneInput(state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit),

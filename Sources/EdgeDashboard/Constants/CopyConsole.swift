@@ -128,7 +128,7 @@ extension Copy {
     // Detail panel
     static let detailTitle = "Dettaglio"
     static let following = "In evidenza: segue la richiesta più urgente"
-    static let followAutomatically = "Segui automaticamente"
+    static let followAutomatically = "Mostra la più urgente"
     static let closeDetail = "Chiudi"
     /// Back from the full-height detail of the single-column layout.
     static let backToSessions = "Sessioni"

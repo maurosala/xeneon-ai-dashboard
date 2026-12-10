@@ -127,13 +127,13 @@ final class DashboardViewModel {
         resolveDetail()
     }
 
-    /// STATISTICHE (top bar): the detail shows the statistics until "Segui automaticamente" or a row tap.
+    /// STATISTICHE (top bar): the detail shows the statistics until "Mostra la più urgente" or a row tap.
     func showStatistics() {
         detailMode = .statistics
         resolveDetail()
     }
 
-    /// "Segui automaticamente": the most urgent request, else the most recent working session, else statistics.
+    /// "Mostra la più urgente": the most urgent request, else the most recent working session, else statistics.
     func followAutomatically() {
         detailMode = .follow
         resolveDetail()

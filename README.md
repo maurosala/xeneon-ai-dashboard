@@ -164,7 +164,7 @@ Si sceglie dal menu, dalle Impostazioni ("Finestra": Edge / Standard / Flottante
 
 Se lo schermo di una finestra sparisce, la finestra viene spostata su uno schermo disponibile.
 
-Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 20/50/30 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessioni" per tornare). Ogni zona scorre per conto suo.
+Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 20/50/30 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessioni" per tornare). Ogni zona scorre per conto suo. Il pulsante del grafico (STATISTICHE) è un interruttore: un clic mostra le statistiche, un secondo clic nello stesso punto torna alle sessioni. Dopo aver scelto una riga, "Mostra la più urgente" riporta il dettaglio a seguire da solo la richiesta più urgente.
 
 ## Menu nella barra
 
