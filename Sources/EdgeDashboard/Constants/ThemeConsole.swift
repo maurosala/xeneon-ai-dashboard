@@ -54,5 +54,12 @@ extension Theme {
         /// "IN ATTESA DI AGGIORNAMENTO" wraps onto a second line before it shrinks, and never below this.
         static let awaitingMinimumScale: CGFloat = 0.85
         static let awaitingLineLimit = 2
+        /// Model groups listed under the secondary row (Antigravity), at most this many: the Edge card has room for
+        /// three rows.
+        static let maxGroupRows = 3
+        static let groupRowGap: CGFloat = 4
+        static let groupBarWidth: CGFloat = 90
+        /// Narrowest value column of a group row ("100%"), so the bars of the rows line up.
+        static let groupValueMinWidth: CGFloat = 52
     }
 }

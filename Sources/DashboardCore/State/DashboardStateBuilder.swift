@@ -52,7 +52,8 @@ public struct DashboardStateBuilder: Sendable {
         usedPercent.isFinite && usedPercent >= 0
     }
 
-    /// The primary reading alone fills both windows: a window it lacks is `unavailable`, never taken from another source.
+    /// The primary reading alone fills both windows and the groups: a window it lacks is `unavailable`, never taken
+    /// from another source.
     private static func limitDisplay(
         _ readings: [ProviderLimits], recent: RecentTokens?, disabledSources: Set<QuotaSource>, now: Date
     ) -> ProviderLimitDisplay {
@@ -63,7 +64,18 @@ public struct DashboardStateBuilder: Sendable {
             weekly: display(for: primary?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now),
             source: primary?.quotaSource ?? .unknown,
             observedAt: primary?.observedAt,
-            isDivergent: QuotaSelection.divergence(readings: readings, disabledSources: disabledSources, now: now)
+            isDivergent: QuotaSelection.divergence(readings: readings, disabledSources: disabledSources, now: now),
+            groups: (primary?.groups ?? []).map { groupDisplay($0, observedAt: observedAt, now: now) }
+        )
+    }
+
+    /// A group's windows under the same rule as the primary ones. Token counts are not kept per group, so a window a
+    /// group lacks is unavailable with none.
+    private static func groupDisplay(_ group: QuotaGroupReading, observedAt: Date, now: Date) -> QuotaGroupDisplay {
+        QuotaGroupDisplay(
+            name: group.name,
+            fiveHour: display(for: group.fiveHour, observedAt: observedAt, recentEffectiveTokens: 0, now: now),
+            weekly: display(for: group.weekly, observedAt: observedAt, recentEffectiveTokens: 0, now: now)
         )
     }
 }

@@ -1,11 +1,12 @@
 import SwiftUI
 import DashboardCore
 
-/// One provider's quota card: the ring section on the selected window (remaining share, larger than the ring), the
-/// other window as a tappable secondary row, then the source and freshness line. A provider whose integration gives
-/// no reading (`QuotaCardStatus`: not installed, signed out, unsupported version, API account, needs setup) shows its
-/// status line under the name instead, or under its reading when the status leaves it valid (not installed, signed
-/// out: Ruling R3); one with no display at all, "nessuna lettura".
+/// One provider's quota card: the ring section on the selected window (remaining share, larger than the ring; the
+/// other window when only that one has a reading: `QuotaWindowChoice`), the other window as a tappable secondary row,
+/// the model groups after the primary one (`QuotaGroupRows`), then the source and freshness line. A provider whose
+/// integration gives no reading (`QuotaCardStatus`: not installed, signed out, unsupported version, API account, needs
+/// setup) shows its status line under the name instead, or under its reading when the status leaves it valid (not
+/// installed, signed out: Ruling R3); one with no display at all, "nessuna lettura".
 struct QuotaCard: View {
     let provider: Provider
     let display: ProviderLimitDisplay?
@@ -13,7 +14,7 @@ struct QuotaCard: View {
     let selected: LimitWindowKind
     let now: Date
     let scale: CGFloat
-    /// The window to show in the ring (the secondary row's).
+    /// The window to show in the ring (the secondary row's), saved as the preference. A fallback never calls it.
     let onSelect: (LimitWindowKind) -> Void
 
     @Environment(\.increaseContrast) private var increaseContrast
@@ -21,14 +22,21 @@ struct QuotaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Quota.rowGap * scale) {
             if let display, showsReadout {
+                let shown = QuotaWindowChoice.shown(selected: selected, display: display)
                 QuotaRingSection(
-                    provider: provider, window: display.window(selected), kind: selected,
+                    provider: provider, window: display.window(shown), kind: shown,
                     isDivergent: display.isDivergent, now: now, scale: scale
                 )
                 QuotaSecondaryRow(
-                    kind: selected.other, window: display.window(selected.other),
+                    kind: shown.other, window: display.window(shown.other),
                     color: Theme.Palette.provider(provider), now: now, scale: scale
-                ) { onSelect(selected.other) }
+                ) { onSelect(shown.other) }
+                if !display.groupsAfterPrimary.isEmpty {
+                    QuotaGroupRows(
+                        groups: display.groupsAfterPrimary, selected: selected,
+                        color: Theme.Palette.provider(provider), scale: scale
+                    )
+                }
                 QuotaSourceLine(display: display, now: now, scale: scale)
                 if let status { statusText(Copy.quotaStatus(status, provider: provider)) }
             } else {

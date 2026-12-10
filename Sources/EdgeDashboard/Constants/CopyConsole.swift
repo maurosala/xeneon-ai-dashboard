@@ -61,14 +61,17 @@ extension Copy {
         }
     }
 
-    /// The line of a card whose provider gives no reading (`QuotaCardStatus`, Global Constraints).
+    /// The line of a card whose provider gives no reading (`QuotaCardStatus`, Global Constraints). Antigravity names
+    /// its CLI: its quotas come only from `agy`.
     static func quotaStatus(_ status: QuotaCardStatus, provider: Provider) -> String {
-        switch status {
-        case .needsSetup: needsSetup(provider)
-        case .notInstalled: "\(providerName(provider)) non trovato"
-        case .loginRequired: "Accedi a \(providerName(provider)) per leggere le quote"
-        case .unsupportedVersion: "Versione di \(providerName(provider)) non supportata"
-        case .quotaNotApplicable: "Account API: nessuna quota di abbonamento"
+        switch (status, provider) {
+        case (.needsSetup, _): needsSetup(provider)
+        case (.notInstalled, .antigravity): "CLI agy non trovata"
+        case (.notInstalled, _): "\(providerName(provider)) non trovato"
+        case (.loginRequired, _): "Accedi a \(providerName(provider)) per leggere le quote"
+        case (.unsupportedVersion, .antigravity): "Aggiorna agy alla 1.5.22 o successiva"
+        case (.unsupportedVersion, _): "Versione di \(providerName(provider)) non supportata"
+        case (.quotaNotApplicable, _): "Account API: nessuna quota di abbonamento"
         }
     }
 

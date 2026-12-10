@@ -200,3 +200,57 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     let codexOff = DashboardStateBuilder.build(sessions: [], figures: figures, now: now, disabledSources: [.codexAppServer])
     #expect(codexOff.limits[.codex]?.source == .codexRollout)
 }
+
+// MARK: Model groups (Antigravity)
+
+private func antigravityReading(observedAt: Date, resetsAt: Date) -> ProviderLimits {
+    let gemini = QuotaGroupReading(
+        name: "Gemini Models", fiveHour: window(20, minutes: 300, resetsAt: resetsAt),
+        weekly: window(50, minutes: 10_080, resetsAt: resetsAt)
+    )
+    let other = QuotaGroupReading(name: "Claude and GPT Models", fiveHour: nil, weekly: window(0, minutes: 10_080, resetsAt: resetsAt))
+    return ProviderLimits(
+        provider: .antigravity, fiveHour: gemini.fiveHour, weekly: gemini.weekly, observedAt: observedAt,
+        source: .antigravityCLI, groups: [gemini, other]
+    )
+}
+
+/// Group windows go through the same display rule as the primary windows: an old reading is an estimate.
+@Test func groupsDisplayFollowStaleRules() throws {
+    let reset = now.addingTimeInterval(3 * 3600)
+    var figures = ArchiveFigures.none
+    figures.limits[.antigravity] = [antigravityReading(observedAt: now.addingTimeInterval(-AppConstants.staleLimitsAge - 1), resetsAt: reset)]
+    let display = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: now).limits[.antigravity])
+    #expect(display.groups == [
+        QuotaGroupDisplay(name: "Gemini Models", fiveHour: .estimated(20, resetsAt: reset), weekly: .estimated(50, resetsAt: reset)),
+        QuotaGroupDisplay(name: "Claude and GPT Models", fiveHour: .unavailable(recentEffectiveTokens: 0), weekly: .estimated(0, resetsAt: reset)),
+    ])
+    #expect(display.groupsAfterPrimary.map(\.name) == ["Claude and GPT Models"])
+
+    figures.limits[.antigravity] = [antigravityReading(observedAt: now, resetsAt: reset)]
+    let fresh = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: now).limits[.antigravity])
+    #expect(fresh.groups.first?.weekly == .official(50, resetsAt: reset))
+    #expect(fresh.groups.last?.weekly == .official(0, resetsAt: reset))
+}
+
+/// Claude and Codex readings carry no groups; neither does a saved Antigravity row from before groups.
+@Test func claudeAndCodexHaveNoGroups() throws {
+    let reset = now.addingTimeInterval(3600)
+    var figures = ArchiveFigures.none
+    figures.limits[.claude] = [ProviderLimits(
+        provider: .claude, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now, source: .anthropicAPI
+    )]
+    figures.limits[.codex] = [ProviderLimits(
+        provider: .codex, fiveHour: window(10, minutes: 300, resetsAt: reset), weekly: nil, observedAt: now, source: .codexAppServer
+    )]
+    figures.limits[.antigravity] = [ProviderLimits(
+        provider: .antigravity, fiveHour: nil, weekly: window(10, minutes: 10_080, resetsAt: reset), observedAt: now,
+        source: .antigravityCLI
+    )]
+    let state = DashboardStateBuilder.build(sessions: [], figures: figures, now: now)
+    for provider in Provider.allCases {
+        let display = try #require(state.limits[provider])
+        #expect(display.groups.isEmpty, "\(provider)")
+        #expect(display.groupsAfterPrimary.isEmpty, "\(provider)")
+    }
+}

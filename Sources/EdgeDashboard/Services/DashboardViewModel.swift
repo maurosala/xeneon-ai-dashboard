@@ -99,6 +99,11 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.applyCodexQuota(outcome, now: now) }
     }
 
+    /// Folds an `agy usage --json` read (reading and integration status) into the state, in order with refreshes.
+    func applyAntigravityQuota(_ outcome: AntigravityQuotaOutcome) async {
+        await update { engine, now in try await engine.applyAntigravityQuota(outcome, now: now) }
+    }
+
     /// Ruling R2: whether the Anthropic API reading may take precedence (`QuotaSelection`). Shown at once.
     func setAnthropicAPIEnabled(_ enabled: Bool) {
         pendingAnthropicAPIEnabled = enabled

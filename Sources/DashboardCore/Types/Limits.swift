@@ -81,6 +81,28 @@ public enum LimitDisplay: Equatable, Sendable {
     case unavailable(recentEffectiveTokens: Int)
 }
 
+/// The windows of one model group as a card shows them (`QuotaGroupReading` through the same display rule as the
+/// primary windows: `DashboardStateBuilder.display`).
+public struct QuotaGroupDisplay: Equatable, Sendable {
+    public let name: String
+    public let fiveHour: LimitDisplay
+    public let weekly: LimitDisplay
+
+    public init(name: String, fiveHour: LimitDisplay, weekly: LimitDisplay) {
+        self.name = name
+        self.fiveHour = fiveHour
+        self.weekly = weekly
+    }
+
+    /// The display of one window: a group row shows the one `QuotaWindowChoice` picks.
+    public func window(_ kind: LimitWindowKind) -> LimitDisplay {
+        switch kind {
+        case .fiveHour: fiveHour
+        case .weekly: weekly
+        }
+    }
+}
+
 public struct ProviderLimitDisplay: Equatable, Sendable {
     public let fiveHour: LimitDisplay
     public let weekly: LimitDisplay
@@ -90,16 +112,21 @@ public struct ProviderLimitDisplay: Equatable, Sendable {
     public let observedAt: Date?
     /// Two fresh readings differ by more than `AppConstants.quotaDivergenceThreshold` points in a window.
     public let isDivergent: Bool
+    /// The primary reading's model groups, in provider order, the primary group first; empty for providers without
+    /// groups (Claude, Codex) and for readings saved before groups existed.
+    public let groups: [QuotaGroupDisplay]
 
     public init(
         fiveHour: LimitDisplay, weekly: LimitDisplay,
-        source: QuotaSource = .unknown, observedAt: Date? = nil, isDivergent: Bool = false
+        source: QuotaSource = .unknown, observedAt: Date? = nil, isDivergent: Bool = false,
+        groups: [QuotaGroupDisplay] = []
     ) {
         self.fiveHour = fiveHour
         self.weekly = weekly
         self.source = source
         self.observedAt = observedAt
         self.isDivergent = isDivergent
+        self.groups = groups
     }
 }
 
@@ -110,6 +137,11 @@ extension LimitDisplay {
     /// (fresh or estimated) fill; 0 without one, never an invented level.
     public var remainingFraction: Double {
         (remainingPercent ?? 0) / Self.percentScale
+    }
+
+    /// Whether the window was read (official, estimated or reset since observed): `QuotaWindowChoice` shows it.
+    public var hasReading: Bool {
+        if case .unavailable = self { false } else { true }
     }
 
     /// Share of the window still available (0...100); `nil` without an official value. Over quota (used > 100) gives
@@ -125,6 +157,10 @@ extension LimitDisplay {
 extension ProviderLimitDisplay {
     /// A reading was taken: a display of a provider never read (`unavailable` windows only) has none.
     public var hasReading: Bool { observedAt != nil }
+
+    /// The groups a card lists under its ring and secondary row: all but the primary one, whose windows those already
+    /// show.
+    public var groupsAfterPrimary: [QuotaGroupDisplay] { Array(groups.dropFirst()) }
 
     /// The display of one window: the card's ring shows the chosen one, its secondary row the other.
     public func window(_ kind: LimitWindowKind) -> LimitDisplay {

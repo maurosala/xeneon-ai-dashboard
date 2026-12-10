@@ -3,8 +3,8 @@ import DashboardCore
 
 /// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings and console
 /// preferences, screen changes, the display-awake assertion, the animation gate (whose visibility, sleep and
-/// accessibility inputs also drive the `claude agents` and Codex quota pollers and the window appearance), file watching
-/// and refreshes.
+/// accessibility inputs also drive the `claude agents` poller, the Codex and Antigravity quota pollers and the window
+/// appearance), file watching and refreshes.
 /// State shown by the menu bar is observable.
 @MainActor
 @Observable
@@ -23,13 +23,19 @@ final class AppController {
     /// The settings window edits it; changes reach the dashboard at once.
     let preferences = ConsolePreferencesStore()
     @ObservationIgnored private let agentsPoller: ClaudeAgentsPoller
-    @ObservationIgnored private let codexPoller: CodexQuotaPoller
+    @ObservationIgnored private let codexPoller: ProviderQuotaPoller<CodexQuotaService>
+    @ObservationIgnored private let antigravityPoller: ProviderQuotaPoller<AntigravityQuotaService>
 
     init() {
         let model = viewModel
         usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) ?? false }
         agentsPoller = ClaudeAgentsPoller { [weak model] outcome in await model?.applyClaudeAgents(outcome) }
-        codexPoller = CodexQuotaPoller { [weak model] outcome in await model?.applyCodexQuota(outcome) }
+        codexPoller = ProviderQuotaPoller(service: CodexQuotaService { [weak model] outcome in
+            await model?.applyCodexQuota(outcome)
+        })
+        antigravityPoller = ProviderQuotaPoller(service: AntigravityQuotaService { [weak model] outcome in
+            await model?.applyAntigravityQuota(outcome)
+        })
     }
 
     @ObservationIgnored private var placement = WindowPlacement(mode: .window)
@@ -70,9 +76,11 @@ final class AppController {
         animationGate.onPresenceChange = { [weak self] in
             self?.agentsPoller.update($0)
             self?.codexPoller.update($0)
+            self?.antigravityPoller.update($0)
         }
         agentsPoller.start(presence: animationGate.presence)
         codexPoller.start(presence: animationGate.presence)
+        antigravityPoller.start(presence: animationGate.presence)
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -84,10 +92,13 @@ final class AppController {
         }
     }
 
-    /// Before the app terminates: closes the Codex app-server and waits for it, so its close sequence (stdin, grace,
-    /// SIGTERM and SIGKILL to its process group) runs before the process exits. Bounded by that sequence.
+    /// Before the app terminates: shuts both quota services down together and waits for them, so the Codex
+    /// app-server's close sequence (stdin, grace, SIGTERM and SIGKILL to its process group) runs and an `agy` read in
+    /// flight is killed before the process exits. Bounded by the Codex sequence.
     func prepareToQuit() async {
-        await codexPoller.shutDown()
+        async let codex: Void = codexPoller.shutDown()
+        async let antigravity: Void = antigravityPoller.shutDown()
+        _ = await (codex, antigravity)
     }
 
     /// Releases the display assertion and stops watching (app termination).
@@ -97,6 +108,7 @@ final class AppController {
         safetyTask?.cancel()
         agentsPoller.stop()
         codexPoller.stop()
+        antigravityPoller.stop()
         usagePoller.stop()
         animationGate.stop()
         fileWatcher?.stop()
