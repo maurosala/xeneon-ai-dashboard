@@ -113,7 +113,7 @@ private struct SessionsColumn: View {
 }
 
 /// Lays the session list, at its ideal height, over the Activity Stream, which gets the height the list leaves over
-/// (`ActivityRoom`): open, between `Theme.Activity.minimumHeight` and `maximumHeight`; collapsed, its header right
+/// (`ActivityRoom`): open, all of it (at least `Theme.Activity.minimumHeight`); collapsed, its header right
 /// under the list. A list taller than its share scrolls. Synchronous, so the `--render-preview` snapshots lay it out
 /// like the window does.
 private struct SessionsColumnLayout: Layout {
@@ -148,9 +148,8 @@ private struct SessionsColumnLayout: Layout {
 
     private var metrics: ActivityRoom.Metrics {
         ActivityRoom.Metrics(
-            minimum: Theme.Activity.minimumHeight * scale, maximum: Theme.Activity.maximumHeight * scale,
-            gap: Theme.Activity.zoneGap * scale, listFloor: Theme.Activity.listFloor * scale,
-            openMinimum: Theme.Activity.openMinimum * scale
+            minimum: Theme.Activity.minimumHeight * scale, gap: Theme.Activity.zoneGap * scale,
+            listFloor: Theme.Activity.listFloor * scale, openMinimum: Theme.Activity.openMinimum * scale
         )
     }
 }

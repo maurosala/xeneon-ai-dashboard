@@ -8,8 +8,6 @@ public enum ActivityRoom {
     public struct Metrics: Equatable, Sendable {
         /// Least leftover for the stream to open by default.
         public let minimum: CGFloat
-        /// Tallest the open stream grows; the rest of the column stays empty under it.
-        public let maximum: CGFloat
         /// Between the list and the stream.
         public let gap: CGFloat
         /// What a stream opened by hand always leaves the list: its header and one row.
@@ -17,9 +15,8 @@ public enum ActivityRoom {
         /// The least an open stream needs: its header and one row.
         public let openMinimum: CGFloat
 
-        public init(minimum: CGFloat, maximum: CGFloat, gap: CGFloat, listFloor: CGFloat, openMinimum: CGFloat) {
+        public init(minimum: CGFloat, gap: CGFloat, listFloor: CGFloat, openMinimum: CGFloat) {
             self.minimum = minimum
-            self.maximum = maximum
             self.gap = gap
             self.listFloor = listFloor
             self.openMinimum = openMinimum
@@ -30,15 +27,14 @@ public enum ActivityRoom {
     /// - `savedChoice`: the user's last open / close, kept in every layout; `nil` until the first one.
     /// - `opensByDefault`: without a saved choice the stream opens only here (the wide layout), and only when the
     ///   leftover reaches `metrics.minimum`.
-    /// Open, it takes the leftover between `minimum` and `maximum`, never past the list's `listFloor`; with less than
-    /// `openMinimum` it stays collapsed.
+    /// Open, it takes all the leftover (at least `minimum`, so no empty band stays under it), never past the list's
+    /// `listFloor`; with less than `openMinimum` it stays collapsed.
     public static func streamHeight(
         column: CGFloat, listIdeal: CGFloat, metrics: Metrics, savedChoice: Bool?, opensByDefault: Bool
     ) -> CGFloat? {
         let leftover = column - listIdeal - metrics.gap
         guard savedChoice ?? (opensByDefault && leftover >= metrics.minimum) else { return nil }
-        let wanted = min(max(leftover, metrics.minimum), metrics.maximum)
-        let height = min(wanted, column - metrics.listFloor - metrics.gap)
+        let height = min(max(leftover, metrics.minimum), column - metrics.listFloor - metrics.gap)
         return height >= metrics.openMinimum ? height : nil
     }
 }
