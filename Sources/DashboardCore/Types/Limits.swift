@@ -87,7 +87,7 @@ public enum LimitDisplay: Equatable, Sendable {
     /// A window that has not started (`LimitWindow.isNotYetUsed`): its share (100 % remaining when untouched), shown as
     /// "not yet used", never as awaiting an update or as an estimate.
     case notYetUsed(Double)
-    /// No official data: shown as "n/d" with recent effective tokens.
+    /// No official data: shown as "—" ("Not available") with recent effective tokens.
     case unavailable(recentEffectiveTokens: Int)
 }
 

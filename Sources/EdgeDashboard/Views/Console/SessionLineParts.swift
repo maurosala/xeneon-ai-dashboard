@@ -27,7 +27,7 @@ struct StateDiamond: View {
     }
 }
 
-/// "ATTENDE AUTORIZZAZIONE": the state, always written, in its colour.
+/// "WAITING FOR APPROVAL": the state, always written, in its colour.
 struct StateText: View {
     let kind: SessionStatusKind
     var size = Theme.SessionLine.stateFont
@@ -43,7 +43,7 @@ struct StateText: View {
     }
 }
 
-/// Provider name as an outlined mono tag in the provider colour; `text` replaces the name ("SOLO CLAUDE").
+/// Provider name as an outlined mono tag in the provider colour; `text` replaces the name ("ONLY CLAUDE").
 struct ProviderTag: View {
     let provider: Provider
     var text: String?
@@ -55,7 +55,7 @@ struct ProviderTag: View {
     }
 }
 
-/// "PROCESSO TERMINATO", "DATI DATATI": small muted outlined tags after the action.
+/// "PROCESS ENDED", "STALE DATA": small muted outlined tags after the action.
 struct OutlinedTag: View {
     let text: String
     var color = Theme.Palette.textMuted

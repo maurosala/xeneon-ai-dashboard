@@ -133,7 +133,7 @@ final class DashboardViewModel {
         resolveDetail()
     }
 
-    /// STATISTICHE (top bar): the detail shows the statistics until a second press or a row tap.
+    /// STATISTICS (top bar): the detail shows the statistics until a second press or a row tap.
     func showStatistics() {
         detailMode = .statistics
         resolveDetail()

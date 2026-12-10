@@ -47,13 +47,15 @@ act() {
     fi
 }
 
-# Chiede conferma [y/N] (accetta y, Y, yes); con stdin chiuso o vuoto risponde "no".
+# Chiede conferma [y/N] (accetta y o yes, maiuscole o minuscole); con stdin chiuso o vuoto risponde "no".
+# Minuscole con tr: la bash 3.2 di macOS non ha ${answer,,}.
 confirm() {
     local answer=""
     printf '%s [y/N] ' "$1"
     read -r answer || { echo; return 1; }
+    answer="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')"
     case "$answer" in
-        y | Y | yes) return 0 ;;
+        y | yes) return 0 ;;
         *) return 1 ;;
     esac
 }

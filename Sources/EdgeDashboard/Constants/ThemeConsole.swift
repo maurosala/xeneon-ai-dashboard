@@ -24,7 +24,7 @@ extension Theme {
         static let iconGap: CGFloat = 8
         static let fillOpacity = 0.08
         static let pressedFillOpacity = 0.24
-        /// A button showing the current mode (STATISTICHE while the statistics are shown).
+        /// A button showing the current mode (STATISTICS while the statistics are shown).
         static let activeFillOpacity = 0.2
         static let activeGlow: CGFloat = 8
         static let borderOpacity = 0.5
@@ -47,7 +47,7 @@ extension Theme {
         )
         static let paddingH: CGFloat = 18
         static let headerGap: CGFloat = 12
-        /// "RESIDUO" label ↔ the value.
+        /// "REMAINING" label ↔ the value.
         static let readoutGap: CGFloat = 10
         static let secondaryBarWidth: CGFloat = 120
         static let secondaryItemGap: CGFloat = 12
@@ -59,7 +59,7 @@ extension Theme {
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1
         static let tagBorderOpacity = 0.6
-        /// "IN ATTESA DI AGGIORNAMENTO" wraps onto a second line before it shrinks, and never below this.
+        /// "AWAITING UPDATE" wraps onto a second line before it shrinks, and never below this.
         static let awaitingMinimumScale: CGFloat = 0.85
         static let awaitingLineLimit = 2
         /// Model groups listed under the secondary row (Antigravity), at most this many. On the Edge the compact
@@ -69,7 +69,7 @@ extension Theme {
         static let groupBarWidth: CGFloat = 90
         /// Narrowest value column of a group row ("100%"), so the bars of the rows line up.
         static let groupValueMinWidth: CGFloat = 52
-        /// A group name truncates down to this width, never less, even beside "in attesa di aggiornamento".
+        /// A group name truncates down to this width, never less, even beside "awaiting update".
         static let groupNameMinWidth: CGFloat = 120
     }
 }

@@ -4,7 +4,7 @@
 
 **Goal:** Give the Detail the content of a Claude request and tell Claude's waits apart:
 - async Claude Code hooks for `PermissionRequest`, `PreToolUse`, `PostToolUse` / `PostToolUseFailure` (for `AskUserQuestion` and `ExitPlanMode`), `StopFailure` and `Notification`;
-- questions, plans, permission commands, notification messages and error categories shown in the Detail, kept in memory only;
+- questions, plans, permission commands, notification messages and error categories shown in the Detail, kept in memory only (the notification message is still recorded in `hook-events.jsonl` too, as before);
 - `edge-dashboard-hook setup` / `teardown` / `install` / `uninstall` updated, with the same diff-and-confirm flow.
 
 **Architecture:**
@@ -91,8 +91,9 @@
   - `hook-events.jsonl` keeps exactly today's `ClaudeIntegrationKeys.keptPayloadFields`, with no addition.
   - Never `tool_input`, `tool_response`, `permission_suggestions`, `error`, `error_details`, `last_assistant_message`, `title`, `transcript_path`, `prompt`. (`message` is already allowed and stays as it is.)
 - **Request text (new rule, binding):**
-  - Questions, options, plans, tool-input summaries, notification messages and failure details exist only in the relay's memory, on the socket and in the app's memory (`PendingRequestStore`, `DashboardState.requests`).
+  - Questions, options, plans, tool-input summaries and failure details exist only in the relay's memory, on the socket and in the app's memory (`PendingRequestStore`, `DashboardState.requests`).
   - They never go to `hook-events.jsonl`, `sessions.json`, `claude-agents.json`, SQLite, any other file, stderr or the app log. Errors name an operation and an errno, never content.
+  - **Exception: the notification message.** It also travels on the socket, but `message` is one of `keptPayloadFields`, so `hook-events.jsonl` still records it on the `Notification` line, as before this phase (MCP elicitation messages included). Unchanged on purpose: the mapping reads it (`permission_prompt` tool names, legacy notifications without a type). Correction from the final review.
   - `PendingRequestStore` is not `Codable`. `RequestText` is `Codable` only for the socket.
 - **Socket:**
   - Path `<dataDir>/requests.sock` (`AppConstants.requestSocketFileName`). Created by the app, mode `0600`. Peers must have the app's uid (`getpeereid`).

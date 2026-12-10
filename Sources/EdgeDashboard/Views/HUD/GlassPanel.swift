@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// Glass panel behind the view: tinted border, light gradient fill, soft glow and two luminous corner brackets
-    /// (top left, bottom right). `.hot` is for "aspetta te" rows only: warm, brighter, full border; `.ready` is green. Honours
+    /// (top left, bottom right). `.hot` is for "waiting" rows only: warm, brighter, full border; `.ready` is green. Honours
     /// `\.reduceTransparency` (opaque fill) and `\.increaseContrast` (full, thicker border).
     func glassPanel(_ tone: GlassTone = .cool, scale: CGFloat) -> some View {
         modifier(GlassPanel(style: GlassStyle(tone: tone), scale: scale))

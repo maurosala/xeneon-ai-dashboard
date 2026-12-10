@@ -1,7 +1,7 @@
 /// The line a quota card shows under the provider name when its integration cannot give a reading. Pure.
 ///
 /// - `.ready`, `.disabled` and `.transientError` have no line: the stale rules handle them (a failing read keeps the
-///   last reading, which ages into "dati datati").
+///   last reading, which ages into "stale data").
 /// - Every other status has its line whether or not an old reading exists. Ruling R3: a missing CLI or a sign-in
 ///   does not make a reading wrong, so `.notInstalled` and `.loginRequired` keep it, with the line under it (a fresh
 ///   Anthropic reading shows even when no `claude` binary is found); `.unsupportedVersion`, `.quotaNotApplicable`

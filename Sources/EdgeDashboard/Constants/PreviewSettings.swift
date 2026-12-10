@@ -27,8 +27,8 @@ enum PreviewSettings {
     /// show), plus: the degraded data; Codex signed out of its app-server (status line under its reading); Antigravity
     /// with two model groups (on the Edge with the compact cards, and medium); the peak of the waiting pulse (half of
     /// `HUDTiming.pulsePeriod`); the detail of a pinned request (group closed, showing its header); the medium panel
-    /// over the sessions on the statistics (STATISTICHE lit); the single-column detail of a working session; the
-    /// session list filtered to Claude by its quota card (outlined card, "SOLO CLAUDE"); on the Edge and at half
+    /// over the sessions on the statistics (STATISTICS lit); the single-column detail of a working session; the
+    /// session list filtered to Claude by its quota card (outlined card, "ONLY CLAUDE"); on the Edge and at half
     /// size, the request texts pinned: two questions with their options, a plan cut at `Theme.Detail.planLines`
     /// lines and the `rate_limit` error (the permission's command shows in the following snapshots).
     static let variants: [PreviewVariant] = [

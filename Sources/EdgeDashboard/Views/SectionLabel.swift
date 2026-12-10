@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// HUD section heading: a luminous dash, then uppercase mono text with wide tracking.
-/// "SESSIONI DI QUESTO MAC // 1 ASPETTA TE · 1 PRONTA · 2 AL LAVORO": `title`, then the `counts`, each in its tone
-/// (amber only for "aspetta te"). Both parts are optional; the title goes first when the line does not fit.
+/// "SESSIONS ON THIS MAC // 1 WAITING · 1 READY · 2 WORKING": `title`, then the `counts`, each in its tone
+/// (amber only for "waiting"). Both parts are optional; the title goes first when the line does not fit.
 struct SectionLabel: View {
     let title: String?
     let counts: [LabelCount]

@@ -28,7 +28,7 @@ struct RequestTextFacts: View {
     }
 }
 
-/// Each question: "DOMANDA · <header>" over its text, then "OPZIONI" (· "PIÙ RISPOSTE POSSIBILI") over "· label" lines.
+/// Each question: "QUESTION · <header>" over its text, then "OPTIONS" (· "MULTIPLE ANSWERS ALLOWED") over "· label" lines.
 private struct QuestionFacts: View {
     let questions: [RequestQuestion]
     let scale: CGFloat
@@ -69,7 +69,7 @@ private struct OptionLines: View {
     }
 }
 
-/// "PIANO PROPOSTO" over the plan, at most `Theme.Detail.planLines` lines, cut at the tail.
+/// "PROPOSED PLAN" over the plan, at most `Theme.Detail.planLines` lines, cut at the tail.
 private struct PlanFact: View {
     let plan: String
     let scale: CGFloat
@@ -83,7 +83,7 @@ private struct PlanFact: View {
     }
 }
 
-/// "STRUMENTO" in the warm box, then "COMANDO" (`Bash`) or "RICHIESTA" with what the tool would act on.
+/// "TOOL" in the warm box, then "COMMAND" (`Bash`) or "REQUEST" with what the tool would act on.
 private struct PermissionFacts: View {
     let tool: String?
     let summary: String?
@@ -103,7 +103,7 @@ private struct PermissionFacts: View {
     }
 }
 
-/// "ERRORE": the category of the API error that ended the turn, then its details when Claude gave them.
+/// "ERROR": the category of the API error that ended the turn, then its details when Claude gave them.
 struct FailureFact: View {
     let text: RequestText
     let scale: CGFloat

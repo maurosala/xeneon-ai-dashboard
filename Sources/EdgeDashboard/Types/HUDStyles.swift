@@ -14,20 +14,20 @@ struct QuotaCardStyle {
     let paddingV: CGFloat
     /// Between the cards.
     let cardSpacing: CGFloat
-    /// The reset beside "RESIDUO 38%" when the line has room, saving a row (otherwise under it, as always in the
+    /// The reset beside "REMAINING 38%" when the line has room, saving a row (otherwise under it, as always in the
     /// regular cards).
     let placesResetBesideValue: Bool
 }
 
 /// Look of a glass panel: `.cool` (cyan) for every panel, `.hot` (amber, brighter, full border) only for
-/// "aspetta te" rows, the one pulsing signal of the dashboard, `.ready` (green, static) for "Risposta pronta" rows.
+/// "waiting" rows, the one pulsing signal of the dashboard, `.ready` (green, static) for "Answer ready" rows.
 enum GlassTone {
     case cool
     case hot
     case ready
 }
 
-/// Colour of one count in a section label: plain cyan, amber for "aspetta te", green for ready answers, coral for
+/// Colour of one count in a section label: plain cyan, amber for "waiting", green for ready answers, coral for
 /// errors.
 enum LabelTone {
     case plain
@@ -36,7 +36,7 @@ enum LabelTone {
     case error
 }
 
-/// One count beside a section title: "1 ASPETTA TE", "2 AL LAVORO".
+/// One count beside a section title: "1 WAITING", "2 WORKING".
 struct LabelCount: Hashable {
     let text: String
     let tone: LabelTone

@@ -10,7 +10,7 @@ struct PreviewVariant {
     /// The still frame by default; the pulse variant renders the peak of the waiting glow.
     var phase = HUDPhase.still
     var detailMode = DetailMode.follow
-    /// The "Inattive e concluse" group open (its saved state, collapsed by default in the app).
+    /// The "Inactive and ended" group open (its saved state, collapsed by default in the app).
     var expandsInactiveGroup = true
     /// The medium / narrow detail open.
     var presentsDetail = false

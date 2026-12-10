@@ -1,7 +1,7 @@
 import Foundation
 
-/// The ticker text: "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47".
-/// An Anthropic read from before today carries its day, like the menu: "ANTHROPIC IERI 23:59", "ANTHROPIC 30/11 14:07".
+/// The ticker text: "CLAUDE 5H LEFT 38% // CODEX 5H LEFT 88% // 2 WAITING // 3 WORKING // TOKENS TODAY 4.1M // ANTHROPIC 15:47".
+/// An Anthropic read from before today carries its day, like the menu: "ANTHROPIC YESTERDAY 23:59", "ANTHROPIC 30/11 14:07".
 public enum TelemetryLine {
     /// `state` is the projected state (`VisibleProjection`); a provider hidden by `visible` gets no segment (the
     /// Anthropic read time belongs to Claude).
@@ -32,7 +32,7 @@ public enum TelemetryLine {
                                    awaitingUpdate: TelemetryCopy.awaitingUpdate, unavailable: TelemetryCopy.unavailable)
     }
 
-    /// "15:47" today, "IERI 23:59" yesterday, "30/11 14:07" before.
+    /// "15:47" today, "YESTERDAY 23:59" yesterday, "30/11 14:07" before.
     private static func time(_ stamp: UsageUpdateStamp) -> String {
         switch stamp.day {
         case .today: stamp.time

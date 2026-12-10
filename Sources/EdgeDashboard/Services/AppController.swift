@@ -248,7 +248,7 @@ final class AppController {
     /// The relay's request texts (`<dataDir>/requests.sock`), folded into the state in memory only. The data dir is
     /// made owner-only first: the socket's privacy relies on it. A failure (another instance listening, a path too long,
     /// a POSIX call) is logged as its case alone and the app runs on without texts: the detail falls back to the tool
-    /// or "Il contenuto è disponibile nell'app di origine". A text delivered while the listener stops is still folded.
+    /// or "The content is available in the source app". A text delivered while the listener stops is still folded.
     private func startRequestListener(_ paths: SourcePaths) {
         let model = viewModel
         let listener = RequestTextListener(socket: paths.requestSocket) { [weak model] text in

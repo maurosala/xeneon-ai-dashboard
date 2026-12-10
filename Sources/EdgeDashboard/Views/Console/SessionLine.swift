@@ -31,6 +31,7 @@ struct SessionLine: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(isPinned ? .isSelected : [])
+            .accessibilityHint(isPinned ? Copy.unpinRowHint : "")
             // Keyed on the state kind, not on `since`: a refresh of the same state does not animate.
             .eventAnimation(value: kind)
     }

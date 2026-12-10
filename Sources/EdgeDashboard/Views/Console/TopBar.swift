@@ -1,9 +1,9 @@
 import SwiftUI
 import DashboardCore
 
-/// The console's top strip: the Mac's name, "◆ N AL LAVORO" and "◆ N ASPETTANO TE" (amber while someone waits),
-/// both from the projected state, a discreet "⚠ CODEX DATI DATATI" when a visible provider's data is degraded
-/// (`StaleDataIndicator`), then STATISTICHE, ⚙ and the window-mode menu. When it does not fit, the name goes and the
+/// The console's top strip: the Mac's name, "◆ N WORKING" and "◆ N WAITING" (amber while someone waits),
+/// both from the projected state, a discreet "⚠ CODEX STALE DATA" when a visible provider's data is degraded
+/// (`StaleDataIndicator`), then STATISTICS, ⚙ and the window-mode menu. When it does not fit, the name goes and the
 /// controls and the note keep only their symbols.
 struct TopBar: View {
     /// Projected (`VisibleProjection`): counts and the note follow the visible providers.
@@ -11,7 +11,7 @@ struct TopBar: View {
     let now: Date
     let macName: String
     let actions: ConsoleActions
-    /// The detail shows the statistics: STATISTICHE is lit.
+    /// The detail shows the statistics: STATISTICS is lit.
     var isStatisticsActive = false
 
     @Environment(\.hudScale) private var scale
@@ -69,7 +69,7 @@ struct TopBar: View {
     }
 }
 
-/// "⚠ CLAUDE · CODEX DATI DATATI": cool and discreet (details stay in the diagnostics); symbol only when compact.
+/// "⚠ CLAUDE · CODEX STALE DATA": cool and discreet (details stay in the diagnostics); symbol only when compact.
 private struct StaleDataNote: View {
     let providers: [Provider]
     let showsText: Bool

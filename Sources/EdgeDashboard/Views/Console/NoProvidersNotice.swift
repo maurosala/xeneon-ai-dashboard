@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Every provider hidden: "Nessun provider selezionato", not an empty list, and "Apri impostazioni" (the same action
+/// Every provider hidden: "No provider selected", not an empty list, and "Open Settings" (the same action
 /// as the top bar's ⚙).
 struct NoProvidersNotice: View {
     let actions: ConsoleActions

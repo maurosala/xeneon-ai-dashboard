@@ -1,8 +1,8 @@
 import SwiftUI
 import DashboardCore
 
-/// STATISTICHE (lit while the detail shows the statistics), ⚙ and the window-mode menu of the top bar. The menu holds the same items as the menu bar's
-/// "Finestra" section (`WindowModeItems`). Compact: symbols only.
+/// STATISTICS (lit while the detail shows the statistics), ⚙ and the window-mode menu of the top bar. The menu holds the same items as the menu bar's
+/// "Window" section (`WindowModeItems`). Compact: symbols only.
 struct TopBarControls: View {
     let actions: ConsoleActions
     let isCompact: Bool

@@ -12,7 +12,7 @@ enum Theme {
         static let cyan = Color(hex: 0x2FD8FF)
         static let ice = Color(hex: 0x8FF3FF)
         static let violet = Color(hex: 0xA98BFF)
-        /// Amber yellow, reserved for "aspetta te" (Mauro's choice, live test 2026-12-10: the old orange read as
+        /// Amber yellow, reserved for "waiting" (Mauro's choice, live test 2026-12-10: the old orange read as
         /// Claude's). The family keeps the relationships of the first palette (base 0xFF9A3C): per RGB channel,
         /// `hotPulse` is the base deepened (green × 0.91, blue × 0.67), `hotBracket` the base 53 % toward white,
         /// `hotText` 71 % toward white.
@@ -57,15 +57,15 @@ enum Theme {
         static let antigravity = Color(hex: 0x6EA8FF)
         /// Opaque panel surface under "Riduci trasparenza" (design token "Superficie pannelli").
         static let panelSolid = Color(hex: 0x0B1726)
-        /// The top bar's discreet degraded-data note: cool, never warm (amber is for "aspetta te", coral for errors).
+        /// The top bar's discreet degraded-data note: cool, never warm (amber is for "waiting", coral for errors).
         static let staleNote = ice
         static let working = cyan
         static let waiting = hot
-        /// "Risposta pronta": green and static, not a request (design token "conclusa").
+        /// "Answer ready": green and static, not a request (design token "conclusa").
         static let ready = Color(hex: 0x6DE3B1)
         /// A confirmed error: coral, never pulsing; pinker and brighter than Claude's orange.
         static let error = Color(hex: 0xFF6D7A)
-        /// "Stato non aggiornato": cool, like the degraded-data note.
+        /// "Not updated": cool, like the degraded-data note.
         static let unknownState = ice
         /// Outline around the pinned session row.
         static let selection = Color.white
@@ -193,7 +193,7 @@ enum Theme {
         /// ⇄ at a quota card's top right: tapping it swaps the windows.
         static let swapWindow = "arrow.left.arrow.right"
         static let openInApp = "arrow.up.forward.app"
-        /// "‹ Sessioni" (single-column detail) and ✕ (the detail panel over the sessions).
+        /// "‹ Sessions" (single-column detail) and ✕ (the detail panel over the sessions).
         static let back = "chevron.left"
         static let close = "xmark"
 

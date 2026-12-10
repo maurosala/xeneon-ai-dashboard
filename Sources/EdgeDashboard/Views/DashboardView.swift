@@ -4,8 +4,8 @@ import DashboardCore
 /// The whole dashboard: the HUD background, the top bar, the layout picked from the available size (spec §5) and,
 /// along the bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only; the
 /// ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether the medium / narrow detail
-/// is open is view state: a row tap or STATISTICHE opens it, ✕ or "‹ Sessioni" closes it (the selection itself lives
-/// in `DashboardViewModel`). So is the session list's provider filter, set by a quota card tap and never saved: it
+/// is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it and returns to following
+/// (the selection itself lives in `DashboardViewModel`). So is the session list's provider filter, set by a quota card tap and never saved: it
 /// filters the rows and their header counts only, while the top bar, the ticker and the detail stay on every session.
 struct DashboardView: View {
     /// Already projected on `preferences.visibleProviders` (`VisibleProjection`).
@@ -30,7 +30,7 @@ struct DashboardView: View {
 
     /// `nil` until the user opens or closes the detail.
     @State private var detailPresentation: Bool?
-    /// `nil` until the user taps a quota card or the "SOLO …" tag; then the filter chosen (`.some(nil)`: none).
+    /// `nil` until the user taps a quota card or the "ONLY …" tag; then the filter chosen (`.some(nil)`: none).
     @State private var filterSelection: Provider??
 
     var body: some View {
@@ -96,7 +96,7 @@ struct DashboardView: View {
         detailMode == .statistics && isDetailShown(mode: mode)
     }
 
-    /// Outside the wide layout, a row tap and STATISTICHE also open the detail; a second STATISTICHE closes it. With
+    /// Outside the wide layout, a row tap and STATISTICS also open the detail; a second STATISTICS closes it. With
     /// the detail on screen, a second tap on the pinned row goes back to following.
     private func consoleZones(mode: LayoutMode) -> ConsoleZones {
         let opening = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }

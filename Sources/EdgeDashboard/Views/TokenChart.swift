@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// Daily token bars, oldest day first: Claude at the bottom, Codex on top, today's bar lighter with "OGGI" under
+/// Daily token bars, oldest day first: Claude at the bottom, Codex on top, today's bar lighter with "TODAY" under
 /// it, faint horizontal guides and a baseline. Static: it changes only with the data.
 struct TokenChart: View {
     let daily: [DailyTokens]
@@ -32,7 +32,7 @@ struct TokenChart: View {
         }
     }
 
-    /// Same columns as the bars, with "OGGI" centered under the last one.
+    /// Same columns as the bars, with "TODAY" centered under the last one.
     private func dayLabels(count: Int) -> some View {
         columns(count: count, alignment: .center) { index in
             Color.clear.overlay {

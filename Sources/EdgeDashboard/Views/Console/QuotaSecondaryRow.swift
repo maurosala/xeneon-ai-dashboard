@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// The window not in the ring, as one row: "7G ▮▮▮▮▯▯ 66% · RESET TRA 3G 4H". The bar fills with the remaining share,
+/// The window not in the ring, as one row: "7D ▮▮▮▮▯▯ 66% · RESETS IN 3D 4H". The bar fills with the remaining share,
 /// like the ring. Not a button: ⇄ in the header swaps the windows, a tap here is the card's (the provider filter).
 struct QuotaSecondaryRow: View {
     let kind: LimitWindowKind

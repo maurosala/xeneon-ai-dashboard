@@ -2,7 +2,7 @@ import SwiftUI
 import DashboardCore
 
 /// A card's header line: the provider name in DIN, in its color, and the card's tags; at the right, the time of the
-/// reading ("14:47", "IERI 23:40") and ⇄. When the tags do not fit they drop under the name; the time and ⇄ stay on
+/// reading ("14:47", "YESTERDAY 23:40") and ⇄. When the tags do not fit they drop under the name; the time and ⇄ stay on
 /// the name's line, and the name never truncates.
 struct QuotaCardHeader: View {
     let provider: Provider

@@ -3,7 +3,7 @@ import DashboardCore
 
 /// A session waiting for the user: project and agent, the state and how long it has waited, the reason, the request
 /// itself when the Claude relay sent it (`RequestTextFacts`), else the tool when the hook gave one, else where to find
-/// the content, then the folder and "Apri nell'app". The facts scroll when they overflow. No approve or answer
+/// the content, then the folder and "Open in app". The facts scroll when they overflow. No approve or answer
 /// controls: the dashboard only observes.
 struct RequestDetail: View {
     let session: SessionSnapshot

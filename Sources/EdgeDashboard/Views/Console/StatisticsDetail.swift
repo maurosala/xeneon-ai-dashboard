@@ -35,7 +35,7 @@ struct StatisticsDetail: View {
         .lineLimit(1)
     }
 
-    /// "OGGI 4,1M TOP"
+    /// "TODAY 4.1M TOP"
     private var today: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Chart.todayGap * scale) {
             Text(Copy.today)

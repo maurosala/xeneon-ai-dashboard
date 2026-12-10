@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// "DISPONIBILITÀ": one card per provider of the projected state (`DashboardState.quotaProviders`), so a hidden
+/// "AVAILABILITY": one card per provider of the projected state (`DashboardState.quotaProviders`), so a hidden
 /// provider has no card. The cards scroll when they overflow (`ZoneScroll`). `.horizontal` puts them side by side when
 /// they fit (single-column layout). The wide layout (the Edge) passes the compact style, so three cards fit. A card tap
 /// filters the session list to its provider (`ProviderFilterChoice`).

@@ -5,8 +5,8 @@ import DashboardCore
 /// Claude read from the API, a Codex whose 5h reset has passed and whose last rollout snapshot is from yesterday
 /// (passive aging: no top-bar note, Ruling R7), Antigravity with the reading captured from `agy` 1.5.26 (weekly limit
 /// only, used up: the card set to 5H shows the weekly ring), and every session kind (`sessions`); the degraded state
-/// adds a failing Claude integration with stale sessions ("⚠ CLAUDE DATI DATATI") and no `agy` found; the groups
-/// state gives Antigravity the two model groups of the live test, the second never used ("non ancora usata").
+/// adds a failing Claude integration with stale sessions ("⚠ CLAUDE STALE DATA") and no `agy` found; the groups
+/// state gives Antigravity the two model groups of the live test, the second never used ("not yet used").
 enum PreviewData {
     static let minute: TimeInterval = 60
     static let hour: TimeInterval = 3600
@@ -62,7 +62,7 @@ enum PreviewData {
     )
 
     /// Two model groups, as read live on 2026-12-10 (`usage-2.39-two-groups-real.json`): Gemini with both windows,
-    /// "Claude and GPT models" never used (reset at the Unix epoch: 100 %, "non ancora usata").
+    /// "Claude and GPT models" never used (reset at the Unix epoch: 100 %, "not yet used").
     private static let antigravityTwoGroups: ProviderLimitDisplay = {
         let geminiFiveHour = LimitDisplay.official(4, resetsAt: ahead(4 * hour + 47 * minute))
         let geminiWeekly = LimitDisplay.official(1, resetsAt: ahead(6 * day + 23 * hour))
@@ -82,10 +82,10 @@ enum PreviewData {
     )
 
     static let integrations: [Provider: IntegrationStatus] = [.claude: .ready, .codex: .ready, .antigravity: .ready]
-    /// Codex signed out of its app-server: its card keeps the last reading with "Accedi a Codex per leggere le quote".
+    /// Codex signed out of its app-server: its card keeps the last reading with "Log in to Codex to read the quotas".
     static let codexLoginIntegrations = integrations.merging([.codex: .loginRequired]) { $1 }
     /// `claude agents` timing out: the sessions keep their last list, the top bar names Claude. No `agy` found:
-    /// "CLI agy non trovata".
+    /// "agy CLI not found".
     static let degradedIntegrations = integrations.merging(
         [.claude: .transientError("timeout"), .antigravity: .notInstalled]
     ) { $1 }

@@ -5,7 +5,7 @@ import DashboardCore
 /// the continuous animations run (`\.hudMotion`): the ring, the pulse and the ticker, replayed by Core Animation
 /// (`MotionLayer`); nothing in the SwiftUI tree ticks. Its base fill follows the appearance settings, shown solid
 /// while "Riduci trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency`,
-/// `\.increaseContrast` and `\.stopsMotion` (with "Statiche").
+/// `\.increaseContrast` and `\.stopsMotion` (with "Still").
 /// The console's controls act through `AppController.consoleActions`.
 struct DashboardScreen: View {
     /// The app-lifetime controller, which owns this screen's window: unowned, so the window does not retain it.

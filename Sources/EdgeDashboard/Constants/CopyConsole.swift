@@ -12,11 +12,11 @@ extension Copy {
     static let unknownMac = "Mac"
     /// Accessibility label of the ⚙ button.
     static let settingsButton = "Settings"
-    /// Between the names of the providers with degraded data: "CLAUDE · CODEX DATA STALE".
+    /// Between the names of the providers with degraded data: "CLAUDE · CODEX STALE DATA".
     static let providerListSeparator = " · "
     /// The top bar's degraded-data note.
     static func staleProviders(_ providers: [Provider]) -> String {
-        "\(providers.map(providerName).joined(separator: providerListSeparator)) data stale"
+        "\(providers.map(providerName).joined(separator: providerListSeparator)) stale data"
     }
 
     // Quota cards
@@ -83,8 +83,10 @@ extension Copy {
     /// The sessions header's tag while a quota card filters the list: "ONLY CLAUDE" (a tap clears it).
     static func onlyProvider(_ provider: Provider) -> String { "Only \(providerName(provider))" }
     static let processEnded = "process ended"
+    /// Accessibility hint of the pinned row: a second tap returns the detail to following (wide layout).
+    static let unpinRowHint = "Tap again to show the most urgent session"
     /// Tag of a row whose source stopped answering (its state is the last one read).
-    static let staleSession = "data stale"
+    static let staleSession = "stale data"
     /// Disclosure marks of the inactive group: collapsed, expanded.
     static let groupCollapsed = "▸"
     static let groupExpanded = "▾"

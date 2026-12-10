@@ -666,6 +666,18 @@ final class HookCommandTests {
         #expect(try object(at: codexHooks)["hooks"] != nil)
     }
 
+    /// The prompt is English now: the old Italian "s" no longer applies.
+    @Test func setupItalianYesIsNoLongerAccepted() throws {
+        let settingsBytes = Data(#"{"model":"opus"}"#.utf8)
+        try settingsBytes.write(to: settings)
+
+        let result = try run(["setup", "--only", "claude"], stdin: Data("s\n".utf8))
+
+        #expect(result.status == 0)
+        #expect(result.text.contains(SetupCopy.skipped(.claude)))
+        #expect(try Data(contentsOf: settings) == settingsBytes)
+    }
+
     @Test func teardownOnlyCodexRestoresForeignHooks() throws {
         try writeForeignCodexHooks()
         #expect(try run(["setup", "--only", "codex", "--yes"]).status == 0)

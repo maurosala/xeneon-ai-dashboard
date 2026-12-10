@@ -195,6 +195,30 @@ struct ClaudeSettingsPatcherTests {
         #expect(handlers(repaired, "PostToolUse").first?["async"] as? Bool == true)
     }
 
+    /// Our old sync handler shares a matcher group with a foreign one: the upgrade replaces only ours (async now) and
+    /// keeps the foreign handler, its group and its matcher as they were.
+    @Test func upgradeOfAMixedGroupKeepsTheForeignHandler() {
+        let foreignHandler: [String: Any] = ["type": "command", "command": "/usr/local/bin/guard.sh", "timeout": 10]
+        let mixed: [String: Any] = ["hooks": ["PreToolUse": [[
+            "matcher": "Bash",
+            "hooks": [foreignHandler, ["type": "command", "command": guarded(bin, "hook PreToolUse"), "timeout": 5]],
+        ]]]]
+
+        let upgraded = ClaudeSettingsPatcher.install(into: mixed, hookBinary: bin)
+
+        let all = handlers(upgraded, "PreToolUse")
+        let ours = all.filter { ClaudeSettingsPatcher.isDashboardCommand($0["command"] as? String ?? "") }
+        #expect(all.filter { equal($0, foreignHandler) }.count == 1)
+        #expect(ours.count == 1)
+        #expect(ours.first?["async"] as? Bool == true)
+        let foreignGroup = groups(upgraded, "PreToolUse").first { group in
+            (group["hooks"] as? [[String: Any]] ?? []).contains { equal($0, foreignHandler) }
+        }
+        #expect(foreignGroup?["matcher"] as? String == "Bash")
+        #expect((foreignGroup?["hooks"] as? [Any])?.count == 1)
+        #expect(equal(upgraded, ClaudeSettingsPatcher.install(into: upgraded, hookBinary: bin)))
+    }
+
     @Test func staleBinaryPathIsReplacedOnNewEvents() {
         let fromA = ClaudeSettingsPatcher.install(into: phaseOneSettings, hookBinary: otherBin)
         let fromB = ClaudeSettingsPatcher.install(into: fromA, hookBinary: bin)

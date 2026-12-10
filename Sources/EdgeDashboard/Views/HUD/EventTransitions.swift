@@ -32,7 +32,7 @@ private struct EventAnimation<Value: Equatable>: ViewModifier {
 
 /// Flashes the request glow once, up in `HUDTiming.eventTransition` and out by `HUDTiming.arrivalGlowDuration`, when
 /// the row appears as a fresh request or becomes one. Between flashes nothing is drawn and nothing ticks. Off under
-/// "Riduci movimento", with "Statiche" and in the snapshots (`\.isSnapshot`), which must not depend on timing.
+/// "Riduci movimento", with "Still" and in the snapshots (`\.isSnapshot`), which must not depend on timing.
 private struct ArrivalGlow: ViewModifier {
     let session: SessionSnapshot
     let now: Date

@@ -25,7 +25,7 @@ extension SessionState {
 }
 
 extension SessionSnapshot {
-    /// The process behind the session is gone: the row goes to the inactive group with "processo terminato".
+    /// The process behind the session is gone: the row goes to the inactive group with "process ended".
     public var hasEndedProcess: Bool {
         if case .noProcess = liveness { true } else { false }
     }
@@ -36,7 +36,7 @@ extension SessionSnapshot {
     }
 
     /// Row and detail title: the session name (`claude agents`, the Codex thread name, the Antigravity conversation
-    /// title), else the project folder, else "Conversazione" and the id's last six hex digits, dashes removed (M4: UUIDs
+    /// title), else the project folder, else "Conversation" and the id's last six hex digits, dashes removed (M4: UUIDs
     /// of one provider often share their first digits; an id without any hex digit is shown as it is).
     public var title: String {
         [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? fallbackTitle
@@ -56,7 +56,7 @@ extension SessionSnapshot {
         return lastAction
     }
 
-    /// The pid to look up the host app from ("Apri nell'app"); none once the process ended.
+    /// The pid to look up the host app from ("Open in app"); none once the process ended.
     public var openablePID: Int32? {
         switch liveness {
         case .noProcess: nil
@@ -70,7 +70,7 @@ extension SessionSnapshot {
         if case .processAlive(_, let startedAt) = liveness { startedAt } else { nil }
     }
 
-    /// "6m" in the state, or "rilevata in attesa da 6m" for a wait first seen already under way.
+    /// "6m" in the state, or "at least 6m" for a wait first seen already under way.
     public func timeInState(now: Date) -> TimeInState {
         let elapsed = DurationFormatter.short(now.timeIntervalSince(state.since))
         return state.isWaiting && waitObservedOnly ? .observedWaiting(elapsed) : .inState(elapsed)
@@ -102,7 +102,7 @@ extension SessionGroups {
             + [SessionCount(.working, working.count)]
     }
 
-    /// Beside "Inattive e concluse (N)": errors and unknown states in the group, when there are some, so a collapsed
+    /// Beside "Inactive and ended (N)": errors and unknown states in the group, when there are some, so a collapsed
     /// group never hides them.
     public var inactiveCounts: [SessionCount] {
         let failed = inactive.filter { $0.state.statusKind == .failed }.count

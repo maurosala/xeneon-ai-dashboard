@@ -11,7 +11,7 @@ import Foundation
 ///   longer "observed only".
 ///
 /// A stale agents snapshot (the reads are failing) yields to the hooks when they heard of the session after the last
-/// valid read (`HookActivity`): a session the hooks saw end shows as ended ("processo terminato", idle), one with a
+/// valid read (`HookActivity`): a session the hooks saw end shows as ended ("process ended", idle), one with a
 /// later hook event shows the hook state. The row then shows what the hooks know, so it is no longer flagged stale.
 /// An ended one drops out no later than the stale snapshot would have (it ended after the last valid read).
 ///

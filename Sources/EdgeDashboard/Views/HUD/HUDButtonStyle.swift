@@ -4,7 +4,7 @@ extension ButtonStyle where Self == HUDButtonStyle {
     /// Thin-bordered glass button of the top bar: uppercase mono label, brighter fill while pressed.
     static var hud: HUDButtonStyle { HUDButtonStyle() }
 
-    /// A HUD button that shows a mode: lit while `isActive` (STATISTICHE while the detail shows the statistics).
+    /// A HUD button that shows a mode: lit while `isActive` (STATISTICS while the detail shows the statistics).
     static func hud(isActive: Bool) -> HUDButtonStyle { HUDButtonStyle(isActive: isActive) }
 
     /// A slimmer HUD button that fits a section label's line (the detail header's controls).

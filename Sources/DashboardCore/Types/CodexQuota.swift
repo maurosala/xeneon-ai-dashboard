@@ -11,7 +11,7 @@ public enum CodexQuotaOutcome: Equatable, Sendable {
     case failure(CodexAppServerError)
 
     /// The Codex integration status it reports (Global Constraints). Only an undecodable result is an unsupported
-    /// version; every other failure is transient, so the last reading stays and goes stale ("dati datati").
+    /// version; every other failure is transient, so the last reading stays and goes stale ("stale data").
     public var integrationStatus: IntegrationStatus {
         switch self {
         case .binaryMissing: .notInstalled

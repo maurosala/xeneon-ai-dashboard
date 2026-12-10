@@ -46,7 +46,7 @@ extension Theme {
         static let hotFillEndOpacity = 0.04
         static let hotGlowOpacity = 0.2
 
-        // Ready panel ("Risposta pronta"): green, between cool and hot, no pulse.
+        // Ready panel ("Answer ready"): green, between cool and hot, no pulse.
         static let readyBorderOpacity = 0.7
         static let readyFillStartOpacity = 0.14
         static let readyFillEndOpacity = 0.03

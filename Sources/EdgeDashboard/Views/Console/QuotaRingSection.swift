@@ -2,9 +2,9 @@ import SwiftUI
 import DashboardCore
 
 /// The selected window: a small ring filled with the remaining share (its window, "5H" or "7G", in the center) and,
-/// beside it, the card's header (`QuotaCardHeader`), "RESIDUO 38%" with the value as the most prominent text of the
-/// card, and the reset time. A passed reset reads "in attesa di aggiornamento" with no percentage; no data reads
-/// "RESIDUO —" and "Non disponibile". The compact style puts the reset beside the value when the line has room.
+/// beside it, the card's header (`QuotaCardHeader`), "REMAINING 38%" with the value as the most prominent text of the
+/// card, and the reset time. A passed reset reads "awaiting update" with no percentage; no data reads
+/// "REMAINING —" and "Not available". The compact style puts the reset beside the value when the line has room.
 struct QuotaRingSection: View {
     let provider: Provider
     let window: LimitDisplay

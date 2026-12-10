@@ -23,7 +23,7 @@ struct QuotaGroupRows: View {
 }
 
 /// One group: its name in mono (truncated when long), then its window, a bar filled with the remaining share and the
-/// value; a window that has not started shows "non ancora usata" in place of the bar.
+/// value; a window that has not started shows "not yet used" in place of the bar.
 private struct QuotaGroupRow: View {
     let group: QuotaGroupDisplay
     let kind: LimitWindowKind

@@ -1,6 +1,14 @@
 import SwiftUI
 import DashboardCore
 
+/// ✕ or "‹ Sessions": hides the detail panel and returns the detail to following the most urgent request, so a row
+/// pinned before is no longer outlined once the sessions show again.
+@MainActor
+private func closeDetail(_ zones: ConsoleZones, _ isDetailPresented: Binding<Bool>) {
+    zones.actions.followAutomatically()
+    isDetailPresented.wrappedValue = false
+}
+
 /// Width of the zones after the gaps between them (`count` zones side by side).
 private func usableWidth(_ total: CGFloat, zones count: Int, scale: CGFloat) -> CGFloat {
     max(total - CGFloat(count - 1) * Theme.Size.columnGap * scale, 0)
@@ -26,7 +34,7 @@ struct WideLayout: View {
     }
 }
 
-/// Medium: quotas | sessions; the detail slides over the sessions (a row tap or STATISTICHE) and closes with ✕.
+/// Medium: quotas | sessions; the detail slides over the sessions (a row tap or STATISTICS) and closes with ✕.
 struct MediumLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -42,7 +50,7 @@ struct MediumLayout: View {
             ZStack(alignment: .topLeading) {
                 SessionsZone(zones: zones, width: sessionsWidth, scale: scale)
                 if isDetailPresented {
-                    DetailPanel(zones: zones, dismissal: .close { isDetailPresented = false }, scale: scale)
+                    DetailPanel(zones: zones, dismissal: .close { closeDetail(zones, $isDetailPresented) }, scale: scale)
                         .background { DetailOverlayBackdrop(scale: scale) }
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -55,7 +63,7 @@ struct MediumLayout: View {
 }
 
 /// Narrow: one column, the quota cards in a row (or a column when they do not fit) above the sessions; the detail
-/// takes the whole height, with "‹ Sessioni" to go back.
+/// takes the whole height, with "‹ Sessions" to go back.
 struct NarrowLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -65,7 +73,7 @@ struct NarrowLayout: View {
     var body: some View {
         Group {
             if isDetailPresented {
-                DetailPanel(zones: zones, dismissal: .back { isDetailPresented = false }, scale: scale)
+                DetailPanel(zones: zones, dismissal: .back { closeDetail(zones, $isDetailPresented) }, scale: scale)
                     .transition(.move(edge: .trailing))
             } else {
                 VStack(alignment: .leading, spacing: Theme.Size.columnGap * scale) {

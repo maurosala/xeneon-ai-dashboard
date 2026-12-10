@@ -1,6 +1,6 @@
 import Foundation
 
-/// The top bar's discreet "⚠ <PROVIDER> DATI DATATI": which visible providers have a failing connector, or data that
+/// The top bar's discreet "⚠ <PROVIDER> STALE DATA": which visible providers have a failing connector, or data that
 /// should be fresh and is not (Ruling R7). Pure.
 public enum StaleDataIndicator {
     /// `state` is the projected state (`VisibleProjection`), so hidden providers are never named. A provider is named

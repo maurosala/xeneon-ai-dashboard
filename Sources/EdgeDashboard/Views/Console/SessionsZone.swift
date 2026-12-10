@@ -1,17 +1,17 @@
 import SwiftUI
 import DashboardCore
 
-/// "SESSIONI DI QUESTO MAC // 1 ASPETTA TE · 1 PRONTA · 2 AL LAVORO": requests, ready answers and working sessions,
-/// then the collapsible "Inattive e concluse (N)" group (open state saved, collapsed by default). Rows keep their
+/// "SESSIONS ON THIS MAC // 1 WAITING · 1 READY · 2 WORKING": requests, ready answers and working sessions,
+/// then the collapsible "Inactive and ended (N)" group (open state saved, collapsed by default). Rows keep their
 /// identity (`SessionSnapshot.id`) while the list reorders; a tap pins the row in the detail. The zone scrolls on its
 /// own. With no provider visible it says so instead of showing an empty list. While a quota card filters the list to
-/// its provider, the rows and the header counts are that provider's and "SOLO CLAUDE" follows the header.
+/// its provider, the rows and the header counts are that provider's and "ONLY CLAUDE" follows the header.
 struct SessionsZone: View {
     let zones: ConsoleZones
     /// The zone's width: narrow zones lay rows on two lines.
     let width: CGFloat
     let scale: CGFloat
-    /// The wide layout's detail panel already offers "Apri impostazioni".
+    /// The wide layout's detail panel already offers "Open Settings".
     var showsSettingsButton = true
 
     @AppStorage(ConsolePreferencesKeys.inactiveGroupExpanded) private var isInactiveExpanded = false
@@ -62,7 +62,7 @@ struct SessionsZone: View {
         .buttonStyle(.plain)
     }
 
-    /// "SOLO CLAUDE" while a quota card filters the list; a tap clears the filter, like a second tap on the card.
+    /// "ONLY CLAUDE" while a quota card filters the list; a tap clears the filter, like a second tap on the card.
     private func filterTag(_ provider: Provider) -> some View {
         Button { zones.filter.toggle(provider) } label: {
             ProviderTag(provider: provider, text: Copy.onlyProvider(provider), scale: scale)
@@ -91,7 +91,7 @@ struct SessionsZone: View {
     }
 }
 
-/// "▸ INATTIVE E CONCLUSE (3) · 1 ERRORE": tapping it opens or closes the group. Errors stay visible (coral) while
+/// "▸ INACTIVE AND ENDED (3) · 1 ERROR": tapping it opens or closes the group. Errors stay visible (coral) while
 /// the group is closed.
 struct InactiveGroupHeader: View {
     let count: Int

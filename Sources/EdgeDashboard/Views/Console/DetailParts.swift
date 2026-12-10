@@ -19,7 +19,7 @@ struct DetailTitle: View {
     }
 }
 
-/// "ATTENDE AUTORIZZAZIONE · DA 6M" in the state's colour, plus "PROCESSO TERMINATO" / "DATI DATATI".
+/// "WAITING FOR APPROVAL" and "6M" in the state's colour, plus "PROCESS ENDED" / "STALE DATA".
 struct DetailStateLine: View {
     let session: SessionSnapshot
     let now: Date
@@ -42,7 +42,7 @@ struct DetailStateLine: View {
     }
 }
 
-/// A labelled fact: "CARTELLA" above "~/dev/worker.zero-parser". Long values keep their ends (middle truncation).
+/// A labelled fact: "FOLDER" above "~/dev/worker.zero-parser". Long values keep their ends (middle truncation).
 struct DetailFact<Value: View>: View {
     let label: String
     let scale: CGFloat
@@ -71,7 +71,7 @@ extension DetailFact where Value == Text {
     }
 }
 
-/// "Apri nell'app" when the session's process runs under a known app (`ProcessAncestry`); nothing otherwise.
+/// "Open in app" when the session's process runs under a known app (`ProcessAncestry`); nothing otherwise.
 struct OpenInAppButton: View {
     let pid: Int32?
     let actions: ConsoleActions
