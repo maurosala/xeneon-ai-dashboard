@@ -34,7 +34,10 @@ enum PreviewRenderer {
     private static func render(_ variant: PreviewVariant, to url: URL) throws {
         let preferences = ConsolePreferences()
         let state = VisibleProjection.project(variant.state, visible: preferences.visibleProviders)
-        let detail = DetailSelection.resolve(mode: variant.detailMode, state: state, visible: preferences.visibleProviders)
+        let detail = DetailSelection.resolve(
+            mode: variant.detailMode, state: state, visible: preferences.visibleProviders, shown: nil,
+            now: PreviewData.referenceDate, supervisionEnabled: preferences.supervisionEnabled
+        )
         let view = DashboardView(
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
             actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,

@@ -1,11 +1,12 @@
 import SwiftUI
 import DashboardCore
 
-/// "DETAIL": what `DetailSelection` resolved (a request, another session, the statistics or the no-provider
-/// state) on one glass panel, under a header that says, while following, that the panel follows the most urgent
-/// request (pinned, it says nothing: a second tap on the row or STATISTICS goes back). `dismissal` adds ✕ (panel over
-/// the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second press of that
-/// button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content changes.
+/// "DETAIL": what `DetailSelection` resolved (a request, another session, the overview, the statistics or the
+/// no-provider state) on one glass panel, under a header that says, in AUTO, that the panel follows the most urgent
+/// request (in MANUAL it says nothing yet: a second tap on the row or STATISTICS goes back). `dismissal` adds ✕
+/// (panel over the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second
+/// press of that button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content
+/// changes.
 struct DetailPanel: View {
     let zones: ConsoleZones
     var dismissal = DetailDismissal.none
@@ -14,7 +15,10 @@ struct DetailPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
             DetailHeaderBar(
-                header: DetailHeader.make(mode: zones.detailMode, content: zones.detail),
+                // Not alerting yet: the unseen requests reach the console with the MANUAL header.
+                header: DetailHeader.make(
+                    mode: zones.detailMode, hasProviders: zones.detail != .noProviders, isAlerting: false
+                ),
                 dismissal: zones.detailMode == .statistics ? .none : dismissal, scale: scale
             )
             content
@@ -44,6 +48,8 @@ struct DetailPanel: View {
                 session: session, request: zones.state.requests[session.id], now: zones.now, actions: zones.actions,
                 scale: scale
             )
+        case .overview:
+            OverviewPlaceholder(state: zones.state, scale: scale)
         case .statistics:
             StatisticsDetail(state: zones.state, scale: scale)
         case .noProviders:
@@ -52,7 +58,7 @@ struct DetailPanel: View {
     }
 }
 
-/// "‹ SESSIONS" · "— DETAIL" · "Following the most urgent request" (follow mode only) · ✕.
+/// "‹ SESSIONS" · "— DETAIL" · "Following the most urgent request" (AUTO only) · ✕.
 /// When one line does not fit, the follow text goes under the title.
 private struct DetailHeaderBar: View {
     let header: DetailHeader
@@ -95,13 +101,13 @@ private struct DetailHeaderBar: View {
     @ViewBuilder
     private var follow: some View {
         switch header {
-        case .following:
+        case .auto:
             Text(Copy.following)
                 .hudMono(Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale)
                 .foregroundStyle(Theme.Palette.textMuted)
                 .lineLimit(1)
                 .fixedSize()
-        case .hidden:
+        case .manual, .hidden:
             EmptyView()
         }
     }
@@ -112,5 +118,23 @@ private struct DetailHeaderBar: View {
             Button(action: action) { Image(systemName: Theme.Symbol.close) }
                 .accessibilityLabel(Copy.closeDetail)
         }
+    }
+}
+
+/// The overview until its full detail exists: "— SYSTEM OPERATIONAL // 2 WORKING · 1 READY", on the projected state.
+private struct OverviewPlaceholder: View {
+    let state: DashboardState
+    let scale: CGFloat
+
+    var body: some View {
+        let live = SessionGroups.liveCounts(of: state.sessions)
+        SectionLabel(
+            title: Copy.systemOperational,
+            counts: [
+                LabelCount(text: Copy.sessionCount(SessionCount(.working, live.working)), tone: .plain),
+                LabelCount(text: Copy.sessionCount(SessionCount(.ready, live.ready)), tone: .ready),
+            ],
+            scale: scale
+        )
     }
 }

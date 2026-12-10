@@ -129,6 +129,8 @@ extension Copy {
     // Detail panel
     static let detailTitle = "Detail"
     static let following = "Following the most urgent request"
+    /// The overview's title (uppercased by `SectionLabel`: "SYSTEM OPERATIONAL").
+    static let systemOperational = "System operational"
     static let closeDetail = "Close"
     /// Back from the full-height detail of the single-column layout.
     static let backToSessions = "Sessions"

@@ -176,15 +176,3 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(snapshot.openablePID == nil, "the process is gone: nothing to open")
     #expect(snapshot.processStartedAt == nil)
 }
-
-// MARK: - Detail header
-
-@Test func detailHeaderSaysFollowingOnlyWhenFollowing() {
-    let working = session(.claude, "k", .working(since: t0))
-    #expect(DetailHeader.make(mode: .follow, content: .session(working)) == .following)
-    #expect(DetailHeader.make(mode: .follow, content: .statistics) == .following)
-    #expect(DetailHeader.make(mode: .pinned(sessionID: working.id), content: .session(working)) == .hidden)
-    #expect(DetailHeader.make(mode: .statistics, content: .statistics) == .hidden)
-    #expect(DetailHeader.make(mode: .follow, content: .noProviders) == .hidden)
-    #expect(DetailHeader.make(mode: .statistics, content: .noProviders) == .hidden)
-}

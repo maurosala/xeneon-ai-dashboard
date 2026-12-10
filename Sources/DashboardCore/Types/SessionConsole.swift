@@ -42,10 +42,13 @@ public struct SessionGroups: Equatable, Sendable {
     }
 }
 
-/// What the detail panel's header says beside its title.
+/// What the detail panel's header shows beside its title.
 public enum DetailHeader: Equatable, Sendable {
-    /// Follow mode: "Following the most urgent request".
-    case following
-    /// A pinned session or the pinned statistics, or no provider visible: nothing.
+    /// AUTO (`.follow`): the supervising indicator, no button.
+    case auto
+    /// MANUAL (a pinned session or the overview): the "show most urgent" button, highlighted while `isAlerting`
+    /// (a request arrived that the user has not seen, `RequestAttention`).
+    case manual(isAlerting: Bool)
+    /// The pinned statistics, or no provider visible: nothing.
     case hidden
 }

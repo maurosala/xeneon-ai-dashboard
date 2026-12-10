@@ -32,7 +32,11 @@ final class DashboardViewModel {
     }
     /// What the console shows: only the visible providers.
     private(set) var visibleState: DashboardState = .empty
-    private(set) var detailMode: DetailMode = .follow
+    /// The "Supervision" preference: its default until the settings toggle is bound to it.
+    private let supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled
+    private(set) var detailMode = DetailSelection.initialMode(
+        supervisionEnabled: ConsolePreferences.defaultSupervisionEnabled
+    )
     private(set) var detail: DetailContent = .statistics
 
     @ObservationIgnored private var engine: DashboardEngine?
@@ -139,7 +143,8 @@ final class DashboardViewModel {
         resolveDetail()
     }
 
-    /// Back to following: the most urgent request, else the most recent working session, else statistics.
+    /// Back to following (AUTO): `SupervisionPriority.candidate`, else the overview. With supervision off, the
+    /// overview.
     func followAutomatically() {
         detailMode = .follow
         resolveDetail()
@@ -151,9 +156,17 @@ final class DashboardViewModel {
     }
 
     private func resolveDetail() {
-        let resolved = DetailSelection.resolve(mode: detailMode, state: visibleState, visible: visibleProviders)
+        let resolved = DetailSelection.resolve(
+            mode: detailMode, state: visibleState, visible: visibleProviders, shown: shownSessionID, now: now,
+            supervisionEnabled: supervisionEnabled
+        )
         if detail != resolved.content { detail = resolved.content }
         if detailMode != resolved.mode { detailMode = resolved.mode }
+    }
+
+    /// The session the detail shows now: AUTO stays on it within its priority level.
+    private var shownSessionID: SessionSnapshot.ID? {
+        if case .session(let session) = detail { session.id } else { nil }
     }
 
     private func startClock() {
@@ -194,8 +207,9 @@ final class DashboardViewModel {
         guard request > appliedRequest else { return succeeded }
         appliedRequest = request
         if result != state {
-            state = result
+            // `now` first: the detail is resolved when `state` is set, and AUTO's priority depends on the clock.
             now = requestedAt
+            state = result
         }
         return succeeded
     }

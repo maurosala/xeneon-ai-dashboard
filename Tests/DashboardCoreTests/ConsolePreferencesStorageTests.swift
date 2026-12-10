@@ -32,3 +32,16 @@ private func withSuite(_ body: (UserDefaults) -> Void) throws {
         #expect(loaded.selectedLimit == [.codex: .weekly])
     }
 }
+
+@Test func supervisionDefaultsOnAndRoundTrips() throws {
+    try withSuite { defaults in
+        let storage = ConsolePreferencesStorage(defaults: defaults)
+        #expect(storage.load().supervisionEnabled, "a missing key means AUTO on")
+        #expect(ConsolePreferences().supervisionEnabled)
+        storage.save(ConsolePreferences(supervisionEnabled: false))
+        #expect(defaults.object(forKey: ConsolePreferencesKeys.supervisionEnabled) as? Bool == false)
+        #expect(ConsolePreferencesStorage(defaults: defaults).load().supervisionEnabled == false)
+        storage.save(ConsolePreferences(supervisionEnabled: true))
+        #expect(storage.load().supervisionEnabled)
+    }
+}
