@@ -47,6 +47,18 @@ import Testing
         #expect(store.count == 1)
     }
 
+    @Test func olderTextNeverReplacesANewerOne() {
+        var store = PendingRequestStore()
+        let newer = request(.plan, at: 10, text: "newer")
+        store.insert(newer)
+        store.insert(request(.question, at: 5, text: "older, arrived late"))
+        #expect(store.shown(for: [snapshot(.waiting(.plan, since: t0))])[key] == newer)
+
+        let sameInstant = request(.permission, at: 10, text: "same instant")
+        store.insert(sameInstant)
+        #expect(store.shown(for: [snapshot(.waiting(.permission, since: t0))])[key] == sameInstant)
+    }
+
     @Test func notificationDoesNotReplacePermissionText() {
         var store = PendingRequestStore()
         let permission = request(.permission, text: "ls")

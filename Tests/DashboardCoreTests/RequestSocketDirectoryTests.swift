@@ -62,13 +62,42 @@ import Testing
         #expect(try mode(of: directory) == 0o700)
     }
 
+    @Test func refusesASymlinkedDirectory() throws {
+        defer { cleanUp() }
+        let target = root.appendingPathComponent("elsewhere", isDirectory: true)
+        let link = root.appendingPathComponent("data")
+        #expect(mkdir(target.path, 0o755) == 0)
+        #expect(chmod(target.path, 0o755) == 0)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let error = #expect(throws: RequestTextSocketError.self) { try RequestSocketDirectory.makeOwnerOnly(link) }
+        // `O_NOFOLLOW` refuses the link: Darwin checks `O_DIRECTORY` first and reports ENOTDIR, other kernels ELOOP.
+        let refusals: [RequestTextSocketError] = [ELOOP, ENOTDIR].map { .system(operation: SocketOperation.open, code: $0) }
+        #expect(error.map(refusals.contains) == true)
+        #expect(try mode(of: target) == 0o755)
+    }
+
+    /// A missing parent under a read-only directory: the parents' creation fails with its own errno, not ENOENT.
+    @Test func reportsTheRealErrorWhenParentsCannotBeCreated() throws {
+        let locked = root.appendingPathComponent("locked", isDirectory: true)
+        #expect(mkdir(locked.path, 0o500) == 0)
+        defer {
+            chmod(locked.path, 0o700)
+            cleanUp()
+        }
+
+        #expect(throws: RequestTextSocketError.system(operation: SocketOperation.mkdir, code: EACCES)) {
+            try RequestSocketDirectory.makeOwnerOnly(locked.appendingPathComponent("a/data", isDirectory: true))
+        }
+    }
+
     @Test func refusesAPathThatIsNotADirectory() throws {
         defer { cleanUp() }
         let file = root.appendingPathComponent("data")
         try Data().write(to: file)
         #expect(chmod(file.path, 0o644) == 0)
 
-        #expect(throws: RequestTextSocketError.system(operation: SocketOperation.stat, code: ENOTDIR)) {
+        #expect(throws: RequestTextSocketError.system(operation: SocketOperation.open, code: ENOTDIR)) {
             try RequestSocketDirectory.makeOwnerOnly(file)
         }
         #expect(try mode(of: file) == 0o644)

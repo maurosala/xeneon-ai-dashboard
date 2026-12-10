@@ -17,7 +17,11 @@ public struct PendingRequestStore: Equatable, Sendable {
         if let resolved = resolvedAt[key], request.kind.isDroppedBy(resolvedAt: resolved, observedAt: request.observedAt) {
             return
         }
-        if request.kind == .notification, let current = requests[key], current.kind != .notification { return }
+        if let current = requests[key] {
+            // An out-of-order arrival never replaces a newer text, and a notification never replaces a real request.
+            if request.observedAt < current.observedAt { return }
+            if request.kind == .notification, current.kind != .notification { return }
+        }
         requests[key] = request
     }
 

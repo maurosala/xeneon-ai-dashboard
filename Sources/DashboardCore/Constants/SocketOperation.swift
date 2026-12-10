@@ -8,5 +8,10 @@ enum SocketOperation {
     static let lstat = "lstat"
     static let stat = "stat"
     static let mkdir = "mkdir"
+    static let open = "open"
+    static let fstat = "fstat"
+    static let fchmod = "fchmod"
+    /// Not a call: the directory belongs to another user.
+    static let owner = "owner"
     static let unlink = "unlink"
 }

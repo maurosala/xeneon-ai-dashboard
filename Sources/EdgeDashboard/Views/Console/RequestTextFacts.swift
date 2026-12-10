@@ -18,7 +18,10 @@ struct RequestTextFacts: View {
         case .permission:
             PermissionFacts(tool: text.toolName ?? fallbackTool, summary: text.text, scale: scale)
         case .notification:
-            if let message = text.text { DetailFact(label: Copy.factMessage, text: message, scale: scale) }
+            if let message = text.text {
+                // Whole: already bounded (`RequestTextLimits.notificationMessage`).
+                DetailFact(label: Copy.factMessage, scale: scale) { Text(message).lineLimit(nil).truncationMode(.tail) }
+            }
         case .failure:
             FailureFact(text: text, scale: scale)
         }
@@ -35,7 +38,8 @@ private struct QuestionFacts: View {
             ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
                 VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
                     DetailFact(label: Copy.questionLabel(header: question.header), scale: scale) {
-                        Text(question.question).truncationMode(.tail)
+                        // Whole: already bounded (`RequestTextLimits.question`).
+                        Text(question.question).lineLimit(nil).truncationMode(.tail)
                     }
                     if !question.options.isEmpty {
                         DetailFact(label: Copy.optionsLabel(multiSelect: question.multiSelect), scale: scale) {
