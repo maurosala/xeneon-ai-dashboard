@@ -19,6 +19,11 @@ private func pick(_ sessions: [SessionSnapshot], shown: String? = nil, at date: 
     }
 }
 
+@Test func windowBoundaryIsExclusive() {
+    #expect(level(.failed(since: ago(600))) == .inactive)
+    #expect(level(.ready(since: ago(600))) == .inactive)
+}
+
 @Test func recentFailureIsError() {
     #expect(level(.failed(since: ago(599))) == .error)
     #expect(level(.failed(since: ago(601))) == .inactive)
@@ -131,4 +136,35 @@ private func pick(_ sessions: [SessionSnapshot], shown: String? = nil, at date: 
     #expect(SupervisionPriority.mostUrgent(in: [work, error], now: now)?.id == error.id)
     #expect(SupervisionPriority.mostUrgent(in: [work], now: now)?.id == work.id)
     #expect(SupervisionPriority.mostUrgent(in: [session(.claude, "i", .idle(since: now))], now: now) == nil)
+}
+
+// MARK: - Stability across levels and ties
+
+@Test func readyStaysOnShown() {
+    let sessions = [
+        session(.claude, "old", .ready(since: ago(300))),
+        session(.claude, "new", .ready(since: ago(60))),
+    ]
+    #expect(pick(sessions, shown: "old") == "old")
+}
+
+@Test func shownAtWorseLevelLosesToBetterOne() {
+    let working = session(.claude, "w", .working(since: ago(30)))
+    let ready = session(.claude, "r", .ready(since: ago(60)))
+    let error = session(.claude, "e", .failed(since: ago(60)))
+    #expect(pick([working, ready], shown: "w") == "r")
+    #expect(pick([ready, error], shown: "r") == "e")
+}
+
+@Test func tiesBreakByIdWhateverTheInputOrder() {
+    let kinds: [(String, SessionState)] = [
+        ("request", .waiting(.question, since: ago(60))), ("error", .failed(since: ago(60))),
+        ("ready", .ready(since: ago(60))), ("working", .working(since: ago(60))),
+    ]
+    for (_, state) in kinds {
+        let sessions = ["b", "a", "c"].map { session(.claude, $0, state) }
+        #expect(pick(sessions) == "a")
+        #expect(pick(sessions.reversed()) == "a")
+        #expect(SupervisionPriority.mostUrgent(in: sessions.reversed(), now: now).map(\.sessionId) == "a")
+    }
 }

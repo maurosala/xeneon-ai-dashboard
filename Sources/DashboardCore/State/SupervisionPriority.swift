@@ -44,7 +44,8 @@ public enum SupervisionPriority {
         return candidate(in: sessions, shown: nil, now: now)
     }
 
-    private static func isPreferred(_ lhs: SessionSnapshot, over rhs: SessionSnapshot, level: PriorityLevel) -> Bool {
+    /// The one ordering within a level: used by AUTO's pick and by the errors group, so they cannot drift apart.
+    static func isPreferred(_ lhs: SessionSnapshot, over rhs: SessionSnapshot, level: PriorityLevel) -> Bool {
         let lSince = lhs.state.since
         let rSince = rhs.state.since
         if lSince != rSince {

@@ -82,17 +82,28 @@ extension SessionGroups {
         let ordered = sessions.sorted(by: SessionSnapshot.isOrderedBefore)
         let live = ordered.filter { !$0.hasEndedProcess }
         let errors = live.filter { SupervisionPriority.level(of: $0, now: now) == .error }.sorted {
-            $0.state.since != $1.state.since ? $0.state.since < $1.state.since : $0.id < $1.id
+            SupervisionPriority.isPreferred($0, over: $1, level: .error)
         }
         let errorIDs = Set(errors.map(\.id))
         return SessionGroups(
-            requests: live.filter { $0.state.statusKind.isRequest },
+            requests: live.filter(isRequest),
             errors: errors,
-            ready: live.filter { $0.state.statusKind == .ready },
-            working: live.filter { $0.state.statusKind == .working },
+            ready: live.filter(isReady),
+            working: live.filter(isWorking),
             inactive: ordered.filter { isInactive($0) && !errorIDs.contains($0.id) }
         )
     }
+
+    /// How many live sessions are requests, working and ready. None depends on the clock (only the errors group does),
+    /// so state builders use this instead of `make`.
+    public static func liveCounts(of sessions: [SessionSnapshot]) -> (requests: Int, working: Int, ready: Int) {
+        let live = sessions.filter { !$0.hasEndedProcess }
+        return (live.filter(isRequest).count, live.filter(isWorking).count, live.filter(isReady).count)
+    }
+
+    private static func isRequest(_ session: SessionSnapshot) -> Bool { session.state.statusKind.isRequest }
+    private static func isReady(_ session: SessionSnapshot) -> Bool { session.state.statusKind == .ready }
+    private static func isWorking(_ session: SessionSnapshot) -> Bool { session.state.statusKind == .working }
 
     /// Requests, recent errors, ready answers and working sessions: the rows always shown.
     public var active: [SessionSnapshot] { requests + errors + ready + working }
