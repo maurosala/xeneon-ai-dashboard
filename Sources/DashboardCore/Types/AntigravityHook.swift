@@ -9,6 +9,19 @@ public enum AntigravityHookEvent: String, CaseIterable, Sendable {
     case preToolUse = "PreToolUse"
     case postToolUse = "PostToolUse"
     case stop = "Stop"
+
+    /// The one line (newline excluded) answered to this event: `{"decision":"allow"}` for `PreToolUse` (the relay
+    /// never blocks a tool), `{}` otherwise. The relay prints it, and so does the hook command's guard once the binary
+    /// is gone (Ruling F-1): one source for both.
+    var responseLine: String {
+        self == .preToolUse ? AntigravityHooksKeys.allowResponseLine : AntigravityHooksKeys.emptyResponseLine
+    }
+
+    /// The bytes the relay prints for the event named `name`: an unknown name gets the empty object.
+    static func response(forEventNamed name: String?) -> Data {
+        let line = name.flatMap(Self.init(rawValue:))?.responseLine ?? AntigravityHooksKeys.emptyResponseLine
+        return Data((line + AntigravityHooksKeys.responseLineEnd).utf8)
+    }
 }
 
 /// Which Antigravity front end ran the conversation, derived from the data dir that holds `transcriptPath`.

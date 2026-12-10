@@ -43,9 +43,11 @@ enum AntigravityHooksKeys {
     ]
     static let pathSeparator: Character = "/"
 
-    // MARK: Relay responses: `PreToolUse` always allows, every other event gets an empty object
-    static let allowResponse = "{\"decision\":\"allow\"}\n"
-    static let emptyResponse = HookRelayKeys.emptyResponse
+    // MARK: Relay responses, one line each: `PreToolUse` always allows, every other event gets an empty object.
+    // Single-quoted into the hook commands (`DashboardCommandLine`): never a single quote or a newline in them.
+    static let allowResponseLine = #"{"decision":"allow"}"#
+    static let emptyResponseLine = "{}"
+    static let responseLineEnd = "\n"
 
     // MARK: hooks.json entry
     static let hookEntryName = "edge-dashboard"

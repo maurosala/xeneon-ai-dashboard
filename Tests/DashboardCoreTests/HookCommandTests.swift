@@ -85,6 +85,12 @@ final class HookCommandTests {
         return "[ -x \(quoted) ] || exit 0; exec \(quoted) \(arguments)"
     }
 
+    /// The Antigravity form: the guard prints `line` when the binary is gone (Ruling F-1).
+    private func guarded(_ binary: String, _ arguments: String, printing line: String) -> String {
+        let quoted = ShellSyntax.quoted(binary)
+        return "[ -x \(quoted) ] || { printf '%s\\n' '\(line)'; exit 0; }; exec \(quoted) \(arguments)"
+    }
+
     private func object(at url: URL) throws -> NSDictionary {
         try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? NSDictionary)
     }
@@ -415,7 +421,7 @@ final class HookCommandTests {
         #expect(Set(ours.keys) == ["enabled", "SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"])
         let binary = try Self.binaryURL().resolvingSymlinksInPath().path
         let stop = try #require(ours["Stop"] as? [[String: Any]])
-        #expect(stop.first?["command"] as? String == guarded(binary, "hook antigravity Stop"))
+        #expect(stop.first?["command"] as? String == guarded(binary, "hook antigravity Stop", printing: "{}"))
         #expect(stop.first?["timeout"] as? Int == 5)
 
         let again = try run(["setup", "--only", "antigravity", "--yes"])

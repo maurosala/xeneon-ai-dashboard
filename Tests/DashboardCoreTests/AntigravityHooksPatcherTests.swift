@@ -11,7 +11,8 @@ struct AntigravityHooksPatcherTests {
 
     private func guarded(_ binary: String, _ event: String) -> String {
         let quoted = ShellSyntax.quoted(binary)
-        return "[ -x \(quoted) ] || exit 0; exec \(quoted) hook antigravity \(event)"
+        let body = event == "PreToolUse" ? #"{"decision":"allow"}"# : "{}"
+        return "[ -x \(quoted) ] || { printf '%s\\n' '\(body)'; exit 0; }; exec \(quoted) hook antigravity \(event)"
     }
 
     private func handler(_ binary: String, _ event: String) -> [String: Any] {

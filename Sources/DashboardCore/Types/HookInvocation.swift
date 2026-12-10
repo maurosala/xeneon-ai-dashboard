@@ -46,7 +46,7 @@ public struct HookInvocation: Equatable, Sendable {
     /// without an event name), every other caller gets nothing.
     public static func fallbackResponseBody(for arguments: [String]) -> Data {
         guard arguments.dropFirst().first == HookRelayKeys.antigravityArgument else { return Data() }
-        return Data(AntigravityHooksKeys.emptyResponse.utf8)
+        return AntigravityHookEvent.response(forEventNamed: nil)
     }
 
     /// The bytes the hook prints on stdout:
@@ -57,8 +57,7 @@ public struct HookInvocation: Equatable, Sendable {
     public var responseBody: Data {
         switch provider {
         case .antigravity:
-            let isPreToolUse = AntigravityHookEvent(rawValue: event) == .preToolUse
-            return Data((isPreToolUse ? AntigravityHooksKeys.allowResponse : AntigravityHooksKeys.emptyResponse).utf8)
+            return AntigravityHookEvent.response(forEventNamed: event)
         case .codex:
             guard CodexHookEvent(rawValue: event)?.printsEmptyJSON == true else { return Data() }
             return Data(HookRelayKeys.emptyResponse.utf8)

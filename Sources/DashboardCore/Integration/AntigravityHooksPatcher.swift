@@ -32,7 +32,8 @@ public enum AntigravityHooksPatcher {
     static func hookCommand(hookBinary: String, event: AntigravityHookEvent) -> String {
         DashboardCommandLine.guarded(
             hookBinary: hookBinary,
-            arguments: [ClaudeIntegrationKeys.hookSubcommand, HookRelayKeys.antigravityArgument, event.rawValue]
+            arguments: [ClaudeIntegrationKeys.hookSubcommand, HookRelayKeys.antigravityArgument, event.rawValue],
+            missingBinaryLine: event.responseLine
         )
     }
 

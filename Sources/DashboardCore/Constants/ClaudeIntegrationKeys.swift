@@ -13,6 +13,10 @@ public enum ClaudeIntegrationKeys {
     // `[ -x <bin> ] || exit 0; exec <bin> <arguments>`, a silent success once the binary is gone.
     static let commandGuardOpening = "[ -x"
     static let commandGuardClosing = "] || exit 0; exec"
+    // With a missing-binary line (Antigravity, Ruling F-1), the guard prints it instead of nothing:
+    // `[ -x <bin> ] || { printf '%s\n' '<line>'; exit 0; }; exec <bin> <arguments>`.
+    static let commandGuardLineOpening = "] || { printf '%s\\n'"
+    static let commandGuardLineClosing = "; exit 0; }; exec"
 
     // Lines appended to hook-events.jsonl
     static let lineTimestamp = "ts"

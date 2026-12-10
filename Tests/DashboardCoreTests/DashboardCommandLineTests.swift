@@ -64,6 +64,15 @@ final class DashboardCommandLineTests {
         ]
     }
 
+    /// Every Antigravity hook command, with its arguments and the body the relay prints for that event.
+    private func antigravityCommands(hookBinary: String) -> [(command: String, arguments: [String], body: Data)] {
+        AntigravityHookEvent.allCases.map { event in
+            (AntigravityHooksPatcher.hookCommand(hookBinary: hookBinary, event: event),
+             ["hook", "antigravity", event.rawValue],
+             HookInvocation(provider: .antigravity, event: event.rawValue).responseBody)
+        }
+    }
+
     @Test func missingBinaryIsASilentSuccess() throws {
         for (command, _) in commands(hookBinary: stubBinary.path) {
             let result = try shell(command, stdin: Data(#"{"session_id":"s"}"#.utf8))
@@ -83,6 +92,65 @@ final class DashboardCommandLineTests {
             #expect(result.stdout == Data(echoedArguments.utf8) + stdin, "\(command)")
             #expect(result.stderr == Data("stub stderr".utf8), "\(command)")
         }
+    }
+
+    /// Ruling F-1: once the binary is gone, the Antigravity command itself prints what the relay would have printed.
+    @Test func missingBinaryAntigravityCommandPrintsTheRelayBody() throws {
+        for (command, _, body) in antigravityCommands(hookBinary: stubBinary.path) {
+            let result = try shell(command, stdin: Data(#"{"conversationId":"c"}"#.utf8))
+            #expect(result.status == 0, "\(command)")
+            #expect(result.stdout == body, "\(command): \(String(decoding: result.stdout, as: UTF8.self))")
+            #expect(result.stderr.isEmpty, "\(command): \(String(decoding: result.stderr, as: UTF8.self))")
+        }
+    }
+
+    @Test func presentBinaryAntigravityCommandIsATransparentExec() throws {
+        try writeStub()
+        let stdin = Data("{\"conversationId\":\"c\"}\nsecond line with 'quotes' and $HOME\n".utf8)
+        for (command, arguments, _) in antigravityCommands(hookBinary: stubBinary.path) {
+            let result = try shell(command, stdin: stdin)
+            let echoedArguments = arguments.map { "<\($0)>" }.joined()
+            #expect(result.status == 7, "\(command)")
+            #expect(result.stdout == Data(echoedArguments.utf8) + stdin, "\(command)")
+            #expect(result.stderr == Data("stub stderr".utf8), "\(command)")
+        }
+    }
+
+    /// The bodies are single-quoted into the command: they must never need escaping.
+    @Test func antigravityBodiesNeedNoQuoting() {
+        for event in AntigravityHookEvent.allCases {
+            #expect(!event.responseLine.contains("'"), "\(event)")
+            #expect(!event.responseLine.contains("\n"), "\(event)")
+        }
+    }
+
+    @Test func antigravityCommandsPrintTheirBodyWhenTheBinaryIsMissing() {
+        let bin = "/opt/edge/edge-dashboard-hook"
+        #expect(AntigravityHooksPatcher.hookCommand(hookBinary: bin, event: .preToolUse)
+            == #"[ -x '/opt/edge/edge-dashboard-hook' ] || { printf '%s\n' '{"decision":"allow"}'; exit 0; }; exec '/opt/edge/edge-dashboard-hook' hook antigravity PreToolUse"#)
+        #expect(AntigravityHooksPatcher.hookCommand(hookBinary: bin, event: .stop)
+            == #"[ -x '/opt/edge/edge-dashboard-hook' ] || { printf '%s\n' '{}'; exit 0; }; exec '/opt/edge/edge-dashboard-hook' hook antigravity Stop"#)
+    }
+
+    @Test func everyWrittenFormIsRecognisedAndForeignOnesAreNot() {
+        let bin = stubBinary.path
+        for (command, _) in commands(hookBinary: bin) { #expect(DashboardCommandLine.isDashboardCommand(command), "\(command)") }
+        for (command, _, _) in antigravityCommands(hookBinary: bin) {
+            #expect(DashboardCommandLine.isDashboardCommand(command), "\(command)")
+        }
+        let quoted = ShellSyntax.quoted(bin)
+        let other = ShellSyntax.quoted("/opt/other/edge-dashboard-hook")
+        let foreign = [
+            // a fallback that runs something else, or prints a body we never write
+            "[ -x \(quoted) ] || { rm -rf ~; exit 0; }; exec \(quoted) hook antigravity Stop",
+            "[ -x \(quoted) ] || { printf '%s\\n' '{\"decision\":\"deny\"}'; exit 0; }; exec \(quoted) hook antigravity PreToolUse",
+            // the guard tests one binary and runs another
+            "[ -x \(quoted) ] || { printf '%s\\n' '{}'; exit 0; }; exec \(other) hook antigravity Stop",
+            // our guard around a foreign binary
+            "[ -x '/usr/bin/true' ] || { printf '%s\\n' '{}'; exit 0; }; exec '/usr/bin/true' hook antigravity Stop",
+            "[ -x \(quoted) ] || { printf '%s\\n' '{}'; exit 0; }; exec \(quoted) install",
+        ]
+        for command in foreign { #expect(!DashboardCommandLine.isDashboardCommand(command), "\(command)") }
     }
 
     @Test func commandsAreGuardedExecs() {
