@@ -1,17 +1,15 @@
 {
-  "conversationId": "00000000-0000-4000-8000-0000000000a1",
-  "workspacePaths": [
-    "/Users/example/dev/sample-project"
-  ],
-  "transcriptPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-0000000000a1/transcript.jsonl",
-  "artifactDirectoryPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-0000000000a1",
-  "modelName": "example-model",
+  "conversationId": "00000000-0000-4000-8000-000000000001",
+  "workspacePaths": [],
+  "transcriptPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001/transcript.jsonl",
+  "artifactDirectoryPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-000000000001",
+  "modelName": "gemini-4-carbon-medium",
   "lastUserInput": "example prompt text",
-  "cwd": "/Users/example/dev/sample-project",
+  "cwd": "",
   "hookEventName": "PreToolUse",
-  "stepIdx": 2,
+  "stepIdx": 4,
   "toolCall": {
-    "id": "call-0001",
+    "id": "call_9",
     "name": "run_command",
     "args": {
       "CommandLine": "echo example",

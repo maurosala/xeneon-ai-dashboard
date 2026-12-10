@@ -2,15 +2,48 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-/// Antigravity hook relay: invocation, response bodies, privacy filter, surface and the event mapping, from the
-/// doc-derived stdin fixtures through `HookEventRecorder.line` and `HookEventParser.parse` into the state machine.
+/// Antigravity hook relay: invocation, response bodies, privacy filter, surface and the event mapping into the state
+/// machine.
+///
+/// - Mapping and state run on real recorded lines (`hook-lines-2.39.jsonl`: Antigravity 2.39, agy 1.5.26, live test of
+///   2026-12-10, anonymised), re-timed and re-addressed to one conversation where a test needs a sequence. Real
+///   conversations send `cwd: ""` and `workspacePaths: []`, so their project is empty.
+/// - The relay's input (stdin, before the privacy filter) is never recorded, so the filter's tests use `hook-stdin/`:
+///   the real payload shape plus the fields the relay drops (`transcriptPath`, `lastUserInput`, `toolCall.args`, …),
+///   from the docs. The cancelled and failed stops have no real sample yet: `stop-canceled`, `stop-error` are
+///   doc-derived too.
 struct AntigravityHookTests {
     private let t0 = Date(timeIntervalSince1970: 1_797_000_000)
-    private let conversationId = "00000000-0000-4000-8000-0000000000a1"
+    private let conversationId = "00000000-0000-4000-8000-000000000001"
     private static let allow = "{\"decision\":\"allow\"}\n"
     private static let empty = "{}\n"
 
     // MARK: Helpers
+
+    private static func realLines() throws -> [String] {
+        let url = try #require(Bundle.module.url(
+            forResource: "hook-lines-2.39", withExtension: "jsonl", subdirectory: "Fixtures/antigravity"))
+        return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+    }
+
+    /// The first real line of `event` (with that tool, or that `fullyIdle`), re-timed to `t0 + offset` and re-addressed
+    /// to `conversationId`; every other field as recorded.
+    private func real(
+        _ event: String, tool: String? = nil, fullyIdle: Bool? = nil, at offset: TimeInterval = 0
+    ) throws -> String {
+        let objects = try Self.realLines().map { try #require(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) }
+        var object = try #require(objects.first { object in
+            let payload = object["payload"] as? [String: Any]
+            return object["event"] as? String == event
+                && (tool == nil || (payload?["toolCall"] as? [String: Any])?["name"] as? String == tool)
+                && (fullyIdle == nil || payload?["fullyIdle"] as? Bool == fullyIdle)
+        }, "\(event) \(tool ?? "") \(String(describing: fullyIdle))")
+        var payload = try #require(object["payload"] as? [String: Any])
+        payload["conversationId"] = conversationId
+        object["payload"] = payload
+        object["ts"] = t0.addingTimeInterval(offset).timeIntervalSince1970
+        return String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+    }
 
     private func stdin(_ name: String) throws -> Data {
         let url = try #require(Bundle.module.url(
@@ -48,12 +81,6 @@ struct AntigravityHookTests {
         try machine(lines).snapshots(at: t0.addingTimeInterval(10)).first?.state
     }
 
-    /// The `ask_question` call answered: the same tool call, reported by `PostToolUse`.
-    private func answeredQuestion() throws -> Data {
-        var object = try object("pre-tool-ask-question")
-        object["hookEventName"] = "PostToolUse"
-        return try JSONSerialization.data(withJSONObject: object)
-    }
 
     // MARK: Invocation and responses
 
@@ -80,37 +107,42 @@ struct AntigravityHookTests {
     // MARK: Mapping
 
     @Test func antigravityMappingTable() throws {
-        let table: [(fixture: String, event: String, kind: SessionEvent.Kind)] = [
-            ("session-start", "SessionStart", .started),
-            ("pre-invocation", "PreInvocation", .promptSubmitted),
-            ("post-invocation", "PostInvocation", .heartbeat),
-            ("pre-tool-use", "PreToolUse", .toolStarted("run_command")),
-            ("pre-tool-ask-question", "PreToolUse", .notification(.question)),
-            ("post-tool-use", "PostToolUse", .toolStarted("run_command")),
-            ("stop", "Stop", .stopped),
-            ("stop-background", "Stop", .heartbeat),
-            ("stop-canceled", "Stop", .interrupted),
-            ("stop-error", "Stop", .failed),
+        let table: [(line: String, kind: SessionEvent.Kind)] = [
+            (try real("SessionStart"), .started),
+            (try real("PreInvocation"), .promptSubmitted),
+            (try real("PostInvocation"), .heartbeat),
+            (try real("PreToolUse", tool: "run_command"), .toolStarted("run_command")),
+            (try real("PreToolUse", tool: "ask_question"), .notification(.question)),
+            (try real("PostToolUse", tool: "ask_question"), .promptSubmitted),
+            (try real("PostToolUse", tool: "read_file"), .toolStarted("read_file")),
+            (try real("PreToolUse", tool: "invoke_subagent"), .toolStarted("invoke_subagent")),
+            (try real("Stop", fullyIdle: true), .stopped),
+            (try real("Stop", fullyIdle: false), .heartbeat),
+            (try line("Stop", fixture: "stop-canceled"), .interrupted),
+            (try line("Stop", fixture: "stop-error"), .failed),
         ]
         for row in table {
-            let event = try #require(HookEventParser.parse(line: try line(row.event, fixture: row.fixture)), "\(row.fixture)")
-            #expect(event.kind == row.kind, "\(row.fixture)")
+            let event = try #require(HookEventParser.parse(line: row.line), "\(row.line)")
+            #expect(event.kind == row.kind, "\(row.line)")
             #expect(event.provider == .antigravity)
             #expect(event.sessionId == conversationId)
-            #expect(event.project == "sample-project")
+            // Real conversations send `cwd: ""` and `workspacePaths: []`: no project (the title falls back).
+            #expect(event.project == "")
             #expect(!event.isFromSubagent)
         }
     }
 
-    /// Spec §7.5: approvals stay undetected; only `ask_question` makes a (question) wait.
+    /// Spec §7.5: approvals stay undetected; only `ask_question` makes a (question) wait. Every real line, read under
+    /// every event name.
     @Test func noEventMakesAPermissionWait() throws {
-        let fixtures = ["session-start", "pre-invocation", "post-invocation", "pre-tool-use", "pre-tool-ask-question",
-                        "post-tool-use", "stop", "stop-background", "stop-canceled", "stop-error"]
-        for fixture in fixtures {
+        for line in try Self.realLines() {
+            var object = try #require(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+            let tool = ((object["payload"] as? [String: Any])?["toolCall"] as? [String: Any])?["name"] as? String
             for event in AntigravityHookEvent.allCases {
-                let kind = HookEventParser.parse(line: try line(event.rawValue, fixture: fixture))?.kind
-                if case .notification(let reason) = kind {
-                    #expect(reason == .question && event == .preToolUse && fixture == "pre-tool-ask-question", "\(fixture) \(event)")
+                object["event"] = event.rawValue
+                let renamed = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+                if case .notification(let reason) = HookEventParser.parse(line: renamed)?.kind {
+                    #expect(reason == .question && event == .preToolUse && tool == "ask_question", "\(line) \(event)")
                 }
             }
         }
@@ -123,17 +155,21 @@ struct AntigravityHookTests {
         object["conversationId"] = ""
         #expect(HookEventParser.parse(line: try line("PreToolUse", JSONSerialization.data(withJSONObject: object))) == nil)
         #expect(HookEventParser.parse(line: try line("Notification", fixture: "pre-tool-use")) == nil)
-        #expect(HookEventParser.parse(line: try line("SessionEnd", fixture: "session-start")) == nil)
+        #expect(HookEventParser.parse(line: try real("SessionStart").replacingOccurrences(of: "SessionStart", with: "SessionEnd")) == nil)
     }
 
     @Test func projectFallsBackToTheFirstWorkspacePath() throws {
-        var object = try object("pre-invocation")
+        var object = try object("pre-tool-use")
         object["cwd"] = nil
         object["workspacePaths"] = ["/Users/example/dev/first-root", "/Users/example/dev/second-root"]
-        let event = try #require(HookEventParser.parse(line: try line("PreInvocation", JSONSerialization.data(withJSONObject: object))))
+        let event = try #require(HookEventParser.parse(line: try line("PreToolUse", JSONSerialization.data(withJSONObject: object))))
         #expect(event.project == "first-root")
+        object["cwd"] = "/Users/example/dev/cwd-root"
+        let withCwd = try #require(HookEventParser.parse(line: try line("PreToolUse", JSONSerialization.data(withJSONObject: object))))
+        #expect(withCwd.project == "cwd-root")
+        object["cwd"] = nil
         object["workspacePaths"] = nil
-        let bare = try #require(HookEventParser.parse(line: try line("PreInvocation", JSONSerialization.data(withJSONObject: object))))
+        let bare = try #require(HookEventParser.parse(line: try line("PreToolUse", JSONSerialization.data(withJSONObject: object))))
         #expect(bare.project == "")
     }
 
@@ -228,18 +264,18 @@ struct AntigravityHookTests {
     // MARK: State
 
     @Test func questionWaitsThenClears() throws {
-        let waiting = [try line("PreInvocation", fixture: "pre-invocation"), try line("PreToolUse", fixture: "pre-tool-ask-question", at: 1)]
+        let waiting = [try real("PreInvocation"), try real("PreToolUse", tool: "ask_question", at: 1)]
         #expect(try state(waiting) == .waiting(.question, since: t0.addingTimeInterval(1)))
-        let answered = waiting + [try line("PostToolUse", try answeredQuestion(), at: 2)]
+        let answered = waiting + [try real("PostToolUse", tool: "ask_question", at: 2)]
         #expect(try state(answered) == .working(since: t0.addingTimeInterval(2)))
     }
 
     /// Answering `ask_question` resumes work but is not an action: the last tool shown before the question stays.
     @Test func answeredQuestionKeepsThePreviousAction() throws {
         let lines = [
-            try line("PreToolUse", fixture: "pre-tool-use"),
-            try line("PreToolUse", fixture: "pre-tool-ask-question", at: 1),
-            try line("PostToolUse", try answeredQuestion(), at: 2),
+            try real("PreToolUse", tool: "run_command"),
+            try real("PreToolUse", tool: "ask_question", at: 1),
+            try real("PostToolUse", tool: "ask_question", at: 2),
         ]
         let snapshot = try #require(try machine(lines).snapshots(at: t0.addingTimeInterval(3)).first)
         #expect(snapshot.state == .working(since: t0.addingTimeInterval(2)))
@@ -253,7 +289,7 @@ struct AntigravityHookTests {
         var missing = try object("post-tool-use")
         missing["toolCall"] = nil
         let lines = [
-            try line("PreToolUse", fixture: "pre-tool-use"),
+            try real("PreToolUse", tool: "run_command"),
             try line("PreToolUse", try JSONSerialization.data(withJSONObject: unnamed), at: 1),
             try line("PostToolUse", try JSONSerialization.data(withJSONObject: missing), at: 2),
         ]
@@ -263,34 +299,34 @@ struct AntigravityHookTests {
     }
 
     @Test func backgroundStopStaysWorking() throws {
-        let lines = [try line("PreInvocation", fixture: "pre-invocation"), try line("Stop", fixture: "stop-background", at: 1)]
+        let lines = [try real("PreInvocation"), try real("Stop", fullyIdle: false, at: 1)]
         #expect(try state(lines) == .working(since: t0))
     }
 
     @Test func canceledStopGoesIdle() throws {
-        let lines = [try line("PreInvocation", fixture: "pre-invocation"), try line("Stop", fixture: "stop-canceled", at: 1)]
+        let lines = [try real("PreInvocation"), try line("Stop", fixture: "stop-canceled", at: 1)]
         #expect(try state(lines) == .idle(since: t0.addingTimeInterval(1)))
     }
 
     @Test func errorStopFails() throws {
-        let lines = [try line("PreInvocation", fixture: "pre-invocation"), try line("Stop", fixture: "stop-error", at: 1)]
+        let lines = [try real("PreInvocation"), try line("Stop", fixture: "stop-error", at: 1)]
         #expect(try state(lines) == .failed(since: t0.addingTimeInterval(1)))
     }
 
     @Test func idleStopIsReady() throws {
-        let lines = [try line("PreInvocation", fixture: "pre-invocation"), try line("Stop", fixture: "stop", at: 1)]
+        let lines = [try real("PreInvocation"), try real("Stop", fullyIdle: true, at: 1)]
         #expect(try state(lines) == .ready(since: t0.addingTimeInterval(1)))
     }
 
     @Test func duplicateEventsAreIdempotent() throws {
         let sequence = [
-            try line("SessionStart", fixture: "session-start"),
-            try line("PreInvocation", fixture: "pre-invocation", at: 1),
-            try line("PreToolUse", fixture: "pre-tool-ask-question", at: 2),
-            try line("PostToolUse", try answeredQuestion(), at: 3),
-            try line("PreToolUse", fixture: "pre-tool-use", at: 4),
-            try line("PostToolUse", fixture: "post-tool-use", at: 5),
-            try line("Stop", fixture: "stop-background", at: 6),
+            try real("SessionStart"),
+            try real("PreInvocation", at: 1),
+            try real("PreToolUse", tool: "ask_question", at: 2),
+            try real("PostToolUse", tool: "ask_question", at: 3),
+            try real("PreToolUse", tool: "run_command", at: 4),
+            try real("PostToolUse", tool: "run_command", at: 5),
+            try real("Stop", fullyIdle: false, at: 6),
             try line("Stop", fixture: "stop-error", at: 7),
         ]
         for count in 1...sequence.count {
@@ -301,12 +337,13 @@ struct AntigravityHookTests {
     }
 
     @Test func firstEventWithoutSessionStartCreatesTheSession() throws {
-        let snapshots = try machine([try line("PreToolUse", fixture: "pre-tool-use", at: 1)]).snapshots(at: t0.addingTimeInterval(2))
+        let snapshots = try machine([try real("PreToolUse", tool: "run_command", at: 1)]).snapshots(at: t0.addingTimeInterval(2))
         let snapshot = try #require(snapshots.first)
         #expect(snapshots.count == 1)
         #expect(snapshot.id == "antigravity:\(conversationId)")
         #expect(snapshot.state == .working(since: t0.addingTimeInterval(1)))
-        #expect(snapshot.project == "sample-project")
+        #expect(snapshot.project == "")
+        #expect(snapshot.title == "Conversazione 000000")
         #expect(snapshot.lastAction == "run_command")
     }
 }
