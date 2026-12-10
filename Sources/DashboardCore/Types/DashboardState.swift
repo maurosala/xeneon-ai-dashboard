@@ -18,6 +18,8 @@ public struct DashboardState: Equatable, Sendable {
     public let requests: [SessionSnapshot.ID: RequestText]
     /// The Activity Stream, newest first. In memory only (`ActivityLog`).
     public let activity: [ActivityEvent]
+    /// How fast each quota window is being used, by provider and window; a window with no official sample has none.
+    public let burn: [Provider: [LimitWindowKind: QuotaBurn]]
 
     public init(
         limits: [Provider: ProviderLimitDisplay],
@@ -32,7 +34,8 @@ public struct DashboardState: Equatable, Sendable {
         ingestionError: String? = nil,
         integrations: [Provider: IntegrationStatus] = [:],
         requests: [SessionSnapshot.ID: RequestText] = [:],
-        activity: [ActivityEvent] = []
+        activity: [ActivityEvent] = [],
+        burn: [Provider: [LimitWindowKind: QuotaBurn]] = [:]
     ) {
         self.limits = limits
         self.sessions = sessions
@@ -47,6 +50,7 @@ public struct DashboardState: Equatable, Sendable {
         self.integrations = integrations
         self.requests = requests
         self.activity = activity
+        self.burn = burn
     }
 }
 
@@ -57,14 +61,15 @@ extension DashboardState {
         limits: [Provider: ProviderLimitDisplay], sessions: [SessionSnapshot], daily: [DailyTokens], todayTotal: Int,
         topProjectsToday: [ProjectShare], sessionTokensToday: [SessionSnapshot.ID: Int] = [:], ingestionError: String? = nil,
         integrations: [Provider: IntegrationStatus] = [:],
-        requests: [SessionSnapshot.ID: RequestText] = [:], activity: [ActivityEvent] = []
+        requests: [SessionSnapshot.ID: RequestText] = [:], activity: [ActivityEvent] = [],
+        burn: [Provider: [LimitWindowKind: QuotaBurn]] = [:]
     ) {
         let counts = SessionGroups.liveCounts(of: sessions)
         self.init(
             limits: limits, sessions: sessions, waitingCount: counts.requests, workingCount: counts.working,
             readyCount: counts.ready, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
             sessionTokensToday: sessionTokensToday, ingestionError: ingestionError, integrations: integrations,
-            requests: requests, activity: activity
+            requests: requests, activity: activity, burn: burn
         )
     }
 
@@ -91,7 +96,7 @@ extension DashboardState {
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
             sessionTokensToday: sessionTokensToday, ingestionError: error,
-            integrations: integrations, requests: requests, activity: activity
+            integrations: integrations, requests: requests, activity: activity, burn: burn
         )
     }
 
@@ -101,7 +106,7 @@ extension DashboardState {
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
             sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
-            integrations: integrations, requests: requests, activity: activity
+            integrations: integrations, requests: requests, activity: activity, burn: burn
         )
     }
 
@@ -111,7 +116,17 @@ extension DashboardState {
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
             sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
-            integrations: integrations, requests: requests, activity: activity
+            integrations: integrations, requests: requests, activity: activity, burn: burn
+        )
+    }
+
+    /// The same state with other burn rates.
+    public func withBurn(_ burn: [Provider: [LimitWindowKind: QuotaBurn]]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
+            sessionTokensToday: sessionTokensToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests, activity: activity, burn: burn
         )
     }
 }

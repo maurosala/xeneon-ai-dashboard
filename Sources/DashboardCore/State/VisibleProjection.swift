@@ -1,6 +1,6 @@
 /// The state as the console shows it: only the visible providers. A pure filter; hiding never stops collection.
 /// Counts are recomputed from the visible sessions. The token chart keeps the visible providers' figures and the
-/// total is recomputed. Request texts and activity events are kept for the visible providers only (a hidden
+/// total is recomputed. Request texts, activity events and burn rates are kept for the visible providers only (a hidden
 /// provider's events stay in the engine's log). `topProjectsToday` holds every project of the day (`DashboardState`);
 /// here it is ranked and cut to the top N for the visible providers (`TopProjects`), so the console must show the
 /// projected state.
@@ -25,7 +25,8 @@ public enum VisibleProjection {
             ingestionError: state.ingestionError,
             integrations: state.integrations.filter { visible.contains($0.key) },
             requests: state.requests.filter { visible.contains($0.value.provider) },
-            activity: state.activity.filter { visible.contains($0.provider) }
+            activity: state.activity.filter { visible.contains($0.provider) },
+            burn: state.burn.filter { visible.contains($0.key) }
         )
     }
 }

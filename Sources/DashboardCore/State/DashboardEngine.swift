@@ -67,6 +67,9 @@ public actor DashboardEngine {
     private var antigravityTitleLookups = TitleLookupLedger(policy: .antigravityTitles)
     /// By thread id (the hook `session_id`), for the Codex sessions the state machine holds.
     private var codexThreadNames: [String: String] = [:]
+    /// The last 24 h of quota samples, loaded from the store by the first state.
+    private var quotaSamples = QuotaSampleBook()
+    private var hasLoadedQuotaSamples = false
     private var ingestionError: String?
     private var disabledSources: Set<QuotaSource> = []
     private var passesInFlight = 0
@@ -206,11 +209,33 @@ public actor DashboardEngine {
         let integrations = IntegrationStatus.defaults(providersWithData: withData)
             .merging(reportedIntegrations) { _, reported in reported }
         let titles = SessionTitling.titles(codexNames: codexThreadNames, antigravity: antigravitySummaries)
-        return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
-                                          disabledSources: disabledSources, titles: titles)
+        let built = DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
+                                                disabledSources: disabledSources, titles: titles)
+        return built
+            .withBurn(recordQuotaSamples(from: built.limits, now: now))
             .withIngestionError(ingestionError)
             .withRequests(requests.shown(for: merged))
             .withActivity(activity.events)
+    }
+
+    static let quotaSamplesLoadFailedMessage = "quota samples: store read failed"
+    static let quotaSamplesWriteFailedMessage = "quota samples: store write failed"
+
+    /// Keeps and stores the samples of the official readings in `limits`, and returns the burn of the last 24 h.
+    /// A store error is logged (fixed line, no data) and never stops the state.
+    private func recordQuotaSamples(
+        from limits: [Provider: ProviderLimitDisplay], now: Date
+    ) -> [Provider: [LimitWindowKind: QuotaBurn]] {
+        let cutoff = now.addingTimeInterval(-AppConstants.quotaSampleRetention)
+        if !hasLoadedQuotaSamples {
+            hasLoadedQuotaSamples = true
+            do { quotaSamples.load(try store.quotaSamples(since: cutoff)) } catch { log(Self.quotaSamplesLoadFailedMessage) }
+        }
+        quotaSamples.prune(before: cutoff)
+        for sample in quotaSamples.record(limits) {
+            do { try store.insertQuotaSample(sample, pruningBefore: cutoff) } catch { log(Self.quotaSamplesWriteFailedMessage) }
+        }
+        return quotaSamples.burn(now: now)
     }
 
     /// What `claude agents` alone can tell, logged between the last state and this one (source claude agents):

@@ -141,7 +141,40 @@ public final class UsageStore: @unchecked Sendable {
         return try rows.map { try JSONDecoder().decode(ProviderLimits.self, from: Data($0.utf8)) }
     }
 
+    // MARK: Quota samples
+
+    /// Stores `sample`, then drops every sample older than `cutoff`, in one transaction.
+    public func insertQuotaSample(_ sample: QuotaSample, pruningBefore cutoff: Date) throws {
+        try queue.sync {
+            try connection.transaction {
+                try connection.run(
+                    UsageStoreSQL.insertQuotaSample,
+                    [.text(sample.provider.rawValue), .text(sample.window.rawValue), .real(sample.usedPercent),
+                     .real(sample.observedAt.timeIntervalSince1970)]
+                )
+                try connection.run(UsageStoreSQL.pruneQuotaSamples, [.real(cutoff.timeIntervalSince1970)])
+            }
+        }
+    }
+
+    /// Every stored sample observed at or after `since`, oldest first. A row of an unknown provider or window is skipped.
+    public func quotaSamples(since: Date) throws -> [QuotaSample] {
+        let rows = try queue.sync {
+            try connection.query(UsageStoreSQL.selectQuotaSamples, [.real(since.timeIntervalSince1970)], row: Self.quotaSample)
+        }
+        return rows.compactMap { $0 }
+    }
+
     // MARK: Row mapping
+
+    private static func quotaSample(_ row: SQLiteConnection.Row) -> QuotaSample? {
+        guard let provider = Provider(rawValue: row.text(0)), let window = LimitWindowKind(rawValue: row.text(1)) else {
+            return nil
+        }
+        return QuotaSample(
+            provider: provider, window: window, usedPercent: row.real(2), observedAt: Date(timeIntervalSince1970: row.real(3))
+        )
+    }
 
     private struct Entry {
         let provider: Provider

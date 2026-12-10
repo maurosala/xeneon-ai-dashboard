@@ -166,6 +166,64 @@ private func codexHookLine(_ event: String, at date: Date, extra: String = "") -
         #expect(state.limits[.claude]?.fiveHour == .official(18, resetsAt: resetsAt))
     }
 
+    @Test func officialReadingsBecomeBurn() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let first = now.addingTimeInterval(-600)
+        let resetsAt = now.addingTimeInterval(3600)
+        func reading(_ percent: Double, at date: Date) -> ProviderLimits {
+            ProviderLimits(
+                provider: .claude, fiveHour: LimitWindow(usedPercent: percent, windowMinutes: 300, resetsAt: resetsAt),
+                weekly: nil, observedAt: date
+            )
+        }
+
+        _ = try await engine.storeLimits(reading(10, at: first), now: first)
+        let state = try await engine.storeLimits(reading(20, at: now), now: now)
+
+        #expect(state.burn[.claude]?[.fiveHour]?.current != nil)
+        #expect(state.burn[.claude]?[.weekly]?.current == nil)
+    }
+
+    @Test func estimatedReadingAddsNoSample() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let engine = box.makeEngine(store: store)
+        let observed = now.addingTimeInterval(-AppConstants.staleLimitsAge - 60)
+        let limits = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 30, windowMinutes: 300, resetsAt: now.addingTimeInterval(3600)),
+            weekly: nil, observedAt: observed
+        )
+
+        let state = try await engine.storeLimits(limits, now: now)
+
+        #expect(state.limits[.claude]?.fiveHour == .estimated(30, resetsAt: now.addingTimeInterval(3600)))
+        #expect(state.burn[.claude]?[.fiveHour]?.current == nil)
+        #expect(try store.quotaSamples(since: .distantPast).isEmpty)
+    }
+
+    @Test func storedSamplesLoadAtOpenAndFeedBurn() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let store = try UsageStore(inMemory: ())
+        let resetsAt = now.addingTimeInterval(3600)
+        try store.insertQuotaSample(
+            QuotaSample(provider: .claude, window: .fiveHour, usedPercent: 10, observedAt: now.addingTimeInterval(-600)),
+            pruningBefore: .distantPast
+        )
+        let engine = box.makeEngine(store: store)
+        let limits = ProviderLimits(
+            provider: .claude, fiveHour: LimitWindow(usedPercent: 20, windowMinutes: 300, resetsAt: resetsAt),
+            weekly: nil, observedAt: now
+        )
+
+        let state = try await engine.storeLimits(limits, now: now)
+
+        #expect(state.burn[.claude]?[.fiveHour]?.current != nil)
+    }
+
     @Test func apiReadingWinsOverOlderStatusLineFile() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

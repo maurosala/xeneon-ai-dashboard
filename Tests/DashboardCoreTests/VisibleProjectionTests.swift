@@ -106,3 +106,10 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     #expect(VisibleProjection.project(state, visible: [.codex]).sessionTokensToday == ["codex:b": 7])
     #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)).sessionTokensToday == state.sessionTokensToday)
 }
+
+@Test func hiddenProviderLosesItsBurn() {
+    let burn = QuotaBurn(current: 4, buckets: [])
+    let withBurn = mixed.withBurn([.claude: [.fiveHour: burn], .codex: [.weekly: burn]])
+    let projected = VisibleProjection.project(withBurn, visible: [.claude])
+    #expect(projected.burn == [.claude: [.fiveHour: burn]])
+}
