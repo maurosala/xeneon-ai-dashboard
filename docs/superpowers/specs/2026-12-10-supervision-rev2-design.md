@@ -133,13 +133,18 @@ Funzione pura che classifica ogni sessione visibile:
 - **Come nasce.** Dal confronto tra lo stato precedente e quello nuovo, a ogni ricostruzione dell'engine:
   - un cambio di stato produce una riga principale;
   - un cambio di `lastAction` mentre la sessione è al lavoro produce una riga secondaria, con attention low. Lo stesso strumento ripetuto non ne produce.
-- **Fonte.** Viene dalla provenienza già nota della sessione: hook, rollout, app-server, `claude agents`, CLI Antigravity.
+- **Fonte.** Nel codice, gli stati delle sessioni nascono solo da due vie. Gli eventi ingeriti, cioè gli hook dei tre provider e i log di sessione, danno la fonte `HOOKS`. Il merge di `claude agents` dà la fonte `CLAUDE AGENTS`. App-server Codex e CLI Antigravity danno solo titoli e quote, non stati, quindi non producono eventi.
 - **Limiti e memoria:**
   - si tengono al massimo 200 eventi, i più vecchi escono per primi;
   - tutto in memoria, nessun file nuovo.
-- **All'avvio (deciso con Mauro):** l'engine rilegge già la finestra recente di `hook-events.jsonl` per ricostruire le sessioni. Gli eventi dello stream nascono da quella stessa rilettura, con i timestamp reali, quindi la cronologia degli hook (Claude, Codex, Antigravity) torna subito. Si confrontano gli stati evento per evento, non solo l'ultimo stato.
+- **All'avvio (deciso con Mauro):** l'ingestione riprende dall'offset salvato in SQLite. Per questo non rilegge il registro: le sessioni si ripristinano da `sessions.json`. Lo stream si ricostruisce con un'unica lettura, all'avvio, delle ultime righe di `hook-events.jsonl`:
+  - al massimo `AppConstants.activityReplayBytes` = 512 KB;
+  - anche il file ruotato, se la coda è corta;
+  - limitata alla finestra di 24 h;
+  - con il parser degli hook esistente;
+  - passata a una macchina a stati temporanea, i cui cambi di stato evento per evento diventano gli eventi dello stream con i timestamp reali.
 
-  Le sessioni che vengono solo da app-server o da `claude agents` non hanno storia: per loro lo stream parte dal primo cambio osservato dopo l'avvio. Nessun nuovo file e nessuna nuova lettura.
+  È lo stesso file che l'app già legge. Non nasce nessun file nuovo, e il registro contiene solo i campi già tenuti oggi. Le sessioni che vengono solo da `claude agents` non hanno storia: per loro lo stream parte dal primo cambio osservato dopo l'avvio.
 - **Privacy.** Solo stato, nome dello strumento, tipo di errore e titolo della sessione. Mai testi di richieste, prompt o risposte.
 - **Interfaccia:**
   - sezione `RECENT ACTIVITY` sotto l'elenco nella colonna centrale, con lo spazio verticale che avanza;
