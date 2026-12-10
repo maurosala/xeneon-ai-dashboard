@@ -13,14 +13,23 @@ final class SQLiteConnection {
     private var handle: OpaquePointer?
 
     init(path: String) throws {
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE
-        guard sqlite3_open_v2(path, &handle, flags, nil) == SQLITE_OK else {
+        try open(path, flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, busyTimeout: UsageStoreSQL.busyTimeoutMilliseconds)
+    }
+
+    /// A read-only connection to a `file:` URI (its query, such as `?mode=ro`, says how): never writes, never creates
+    /// the database.
+    init(readOnlyURI uri: String, busyTimeout: Int32) throws {
+        try open(uri, flags: SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, busyTimeout: busyTimeout)
+    }
+
+    private func open(_ filename: String, flags: Int32, busyTimeout: Int32) throws {
+        guard sqlite3_open_v2(filename, &handle, flags, nil) == SQLITE_OK else {
             let error = Self.error(of: handle, fallbackCode: SQLITE_CANTOPEN)
             sqlite3_close(handle)
             handle = nil
             throw error
         }
-        sqlite3_busy_timeout(handle, UsageStoreSQL.busyTimeoutMilliseconds)
+        sqlite3_busy_timeout(handle, busyTimeout)
     }
 
     deinit { sqlite3_close(handle) }

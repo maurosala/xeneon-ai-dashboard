@@ -35,9 +35,16 @@ extension SessionSnapshot {
         if case .stale = freshness { true } else { false }
     }
 
-    /// Row and detail title: the session name (`claude agents`), else the project folder, else the session id.
+    /// Row and detail title: the session name (`claude agents`, the Codex thread name, the Antigravity conversation
+    /// title), else the project folder, else "Conversazione" and the id's first six hex digits (an id without any is
+    /// shown as it is).
     public var title: String {
-        [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? sessionId
+        [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? fallbackTitle
+    }
+
+    private var fallbackTitle: String {
+        let digits = String(sessionId.filter(\.isHexDigit).prefix(SessionTitleCopy.fallbackIdDigits))
+        return digits.isEmpty ? sessionId : "\(SessionTitleCopy.fallbackPrefix) \(digits)"
     }
 
     /// The tool a permission request is about, when the hook gave one (the last tool started: a tool name such as

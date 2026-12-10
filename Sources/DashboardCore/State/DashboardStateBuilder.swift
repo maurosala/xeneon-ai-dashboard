@@ -1,6 +1,7 @@
 import Foundation
 
-/// Builds the `DashboardState` from session snapshots and the archive figures. The rules are pure (`build(sessions:
+/// Builds the `DashboardState` from session snapshots (named and filtered by `SessionTitles`) and the archive
+/// figures. The rules are pure (`build(sessions:
 /// figures:now:)`, `display(for:observedAt:recentEffectiveTokens:now:)`); `build(sessions:now:)` reads the archive.
 public struct DashboardStateBuilder: Sendable {
     public let store: UsageStore
@@ -19,7 +20,7 @@ public struct DashboardStateBuilder: Sendable {
 
     public static func build(
         sessions: [SessionSnapshot], figures: ArchiveFigures, now: Date, integrations: [Provider: IntegrationStatus] = [:],
-        disabledSources: Set<QuotaSource> = []
+        disabledSources: Set<QuotaSource> = [], titles: SessionTitles = .none
     ) -> DashboardState {
         var limits: [Provider: ProviderLimitDisplay] = [:]
         for provider in Provider.allCases {
@@ -29,7 +30,7 @@ public struct DashboardStateBuilder: Sendable {
         }
         return DashboardState(
             limits: limits,
-            sessions: sessions.sorted(by: SessionSnapshot.isOrderedBefore),
+            sessions: SessionTitling.apply(titles, to: sessions).sorted(by: SessionSnapshot.isOrderedBefore),
             daily: figures.daily,
             todayTotal: figures.daily.last?.byProvider.values.reduce(0, +) ?? 0,
             topProjectsToday: figures.topProjectsToday,

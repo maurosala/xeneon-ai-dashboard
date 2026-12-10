@@ -1,0 +1,34 @@
+import Foundation
+import SQLite3
+
+/// Antigravity's `conversation_summaries.db` (undocumented, observed on Antigravity 2.39): location, the only columns
+/// read and how it is opened. Never `preview`, `raw_summary` or the FTS table: they hold prompt text.
+enum AntigravitySummariesKeys {
+    /// Relative to the home directory.
+    static let databasePath = ".gemini/antigravity/conversation_summaries.db"
+    /// Test-only override, read by `SourcePaths.resolved(environment:)`.
+    static let databaseEnvironmentKey = "EDGE_DASHBOARD_ANTIGRAVITY_SUMMARIES"
+
+    /// Read-only URI query first; a DB in WAL mode without `-shm` cannot be opened that way (a read-only connection
+    /// cannot create it: SQLITE_CANTOPEN), so it is read again as immutable, which creates nothing.
+    static let readOnlyQuery = "?mode=ro"
+    static let immutableQuery = "?immutable=1"
+    static let cantOpenCode = SQLITE_CANTOPEN
+    /// Short: the read runs inside the engine, and a busy DB is simply read again at the next refresh.
+    static let busyTimeoutMilliseconds: Int32 = 200
+
+    /// Column order of `selectSummaries`' rows.
+    static let idColumn: Int32 = 0
+    static let titleColumn: Int32 = 1
+    static let nestingDepthColumn: Int32 = 2
+    static let parentColumn: Int32 = 3
+
+    /// Followed by one `?` per id, comma separated, and `)`.
+    static let selectSummariesPrefix = """
+        SELECT conversation_id, title, nesting_depth, parent_conversation_id FROM conversation_summaries \
+        WHERE conversation_id IN (
+        """
+    static let selectSummariesSuffix = ")"
+    static let parameter = "?"
+    static let parameterSeparator = ","
+}

@@ -23,6 +23,10 @@ import Foundation
 ///   which is merged with the hook sessions at every state (`ClaudeSessionMerger`). The view is saved apart, to
 ///   `paths.claudeAgentsState` (`ClaudeAgentsRecord`), whenever its sessions change; `sessions.json` keeps its format,
 ///   so old files load as before and a missing agents file is an empty view.
+/// - Session titles (`SessionTitles`): Codex thread names arrive through `applyCodexThreadNames(_:now:)`; Antigravity
+///   titles and subagent links are read from the summaries DB (`AntigravitySummaryReader`) after each pass, only for
+///   the conversations seen and still untitled. Both are kept in memory for the sessions the state machine still
+///   holds, so they stay bounded; subagent conversations are hidden from the state (never from collection).
 /// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents`, by
 ///   the last Codex app-server read (`applyCodexQuota(_:now:)`) and by `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
@@ -37,6 +41,11 @@ public actor DashboardEngine {
     /// In memory only: a successful read that changed nothing is not saved.
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
+    private let summaryReader: AntigravitySummaryReader?
+    /// By conversation id, for the Antigravity sessions the state machine holds.
+    private var antigravitySummaries: [String: AntigravityConversationSummary] = [:]
+    /// By thread id (the hook `session_id`), for the Codex sessions the state machine holds.
+    private var codexThreadNames: [String: String] = [:]
     private var ingestionError: String?
     private var disabledSources: Set<QuotaSource> = []
     private var passesInFlight = 0
@@ -66,6 +75,7 @@ public actor DashboardEngine {
         sessions = JSONStateFile.load(SessionStateMachine.self, from: paths.sessionState, log: log) ?? SessionStateMachine()
         claudeAgents = Self.loadClaudeAgents(from: paths.claudeAgentsState, log: log)
         claudeAgentsReceivedAt = claudeAgents.lastReceivedAt
+        summaryReader = paths.antigravitySummaries.map(AntigravitySummaryReader.init(url:))
     }
 
     /// Opens (creating it if needed) the archive in `paths.dataDir`.
@@ -133,6 +143,16 @@ public actor DashboardEngine {
         return try rebuild(now: now)
     }
 
+    /// Folds Codex thread names (`CodexQuotaService`): a name shows as the session's title, `nil` (or a blank one)
+    /// takes it away.
+    public func applyCodexThreadNames(_ names: [CodexThreadName], now: Date) throws -> DashboardState {
+        for thread in names {
+            let name = thread.name?.trimmingCharacters(in: .whitespaces) ?? ""
+            codexThreadNames[thread.threadId] = name.isEmpty ? nil : name
+        }
+        return try rebuild(now: now)
+    }
+
     /// Reports a status found outside the engine (e.g. `notInstalled` when no `claude` binary is found).
     /// Shown from the next state on.
     public func setIntegrationStatus(_ status: IntegrationStatus, for provider: Provider) {
@@ -153,8 +173,9 @@ public actor DashboardEngine {
         let withData = Self.providersWithData(figures: figures, sessions: hookSessions)
         let integrations = IntegrationStatus.defaults(providersWithData: withData)
             .merging(reportedIntegrations) { _, reported in reported }
+        let titles = SessionTitling.titles(codexNames: codexThreadNames, antigravity: antigravitySummaries)
         return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
-                                          disabledSources: disabledSources)
+                                          disabledSources: disabledSources, titles: titles)
             .withIngestionError(ingestionError)
     }
 
@@ -187,6 +208,19 @@ public actor DashboardEngine {
         sessions.prune(at: now)
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         record(pass.changes)
+        refreshTitles(now: now)
+    }
+
+    /// Keeps the titles of the sessions the machine still holds, then reads the Antigravity summaries of the
+    /// conversations seen and still untitled (a title appears a few seconds after the conversation starts).
+    private func refreshTitles(now: Date) {
+        let held = sessions.snapshots(at: now)
+        let heldIds = Set(held.map(\.sessionId))
+        codexThreadNames = codexThreadNames.filter { heldIds.contains($0.key) }
+        antigravitySummaries = antigravitySummaries.filter { heldIds.contains($0.key) }
+        guard let summaryReader else { return }
+        let ids = SessionTitling.antigravityLookupIds(sessions: held, known: antigravitySummaries)
+        antigravitySummaries.merge(summaryReader.summaries(for: ids)) { _, read in read }
     }
 
     /// Nothing cached and no pass writing the archive: it is consistent, so its figures are read now, to be shown

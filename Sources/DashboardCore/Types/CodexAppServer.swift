@@ -87,3 +87,15 @@ public struct CodexRateLimitsSnapshot: Equatable, Sendable {
         return LimitWindow(usedPercent: Double(window.usedPercent), windowMinutes: minutes, resetsAt: resetsAt)
     }
 }
+
+/// A Codex thread's name (`thread/read` result, `thread/name/updated` notification); `nil` when it has none. The hook
+/// `session_id` is the thread id.
+public struct CodexThreadName: Equatable, Sendable {
+    public let threadId: String
+    public let name: String?
+
+    public init(threadId: String, name: String?) {
+        self.threadId = threadId
+        self.name = name
+    }
+}
