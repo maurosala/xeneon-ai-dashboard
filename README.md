@@ -53,18 +53,18 @@ L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-i
 brew tap maurosala/edge-dashboard https://github.com/maurosala/xeneon-ai-dashboard
 brew trust maurosala/edge-dashboard
 brew install --cask edge-dashboard
-edge-dashboard-hook install
+edge-dashboard-hook setup
 ```
 
 Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `edge-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
 
-`edge-dashboard-hook install` collega la dashboard a Claude Code (vedi [Cosa modifica in Claude Code](#cosa-modifica-in-claude-code)); il cask non tocca `settings.json` da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`.
+`edge-dashboard-hook setup` collega la dashboard a Claude Code e a Codex: mostra le modifiche a `~/.claude/settings.json` e `~/.codex/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `edge-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
 
 Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
 
-Disinstallare: **prima** `edge-dashboard-hook uninstall`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log.
+Disinstallare: **prima** `edge-dashboard-hook teardown`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log.
 
-Se l'avevi installata con `scripts/install.sh`, disinstallala prima con `scripts/uninstall.sh`: le due installazioni usano lo stesso LaunchAgent.
+Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.edge-dashboard`) e si contenderebbero l'avvio.
 
 ## Installare dal sorgente
 
@@ -78,6 +78,8 @@ Lo script, nell'ordine:
 2. copia l'app in `~/Applications/EdgeDashboard.app`;
 3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Esci" no);
 4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
+
+Lo script collega solo Claude Code (con `edge-dashboard-hook install`). Per Codex esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` e approva gli hook con `/hooks` in Codex.
 
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
 Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
@@ -220,7 +222,7 @@ Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal pro
 
 - L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
 - Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime JPEG elencate in Schermate (animazioni ferme su una fase fissa, quindi riproducibili). Non scrive nelle preferenze dell'app.
-- Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (reinstalla dopo aver spostato l'app).
+- Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (dopo aver spostato l'app rilancia `edge-dashboard-hook setup` dalla nuova posizione: aggiorna il percorso in `settings.json` e in `hooks.json` di Codex).
 
 ## Limiti noti
 

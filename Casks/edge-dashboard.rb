@@ -65,12 +65,14 @@ cask "edge-dashboard" do
   ]
 
   caveats <<~EOS
-    Per collegare la dashboard a Claude Code (hook e status line in ~/.claude/settings.json,
-    con backup in settings.json.edge-dashboard.bak):
-      edge-dashboard-hook install
+    Per collegare la dashboard a Claude Code e a Codex:
+      edge-dashboard-hook setup
 
-    Prima di disinstallare, ripristina settings.json, altrimenti punta a un binario che non esiste piu':
-      edge-dashboard-hook uninstall
+    Mostra le modifiche a ~/.claude/settings.json e ~/.codex/hooks.json e chiede conferma prima di scriverle.
+    Poi apri Codex ed esegui /hooks per approvare i suoi hook.
+
+    Prima di disinstallare togli gli hook, altrimenti Claude Code e Codex puntano a un binario che non esiste piu':
+      edge-dashboard-hook teardown
       brew uninstall --cask edge-dashboard
   EOS
 end
