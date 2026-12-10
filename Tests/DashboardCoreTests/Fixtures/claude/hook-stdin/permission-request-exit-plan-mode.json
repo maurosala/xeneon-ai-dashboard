@@ -1,0 +1,1 @@
+{"session_id":"33333333-cccc-4ddd-8eee-000000000003","transcript_path":"/Users/example/.claude/projects/p/t.jsonl","cwd":"/Users/example/dev/project-a","permission_mode":"default","hook_event_name":"PermissionRequest","tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan\n\n1. Add the parser\n2. Add the tests","planFilePath":"/Users/example/.claude/plans/plan.md"}}

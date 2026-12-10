@@ -85,6 +85,9 @@ public enum AppConstants {
     /// Longest hook stdin the relay reads; a longer one is recorded with an empty payload.
     public static let hookStdinLimit = 1024 * 1024
 
+    /// Request texts the app keeps in memory (`PendingRequestStore`); over it, the oldest go.
+    public static let pendingRequestCap = 64
+
     // `codex app-server` connection (seconds, bytes)
     public static let codexRequestTimeout: TimeInterval = 15
     /// Longest stdout line taken from the server; a longer one is dropped as `lineTooLong`.

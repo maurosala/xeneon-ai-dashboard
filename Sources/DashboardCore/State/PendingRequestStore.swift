@@ -1,0 +1,72 @@
+import Foundation
+
+/// The request texts the app holds in memory, one per session, and when each session last resolved one. Never
+/// `Codable`: request text never reaches a file. `DashboardEngine` feeds it with the relay's socket texts
+/// (`insert`) and the session events (`apply`).
+public struct PendingRequestStore: Equatable, Sendable {
+    private var requests: [SessionSnapshot.ID: RequestText] = [:]
+    /// When an event last resolved the session's request; a text observed before it is stale.
+    private var resolvedAt: [SessionSnapshot.ID: Date] = [:]
+
+    public init() {}
+
+    public var count: Int { requests.count }
+
+    public mutating func insert(_ request: RequestText) {
+        let key = request.sessionKey
+        if let resolved = resolvedAt[key], request.observedAt <= resolved { return }
+        if request.kind == .notification, let current = requests[key], current.kind.isRequest { return }
+        requests[key] = request
+    }
+
+    /// A main-session event that moves the session past its request removes the text (Ruling R11: a subagent's
+    /// never does).
+    public mutating func apply(_ event: SessionEvent) {
+        guard !event.isFromSubagent, event.kind.resolvesRequest else { return }
+        let key = "\(event.provider.rawValue):\(event.sessionId)"
+        if let request = requests[key], event.timestamp > request.observedAt { requests[key] = nil }
+        resolvedAt[key] = max(event.timestamp, resolvedAt[key] ?? .distantPast)
+    }
+
+    public mutating func prune(at now: Date) {
+        requests = requests.filter { now.timeIntervalSince($0.value.observedAt) < $0.value.kind.expiry }
+        resolvedAt = resolvedAt.filter { now.timeIntervalSince($0.value) < AppConstants.recentSessionWindow }
+        let excess = requests.count - AppConstants.pendingRequestCap
+        if excess > 0 {
+            for key in requests.sorted(by: { $0.value.observedAt < $1.value.observedAt }).prefix(excess).map(\.key) {
+                requests[key] = nil
+            }
+        }
+    }
+
+    /// The text to show for each session: a request while it waits, a failure while it is failed.
+    public func shown(for sessions: [SessionSnapshot]) -> [SessionSnapshot.ID: RequestText] {
+        var shown: [SessionSnapshot.ID: RequestText] = [:]
+        for session in sessions {
+            guard let request = requests[session.id] else { continue }
+            if request.kind == .failure ? session.state.isFailed : session.state.isWaiting { shown[session.id] = request }
+        }
+        return shown
+    }
+}
+
+private extension RequestText.Kind {
+    var isRequest: Bool { self != .notification && self != .failure }
+
+    var expiry: TimeInterval { self == .failure ? AppConstants.finishedWaitExpiry : AppConstants.blockedWaitExpiry }
+}
+
+private extension SessionEvent.Kind {
+    var resolvesRequest: Bool {
+        switch self {
+        case .promptSubmitted, .toolStarted, .stopped, .interrupted, .failed, .started, .ended: true
+        case .heartbeat, .notification: false
+        }
+    }
+}
+
+private extension SessionState {
+    var isFailed: Bool {
+        if case .failed = self { true } else { false }
+    }
+}

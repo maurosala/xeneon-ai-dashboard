@@ -11,8 +11,12 @@ public enum ClaudeHookKeys {
 
     // Notification types (`notification_type`) that change a session; every other type is ignored
     public static let permissionPromptNotification = "permission_prompt"
-    public static let questionNotifications: Set<String> = ["idle_prompt", "agent_needs_input"]
+    public static let agentNeedsInputNotification = "agent_needs_input"
+    public static let questionNotifications: Set<String> = ["idle_prompt", agentNeedsInputNotification]
     public static let dialogNotifications: Set<String> = ["elicitation_dialog", "elicitation_url_dialog"]
+    /// Notification types whose message is kept as request text (a notification with no type is kept too).
+    public static let requestNotifications: Set<String> =
+        dialogNotifications.union([permissionPromptNotification, agentNeedsInputNotification])
 
     // settings.json: group and handler keys
     public static let matcher = "matcher"
