@@ -23,7 +23,7 @@ struct RequestTextFacts: View {
                 DetailFact(label: Copy.factMessage, scale: scale) { Text(message).lineLimit(nil).truncationMode(.tail) }
             }
         case .failure:
-            FailureFact(text: text, scale: scale)
+            FailureFact(kind: text.failure, details: text.text, scale: scale)
         }
     }
 }
@@ -103,17 +103,19 @@ private struct PermissionFacts: View {
     }
 }
 
-/// "ERROR": the category of the API error that ended the turn, then its details when Claude gave them.
+/// "ERROR": the category of the API error that ended the turn ("Unknown error" without one), then its details when
+/// Claude gave them.
 struct FailureFact: View {
-    let text: RequestText
+    let kind: StopFailureKind?
+    let details: String?
     let scale: CGFloat
 
     var body: some View {
         DetailFact(label: Copy.factError, scale: scale) {
             VStack(alignment: .leading, spacing: Theme.Detail.optionGap * scale) {
-                Text(Copy.stopFailure(text.failure ?? .unknown))
+                Text(Copy.stopFailure(kind ?? .unknown))
                     .foregroundStyle(Theme.Palette.error)
-                if let details = text.text {
+                if let details {
                     Text(details).truncationMode(.tail)
                 }
             }

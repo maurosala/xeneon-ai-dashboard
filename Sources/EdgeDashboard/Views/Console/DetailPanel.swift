@@ -45,12 +45,9 @@ struct DetailPanel: View {
                 scale: scale
             )
         case .session(let session):
-            SessionDetail(
-                session: session, request: zones.state.requests[session.id], now: zones.now, actions: zones.actions,
-                scale: scale
-            )
+            SessionDetail(session: session, state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
         case .overview:
-            OverviewPlaceholder(state: zones.state, scale: scale)
+            OverviewDetail(state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
         case .statistics:
             StatisticsDetail(state: zones.state, scale: scale)
         case .noProviders:
@@ -131,23 +128,5 @@ private struct DetailHeaderBar: View {
             Button(action: action) { Image(systemName: Theme.Symbol.close) }
                 .accessibilityLabel(Copy.closeDetail)
         }
-    }
-}
-
-/// The overview until its full detail exists: "— SYSTEM OPERATIONAL // 2 WORKING · 1 READY", on the projected state.
-private struct OverviewPlaceholder: View {
-    let state: DashboardState
-    let scale: CGFloat
-
-    var body: some View {
-        let live = SessionGroups.liveCounts(of: state.sessions)
-        SectionLabel(
-            title: Copy.systemOperational,
-            counts: [
-                LabelCount(text: Copy.sessionCount(SessionCount(.working, live.working)), tone: .plain),
-                LabelCount(text: Copy.sessionCount(SessionCount(.ready, live.ready)), tone: .ready),
-            ],
-            scale: scale
-        )
     }
 }

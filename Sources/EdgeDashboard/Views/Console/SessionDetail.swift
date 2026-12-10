@@ -1,13 +1,15 @@
 import SwiftUI
 import DashboardCore
 
-/// Any session that is not a request (working, ready, idle, failed, not updated): its state and time in it, the API
-/// error that ended a failed Claude turn (`FailureFact`, when the relay sent it), the last action, the folder, the
-/// process (pid and start) when known, the session name when it differs from the title, and "Open in app".
+/// Any session that is not a request (design §4), by its state: working (P3) shows the last operation; a ready answer
+/// (P2) its completion time and "READ ANSWER" (no preview of the answer); an error (P1) its category
+/// (`StopFailureKind`, with the details when the Claude relay sent them) and its time. Then, for all of them, this
+/// session's tokens of today when it has some, its RECENT ACTIVITY and the collapsed TECHNICAL section (process,
+/// folder, liveness). The middle scrolls when it overflows; "OPEN SESSION" stays at the bottom.
 struct SessionDetail: View {
     let session: SessionSnapshot
-    /// The request text kept in memory (`DashboardState.requests`): only a failure is shown here.
-    let request: RequestText?
+    /// Projected (`VisibleProjection`): the request texts, the tokens of today and the Activity Stream.
+    let state: DashboardState
     let now: Date
     let actions: ConsoleActions
     let scale: CGFloat
@@ -16,24 +18,59 @@ struct SessionDetail: View {
         VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
             DetailTitle(session: session, scale: scale)
             DetailStateLine(session: session, now: now, scale: scale)
-            VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
-                if let request, request.kind == .failure { FailureFact(text: request, scale: scale) }
-                if let action = session.lastAction {
-                    DetailFact(label: Copy.factLastAction, text: action, scale: scale)
-                }
-                if let cwd = session.cwd { DetailFact(label: Copy.factFolder, text: cwd, scale: scale) }
-                if let pid = session.openablePID {
-                    DetailFact(
-                        label: Copy.factProcess,
-                        text: Copy.process(pid: pid, startedAt: session.processStartedAt, now: now), scale: scale
+            ZoneScroll {
+                VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
+                    VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
+                        stateFacts
+                        if let tokens = state.sessionTokensToday[session.id] {
+                            DetailFact(
+                                label: Copy.factSessionTokens, text: TokenFormatter.compact(tokens), scale: scale
+                            )
+                        }
+                    }
+                    DetailRecentActivity(
+                        events: state.recentActivity(of: session.id), sessions: state.sessions, namesSessions: false,
+                        now: now, actions: actions, scale: scale
                     )
+                    TechnicalSection(session: session, now: now, scale: scale)
                 }
-                if let name = session.name, name != session.title {
-                    DetailFact(label: Copy.factName, text: name, scale: scale)
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer(minLength: 0)
-            OpenInAppButton(pid: session.openablePID, actions: actions, scale: scale)
+            OpenSessionButton(
+                title: session.state.statusKind == .ready ? Copy.readAnswer : Copy.openSession,
+                pid: session.openablePID, actions: actions, scale: scale
+            )
         }
+    }
+
+    @ViewBuilder
+    private var stateFacts: some View {
+        switch session.state.statusKind {
+        case .ready:
+            DetailFact(label: Copy.factCompleted, text: clockTime(session.state.since), scale: scale)
+        case .failed:
+            failure
+            DetailFact(label: Copy.factFailed, text: clockTime(session.state.since), scale: scale)
+        default:
+            if let action = session.lastAction {
+                DetailFact(label: Copy.factLastAction, text: action, scale: scale)
+            }
+        }
+    }
+
+    /// "ERROR": the category from the relay's text or the stream, with the relay's details. Without either, the
+    /// state line's ERROR says it all.
+    @ViewBuilder
+    private var failure: some View {
+        let text = state.requests[session.id].flatMap { $0.kind == .failure ? $0 : nil }
+        let kind = state.failureKind(of: session.id)
+        if text != nil || kind != nil {
+            FailureFact(kind: kind, details: text?.text, scale: scale)
+        }
+    }
+
+    /// "14:58", "yesterday 23:40", "30/11 14:07".
+    private func clockTime(_ date: Date) -> String {
+        QuotaFreshnessFormatter.stamp(observedAt: date, now: now)
     }
 }

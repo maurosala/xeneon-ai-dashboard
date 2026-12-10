@@ -29,7 +29,12 @@ extension PreviewData {
     static let failureID = "claude:nightly-report"
     /// The working session the single-column detail snapshot shows.
     static let workingID = "claude:tacticalwasp.com"
-    /// The host app the snapshots offer for every live pid ("Open in app · Terminal").
+    /// The ready answer and the recent Codex error (`alertSessions`) the detail snapshots pin.
+    static let readyID = "claude:proqot.com"
+    static let recentErrorID = "codex:ledger-sync"
+    /// Today's tokens of two sessions ("SESSION TOKENS TODAY"); the others have none, so their detail shows no line.
+    static let sessionTokensToday: [SessionSnapshot.ID: Int] = [workingID: 182_400, readyID: 640_000]
+    /// The host app the snapshots offer for every live pid ("OPEN SESSION · Terminal").
     private static let hostName = "Terminal"
 
     /// The snapshots show Standard; their controls do nothing.
@@ -75,9 +80,13 @@ extension PreviewData {
     }
 
     /// The Activity Stream of the sample, newest first: the requests, the ready answer and the working sessions as they
-    /// arrived, two tool changes (dimmed), the rate-limit error, a session that ended, and the end of a session no
-    /// longer listed (an inert row, titled by its project).
+    /// arrived, tool changes (dimmed; the working Claude session's last five events fill its RECENT ACTIVITY), the
+    /// rate-limit error, a session that ended, and the end of a session no longer listed (an inert row, titled by its
+    /// project).
     static let activity: [ActivityEvent] = [
+        event(.claude, "tacticalwasp.com", .toolChanged("WebSearch"), ago(20)),
+        event(.claude, "tacticalwasp.com", .toolChanged("WebFetch"), ago(35)),
+        event(.claude, "tacticalwasp.com", .toolChanged("Read"), ago(50)),
         event(.claude, "tacticalwasp.com", .startedWorking, ago(minute)),
         event(
             .antigravity, "1c4e8b20-5d3f-4a6e-9b71-0e2f3a4b5c6d", .needsAnswer(.question), ago(2 * minute), project: ""
@@ -90,10 +99,15 @@ extension PreviewData {
         event(.antigravity, "7a2d9e04-3b1c-4f8a-a6d5-2c9e0f1b3a47", .startedWorking, ago(5 * minute), project: ""),
         event(.claude, "worker.zero-parser", .needsApproval(.permission, tool: "Bash"), ago(6 * minute)),
         event(.claude, "worker.zero-parser", .toolChanged("Read"), ago(6 * minute + 30)),
+        event(.claude, "tacticalwasp.com", .answerReady, ago(9 * minute)),
         event(.claude, "nightly-report", .failed(.rateLimit), ago(25 * minute)),
         event(.claude, "edge-dashboard", .ended, ago(40 * minute)),
         event(.codex, "invoice-cleanup", .ended, ago(52 * minute)),
     ]
+
+    /// The stream of `alertSessions`: the sample's, with the Codex run failing (no category: Codex gives none).
+    static let alertActivity = (activity + [event(.codex, "ledger-sync", .failed(nil), ago(4 * minute))])
+        .sorted { $0.at > $1.at }
 
     /// What the Claude relay sent for the sample sessions (memory only in the app): the permission's `npm test`, two
     /// questions (one with several answers allowed), a plan longer than `Theme.Detail.planLines`, and the

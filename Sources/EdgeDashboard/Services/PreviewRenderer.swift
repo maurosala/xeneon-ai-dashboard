@@ -47,7 +47,7 @@ enum PreviewRenderer {
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
             .environment(\.stopsMotion, variant.stopsMotion)
             .environment(\.isSnapshot, true)
-            .defaultAppStorage(appStorage(expandsInactiveGroup: variant.expandsInactiveGroup))
+            .defaultAppStorage(appStorage(variant))
             .frame(width: variant.size.width, height: variant.size.height)
         let renderer = ImageRenderer(content: view)
         renderer.scale = PreviewSettings.displayScale
@@ -61,9 +61,12 @@ enum PreviewRenderer {
     }
 
     /// Registered values only (the volatile registration domain): nothing is written to any defaults domain.
-    private static func appStorage(expandsInactiveGroup: Bool) -> UserDefaults {
+    private static func appStorage(_ variant: PreviewVariant) -> UserDefaults {
         let store = UserDefaults(suiteName: PreviewSettings.appStorageSuite) ?? .standard
-        store.register(defaults: [ConsolePreferencesKeys.inactiveGroupExpanded: expandsInactiveGroup])
+        store.register(defaults: [
+            ConsolePreferencesKeys.inactiveGroupExpanded: variant.expandsInactiveGroup,
+            ConsolePreferencesKeys.technicalExpanded: variant.expandsTechnical,
+        ])
         return store
     }
 

@@ -60,7 +60,7 @@ extension SessionSnapshot {
         return lastAction
     }
 
-    /// The pid to look up the host app from ("Open in app"); none once the process ended.
+    /// The pid to look up the host app from ("OPEN SESSION"); none once the process ended.
     public var openablePID: Int32? {
         switch liveness {
         case .noProcess: nil

@@ -51,19 +51,11 @@ struct ActivityZone: View {
         }
     }
 
-    @ViewBuilder
     private func row(_ event: ActivityEvent, session: SessionSnapshot?) -> some View {
-        let line = ActivityRow(
-            event: event, session: session, now: zones.now,
-            titleMaxWidth: width * Theme.Activity.titleMaxShare, scale: scale
+        PinnableActivityRow(
+            event: event, session: session, now: zones.now, titleMaxWidth: width * Theme.Activity.titleMaxShare,
+            actions: zones.actions, scale: scale
         )
-        if let session {
-            Button { zones.actions.pinSession(session.id) } label: { line }
-                .buttonStyle(.plain)
-                .accessibilityHint(Copy.showSessionHint)
-        } else {
-            line
-        }
     }
 
     private func save(_ isExpanded: Bool) {

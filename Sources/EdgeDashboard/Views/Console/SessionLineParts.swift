@@ -27,15 +27,16 @@ struct StateDiamond: View {
     }
 }
 
-/// "WAITING FOR APPROVAL": the state, always written, in its colour.
+/// "WAITING FOR APPROVAL": the state, always written, in its colour; `text` replaces the state's name.
 struct StateText: View {
     let kind: SessionStatusKind
+    var text: String?
     var size = Theme.SessionLine.stateFont
     var tracking = Theme.SessionLine.stateTracking
     let scale: CGFloat
 
     var body: some View {
-        Text(Copy.sessionState(kind))
+        Text(text ?? Copy.sessionState(kind))
             .hudMono(size, tracking: tracking, scale: scale, weight: .semibold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.sessionState(kind))

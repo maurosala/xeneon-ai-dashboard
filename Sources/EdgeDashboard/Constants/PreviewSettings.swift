@@ -32,9 +32,12 @@ enum PreviewSettings {
     /// size, the request texts pinned: two questions with their options, a plan cut at `Theme.Detail.planLines`
     /// lines and the `rate_limit` error (the permission's command shows in the following snapshots). Supervision: on
     /// the Edge and at half size, MANUAL on a working session with two unseen requests (NEW, NEEDS YOU outlined, SHOW
-    /// MOST URGENT amber) and a recent error (ERRORS); on the Edge, the overview with supervision off. At half size
-    /// with "Still": the ticker standing still, newest events first, cut at the tail. On the Edge with five sessions:
-    /// the Activity Stream open in the room the list leaves over.
+    /// MOST URGENT amber) and a recent error (ERRORS); on the Edge and at half size, the overview with supervision
+    /// off, and on the Edge with the degraded data (its sources lines). At half size with "Still": the ticker
+    /// standing still, newest events first, cut at the tail. On the Edge with five sessions: the Activity Stream open
+    /// in the room the list leaves over. The richer detail, on the Edge and at half size: a working session (its
+    /// tokens of today and RECENT ACTIVITY), a ready answer (READ ANSWER), a recent Codex error, and on the Edge the
+    /// working session with TECHNICAL open.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: half),
@@ -66,11 +69,36 @@ enum PreviewSettings {
         manualAlert(wide),
         manualAlert(half),
         PreviewVariant(size: wide, suffix: "-overview", detailMode: .overview, supervisionEnabled: false),
+        PreviewVariant(size: half, suffix: "-overview", detailMode: .overview, supervisionEnabled: false),
+        PreviewVariant(
+            size: wide, suffix: "-overview-unavailable", state: .sampleDegraded, detailMode: .overview,
+            supervisionEnabled: false
+        ),
         PreviewVariant(size: half, suffix: "-still", stopsMotion: true),
         PreviewVariant(
             size: wide, suffix: "-activity", state: DashboardState.sampleQuiet.withRequests(PreviewData.requests)
         ),
+    ] + [wide, half].flatMap(sessionDetails) + [
+        PreviewVariant(
+            size: wide, suffix: "-detail-technical", detailMode: .pinned(sessionID: PreviewData.workingID),
+            expandsTechnical: true
+        ),
     ]
+
+    /// The working, ready and recent-error details, pinned.
+    private static func sessionDetails(_ size: CGSize) -> [PreviewVariant] {
+        [
+            PreviewVariant(
+                size: size, suffix: "-detail-working", detailMode: .pinned(sessionID: PreviewData.workingID)
+            ),
+            PreviewVariant(size: size, suffix: "-detail-ready", detailMode: .pinned(sessionID: PreviewData.readyID)),
+            PreviewVariant(
+                size: size, suffix: "-detail-error",
+                state: DashboardState.sampleAlert.withRequests(PreviewData.requests),
+                detailMode: .pinned(sessionID: PreviewData.recentErrorID)
+            ),
+        ]
+    }
 
     private static func manualAlert(_ size: CGSize) -> PreviewVariant {
         PreviewVariant(

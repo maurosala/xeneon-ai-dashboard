@@ -1,8 +1,8 @@
 import SwiftUI
 import DashboardCore
 
-/// Statistics in the detail zone: the 14-day token chart (static), its legend, today's total and the top projects of
-/// today, all for the visible providers.
+/// Statistics in the detail zone: the 14-day token chart (static), its legend, today's total of this Mac ("THIS MAC
+/// TODAY", not a quota) and the top projects of today, all for the visible providers.
 struct StatisticsDetail: View {
     /// Projected (`VisibleProjection`).
     let state: DashboardState
@@ -35,10 +35,10 @@ struct StatisticsDetail: View {
         .lineLimit(1)
     }
 
-    /// "TODAY 4.1M TOP"
+    /// "THIS MAC TODAY 4.1M TOP"
     private var today: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Chart.todayGap * scale) {
-            Text(Copy.today)
+            Text(Copy.thisMacToday)
             Text(TokenFormatter.compact(state.todayTotal))
                 .hudDisplay(Theme.FontSize.todayValue, tracking: Theme.Tracking.todayValue, scale: scale)
                 .foregroundStyle(Theme.Palette.ice)

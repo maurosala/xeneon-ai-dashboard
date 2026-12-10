@@ -169,6 +169,33 @@ Se lo schermo di una finestra sparisce, la finestra viene spostata su uno scherm
 
 Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 20/50/30 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessions" per tornare). Ogni zona scorre per conto suo. Il pulsante del grafico (STATISTICS) è un interruttore: un clic mostra le statistiche, un secondo clic nello stesso punto torna alle sessioni. Un clic su una riga fissa il dettaglio su quella sessione (la riga si contorna); per tornare a seguire da solo la richiesta più urgente: nel layout largo un secondo clic sulla riga fissata, nei layout medio e stretto la chiusura del dettaglio (✕ o "‹ Sessions"). Nei layout medio e stretto un clic su una riga apre sempre il dettaglio su quella sessione. Un clic su una scheda quota mostra solo le sessioni di quel provider: la scheda si contorna di bianco e l'intestazione delle sessioni aggiunge "ONLY CLAUDE", con i conteggi della lista filtrata. Un secondo clic sulla stessa scheda, o sull'etichetta, le mostra di nuovo tutte; un clic su un'altra scheda passa a quel provider. Il filtro non viene salvato, e la barra in alto, il ticker e il dettaglio restano su tutte le sessioni, cosi' una richiesta di un altro provider resta in evidenza.
 
+## Supervisione
+
+Il pannello di destra ("DETAIL") segue da solo la sessione che merita attenzione, oppure resta su quella che hai scelto tu.
+
+- **AUTO**: in alto a destra del pannello compare `AUTO · SUPERVISING`, e la riga mostrata nell'elenco e' contornata e segnata con ◉. Le priorita':
+  1. una richiesta (`Waiting for approval` / `Waiting for answer`): sempre la piu' vecchia;
+  2. un errore degli ultimi 10 minuti;
+  3. una risposta pronta degli ultimi 10 minuti;
+  4. una sessione al lavoro.
+
+  Il pannello non salta tra sessioni di pari priorita' e non cambia quando una sessione al lavoro cambia strumento. Una risposta pronta perde la precedenza su una sessione al lavoro dopo 10 minuti, anche senza nuovi eventi. Senza nulla di tutto questo mostra il riepilogo `SYSTEM OPERATIONAL`.
+- **MANUAL**: toccare una riga (dell'elenco o di "Recent activity") fissa il pannello su quella sessione. Al posto dell'indicatore compare il pulsante `SHOW MOST URGENT`, che torna in AUTO. Il secondo tocco sulla riga fissata (layout largo) e la chiusura del dettaglio (✕ o "‹ Sessions") tornano anch'essi in AUTO.
+- **Richieste non viste**: se arriva una richiesta mentre sei in MANUAL, o con il dettaglio chiuso nei layout medio e stretto, la riga prende l'etichetta `NEW`, il conteggio `N NEEDS YOU` in alto si contorna di giallo e `SHOW MOST URGENT` diventa giallo. Tutto si spegne alla scelta successiva.
+- **Elenco**: richieste, poi `ERRORS` (errori degli ultimi 10 minuti), risposte pronte, sessioni al lavoro e "Inactive and ended". Dentro ogni gruppo l'ordine non cambia quando cambia lo strumento.
+- **Barra in alto**: `N WORKING`, `N NEEDS YOU`, `N READY`.
+- **Recent activity**: sotto l'elenco, il registro degli eventi (richieste, risposte pronte, inizio del lavoro, cambi di strumento piu' tenui, errori con la categoria, fine delle sessioni), dal piu' recente, al massimo 200. Sull'Edge, se l'elenco lascia spazio, e' aperto; negli altri casi parte chiuso. La scelta di aprirlo o chiuderlo resta salvata. Un tocco su una riga fissa il dettaglio su quella sessione, se esiste ancora.
+- **Ticker in basso**: gli ultimi 10 eventi principali (`14:05 // CLAUDE NEEDS YOU // 14:04 // CODEX ANSWER READY …`). Senza eventi mostra i conteggi (`2 WORKING // 1 NEEDS YOU // 3 READY`). Con `Still` o "Riduci movimento" non scorre: mostra gli eventi piu' recenti che entrano nella larghezza.
+- **Dettaglio di una richiesta**: `NEEDS YOU · WAITING FOR APPROVAL` (o `WAITING FOR ANSWER`) con il tempo di attesa, il motivo, la domanda, il piano o il comando quando ci sono, la cartella e `OPEN SESSION`, che porta in primo piano l'app in cui gira la sessione (per esempio Terminal). Nessun pulsante approva o risponde: la dashboard osserva soltanto.
+- **Dettaglio di una sessione al lavoro**: durata, ultima operazione ("Last operation"), `Session tokens today` (solo se la sessione ha token oggi), `RECENT ACTIVITY` con i suoi ultimi 5 eventi e `OPEN SESSION`. Pid, percorso completo e stato del processo stanno in `TECHNICAL`, chiusa di default; la scelta resta salvata.
+- **Risposta pronta**: l'ora del completamento ("Completed") e `READ ANSWER`, che apre la sessione come `OPEN SESSION`. Nessuna anteprima della risposta.
+- **Errore**: la categoria (per esempio "Usage limit reached"), quando Claude la manda, e l'ora ("Failed").
+- **`SYSTEM OPERATIONAL`**: i conteggi di sessioni al lavoro, pronte e inattive; le fonti con un problema, con lo stesso testo della scheda quota (per esempio "agy CLI not found", oppure "data not updated: timeout" per una lettura fallita), oppure "All sources connected"; i token di oggi di questo Mac ("This Mac today"); gli ultimi 5 eventi. Le statistiche restano sul pulsante STATISTICS.
+- **Quote e token**: la zona a sinistra si chiama `ACCOUNT QUOTA` perche' mostra la quota degli account; "This Mac today" (statistiche e riepilogo) e' l'uso di questo Mac; `Session tokens today` (dettaglio) quello della sessione. L'occupazione del contesto non e' mostrata.
+- **Impostazione**: in Settings…, sezione `Supervision`, la spunta `Follow the most urgent session automatically` (attiva di default). Spenta, l'app parte sul riepilogo `SYSTEM OPERATIONAL` e non entra mai in AUTO: `SHOW MOST URGENT` fissa la sessione piu' urgente (la richiesta piu' vecchia, poi l'errore piu' vecchio), e se la sessione fissata sparisce torna al riepilogo.
+
+Un provider nascosto ("Show …" spento) non compare in nessuna di queste parti: ne' nelle priorita', ne' tra le richieste non viste, ne' nel registro o nel ticker.
+
 ## Menu nella barra
 
 - Modalita' (Edge / Standard / Floating), con la corrente spuntata; Edge solo se e' collegato
@@ -186,7 +213,7 @@ Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 
   - `network unavailable, retrying` (rete assente, server occupato o troppe richieste) e `unrecognized response`.
 
   Se una lettura fallisce dopo una riuscita compare una seconda riga, `Last update at ...`, cosi' si vede quanto sono vecchi i limiti mostrati. Dopo il risveglio dal riposo l'app aspetta 5 secondi prima di leggere, e se la rete non e' ancora pronta riprova una volta dopo 30 secondi.
-- Settings… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Aspetto) e limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato)
+- Settings… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Aspetto), limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato) e supervisione (vedi Supervisione)
 - Quit
 
 Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra della dashboard o delle impostazioni e' in primo piano.
@@ -225,19 +252,43 @@ Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono
 
 **Testo delle richieste (Claude).** Le domande e le opzioni, i piani, il comando o il percorso di una richiesta di permesso, i messaggi delle notifiche e i dettagli degli errori dell'API servono al dettaglio. Il relay degli hook li manda all'app, un oggetto per connessione, sul socket locale `requests.sock` nella cartella dati: il socket e' accessibile solo al proprietario (permessi `0600`, la cartella dati viene resa `0700` all'avvio) e l'app accetta solo processi dello stesso utente. L'app li tiene solo in memoria, e li dimentica appena la sessione va avanti o l'app si chiude. Domande, opzioni, piani, comandi e dettagli degli errori non finiscono mai in un file (`hook-events.jsonl`, `sessions.json`, il database o altro) ne' nei log; se l'app non e' aperta il relay li scarta. Il messaggio di una notifica fa eccezione: come prima di questa versione, `hook-events.jsonl` lo registra comunque nella riga dell'evento `Notification` (vedi sopra).
 
+**Registro degli eventi.** "Recent activity" e il ticker tengono per ogni evento solo provider, sessione, progetto, tipo di stato, nome dello strumento, categoria dell'errore, ora e fonte (`HOOKS` o `CLAUDE AGENTS`): mai il testo di richieste, prompt, messaggi o risposte. Il registro sta solo in memoria e non viene mai scritto su disco.
+
 Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
 
 ## Fonti delle quote
 
-Ogni scheda mostra la quota **residua** ("REMAINING 38%") e in alto a destra l'ora dell'ultima lettura: "14:47" se e' di oggi, "yesterday 23:40", oppure "30/11 14:07"; senza nessuna lettura non c'e' l'ora. Accanto, ⇄ porta nella ciambella l'altra finestra (5 ore o 7 giorni). Le letture vengono dalle sessioni (status line di Claude, rollout di Codex), dall'endpoint Anthropic (non documentato, se attivo), dall'app server di Codex o dalla CLI `agy` di Antigravity.
+La zona `ACCOUNT QUOTA` ha una scheda per provider. Ogni scheda mostra la quota **residua** ("REMAINING 38%") e in alto a destra l'ora dell'ultima lettura: "14:47" se e' di oggi, "yesterday 23:40", oppure "30/11 14:07"; senza nessuna lettura non c'e' l'ora. Accanto, ⇄ porta nella ciambella l'altra finestra (5 ore o 7 giorni). Le letture vengono dalle sessioni (status line di Claude, rollout di Codex), dall'endpoint Anthropic (non documentato, se attivo), dall'app server di Codex o dalla CLI `agy` di Antigravity.
 
-Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal provider (da Anthropic, se attiva, dall'app server Codex o dalla CLI `agy` di Antigravity, entro 30 minuti) vince sempre su quelle ricavate dalle sessioni (status line di Claude, rollout di Codex); altrimenti si mostra la lettura piu' recente, anche una dal provider ormai vecchia. Se le fonti differiscono di oltre 5 punti la scheda dice "sources disagree". Una finestra il cui reset e' gia' passato mostra "awaiting update" senza percentuale (nel ticker "UPDATE DUE"). Una finestra mai usata (Antigravity indica un reset al 1970) mostra il residuo, 100%, con "not yet used".
+Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal provider (da Anthropic, se attiva, dall'app server Codex o dalla CLI `agy` di Antigravity, entro 30 minuti) vince sempre su quelle ricavate dalle sessioni (status line di Claude, rollout di Codex); altrimenti si mostra la lettura piu' recente, anche una dal provider ormai vecchia. Se le fonti differiscono di oltre 5 punti la scheda dice "sources disagree". Una finestra il cui reset e' gia' passato mostra "awaiting update" senza percentuale. Una finestra mai usata (Antigravity indica un reset al 1970) mostra il residuo, 100%, con "not yet used".
 
 ## Risoluzione problemi
 
 - L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
 - Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime JPEG elencate in Schermate (animazioni ferme su una fase fissa, quindi riproducibili). Non scrive nelle preferenze dell'app.
 - Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (dopo aver spostato l'app rilancia `edge-dashboard-hook setup` dalla nuova posizione: aggiorna il percorso in `settings.json`, in `~/.codex/hooks.json` di Codex e in `~/.gemini/config/hooks.json` di Antigravity).
+
+## Verifica manuale
+
+Il target dell'app non ha test automatici: le regole stanno in Core e sono coperte da `swift test` (scenari A–E, O, P della specifica). Queste verifiche si fanno a mano, con l'app in esecuzione.
+
+| Test | Cosa fare | Atteso |
+|---|---|---|
+| F | `Background` `Solid` e poi `Translucent` | Supervisione, registro e ticker funzionano allo stesso modo nei due casi |
+| G | Muovere `Opacity`, chiudere e riaprire l'app; spegnere `Blur` | Applicata subito, ricordata al riavvio; senza sfocatura non scende sotto il 60% |
+| H | Accendere e spegnere `Blur`, chiudere e riaprire l'app | Testi leggibili, nessun rallentamento visibile, scelta ricordata |
+| I | `Animations` `Live` e poi `Still` (anche con "Riduci movimento") | Con `Still` niente pulsazione, anelli e ticker fermi, nessuna transizione; righe, conteggi, NEW e dettaglio si aggiornano comunque |
+| J | Modalita' Standard: ridimensionare tra layout largo, medio e stretto | Layout corretto a ogni misura; AUTO, MANUAL e `SHOW MOST URGENT` funzionano; il dettaglio si apre e chiude con ✕ / "‹ Sessions" |
+| K | Modalita' Floating | Resta sopra le altre finestre senza rubare il focus; trasparenza come in Standard; tocchi su righe e pulsanti funzionano |
+| L | Con lo Xeneon Edge collegato | Riconosciuto; modalita' Edge attiva; occupa tutto lo schermo a 2560 × 720; AUTO/MANUAL funzionano; testi leggibili; scollegandolo la finestra passa a Standard e ricollegandolo torna sull'Edge |
+| M | "Read Limits from Anthropic" attiva | Il menu dice `Anthropic limits: updated at …` e la scheda Claude mostra la lettura; un errore compare nel menu. Non forzare un rinnovo del token per provarlo |
+| N | "Read Limits from Anthropic" spenta | Il menu dice `Anthropic limits: off`; nessuna richiesta ad `api.anthropic.com` o `platform.claude.com` (per esempio con un monitor di rete); le sessioni Claude continuano ad aggiornarsi |
+
+In ciascuna delle tre modalita' (Edge, Standard, Floating):
+- con una sessione al lavoro, una nuova richiesta porta il dettaglio su di lei (`AUTO · SUPERVISING`);
+- toccando un'altra riga il dettaglio resta li' e compare `SHOW MOST URGENT`; una nuova richiesta prende `NEW`, contorna `N NEEDS YOU` e colora di giallo il pulsante;
+- `SHOW MOST URGENT` torna in AUTO sulla richiesta piu' vecchia;
+- con la spunta `Follow the most urgent session automatically` spenta, l'app parte su `SYSTEM OPERATIONAL` e il pulsante fissa la sessione senza tornare in AUTO.
 
 ## Limiti noti
 
@@ -249,4 +300,9 @@ Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal pro
 - Se un'altra copia dell'app sta gia' ricevendo il testo delle richieste, o il percorso della cartella dati e' troppo lungo per un socket (oltre 103 byte), questa copia funziona senza testo delle richieste e il dettaglio mostra solo lo strumento.
 - Una richiesta di permesso o una domanda nota solo dagli hook, senza risposta, passa a *Idle* dopo 12 ore senza eventi di quella sessione.
 - L'attivita' dei subagent non chiude un'attesa di permesso della sessione principale.
-- I limiti di Claude mostrano "—" e "Not available" (nel ticker "N/A") se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
+- I limiti di Claude mostrano "—" e "Not available" se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
+
+- Occupazione del contesto: non e' mostrata da nessuna parte, perche' nessuna fonte la fornisce.
+- Anteprima della risposta: esclusa per privacy. `READ ANSWER` apre solo la sessione originale.
+- Registro degli eventi ("Recent activity" e ticker): sta solo in memoria. All'avvio viene ricostruito dagli ultimi 512 KB del log degli hook (`hook-events.jsonl`, piu' il file ruotato se serve), saltando le righe illeggibili. La ricostruzione parte da zero, quindi per una sessione iniziata prima di quella porzione puo' aggiungere una prima riga (per esempio "Working") che dal vivo non sarebbe comparsa.
+- Le sessioni che arrivano solo da `claude agents` non hanno cronologia dopo un riavvio: il registro riparte dal primo cambio osservato. Per le sessioni note anche agli hook, da `claude agents` si registra solo la fine del processo; un evento visto solo da `claude agents` puo' arrivare in ritardo fino all'intervallo di lettura (2 s con la finestra visibile, 15 s nascosta).

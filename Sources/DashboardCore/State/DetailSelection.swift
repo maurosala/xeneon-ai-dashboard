@@ -90,7 +90,8 @@ public enum DetailSelection {
 
     /// SHOW MOST URGENT. Supervision on: back to AUTO. Off: pins `SupervisionPriority.mostUrgent` (the oldest
     /// request, else the oldest error, else AUTO's pick) and AUTO stays off; with nothing to show, the overview.
-    /// `state` is projected, so a hidden provider's session is never picked.
+    /// `state` is projected, so a hidden provider's session is never picked. `state`, `visible` and `now` are only
+    /// read when supervision is off.
     public static func afterShowMostUrgent(
         state: DashboardState, visible: Set<Provider>, now: Date, supervisionEnabled: Bool
     ) -> DetailMode {

@@ -19,6 +19,8 @@ public enum AppConstants {
     public static let activityLogCapacity = 200
     /// Events the ticker lists (primary ones, newest first).
     public static let tickerEventCount = 10
+    /// Events the detail lists under "RECENT ACTIVITY" (a session's) and the overview (everyone's), newest first.
+    public static let detailRecentEventCount = 5
     /// At launch the stream is rebuilt from at most this many bytes at the end of the hook log (512 KB), the rotated
     /// file included when the current one is shorter (`ActivityReplay`).
     public static let activityReplayBytes = 524_288
@@ -189,7 +191,7 @@ public enum AppConstants {
     /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
     public static let ingestReadChunkBytes = 16 * 1024 * 1024
 
-    // Process ancestry ("Open in app")
+    // Process ancestry ("OPEN SESSION")
     /// launchd: the root of every user process; it and the kernel (0, below it) are never a session's host app.
     public static let launchdPID: Int32 = 1
     /// Most processes `ProcessAncestry` examines (the process itself included): real chains are a handful deep.

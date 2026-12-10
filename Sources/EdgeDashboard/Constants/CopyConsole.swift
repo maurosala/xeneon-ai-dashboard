@@ -20,7 +20,8 @@ extension Copy {
     }
 
     // Quota cards
-    static let quotaZoneTitle = "Availability"
+    /// The quota zone's title ("ACCOUNT QUOTA"): the cards are the accounts' quotas, not this Mac's use (design §7).
+    static let quotaZoneTitle = "Account quota"
     /// The cards show what is left of each window, explicitly labelled.
     static let remaining = "Remaining"
     /// A window without data: "—" where the value goes, "Not available" where the reset goes.
@@ -105,7 +106,7 @@ extension Copy {
 
     static func inactiveGroup(_ count: Int) -> String { "Inactive and ended (\(count))" }
 
-    // Activity Stream (under the session list)
+    // Activity Stream (under the session list, and in the detail)
     /// Its section label, uppercased by the view ("RECENT ACTIVITY").
     static let recentActivity = "Recent activity"
     static let noActivity = "No activity yet"
@@ -153,10 +154,22 @@ extension Copy {
     static let showMostUrgent = "Show most urgent"
     /// The overview's title (uppercased by `SectionLabel`: "SYSTEM OPERATIONAL").
     static let systemOperational = "System operational"
+    /// The overview's sources line when no integration has a problem.
+    static let allSourcesConnected = "All sources connected"
+    static let factSources = "Sources"
+    /// Today's tokens of every session on this Mac, in the statistics and the overview (design §7): not a quota.
+    static let thisMacToday = "This Mac today"
     static let closeDetail = "Close"
     /// Back from the full-height detail of the single-column layout.
     static let backToSessions = "Sessions"
-    static let openInApp = "Open in app"
+    /// Brings the session's host app forward (`ProcessAncestry`): "OPEN SESSION · Terminal".
+    static let openSession = "Open session"
+    /// The same action on a ready answer: "READ ANSWER · Terminal". No preview of the answer (design §4).
+    static let readAnswer = "Read answer"
+    /// Before a request's state in the detail: "NEEDS YOU · WAITING FOR APPROVAL".
+    static let needsYou = "Needs you"
+    /// The detail's collapsible section with the process, the folder and the liveness ("TECHNICAL ▸").
+    static let technical = "Technical"
     /// A request whose text or command the source did not give.
     static let contentInSourceApp = "The content is available in the source app"
     static let noProviders = "No provider selected"
@@ -175,10 +188,42 @@ extension Copy {
     static let factRequest = "Request"
     static let factMessage = "Message"
     static let factError = "Error"
-    static let factLastAction = "Last activity"
+    static let factLastAction = "Last operation"
+    /// This session's tokens of today (`DashboardState.sessionTokensToday`), shown only when it has some.
+    static let factSessionTokens = "Session tokens today"
+    /// When a ready answer arrived ("14:58").
+    static let factCompleted = "Completed"
+    /// When a session failed ("14:47").
+    static let factFailed = "Failed"
+    static let factLiveness = "Liveness"
     static let factFolder = "Folder"
     static let factProcess = "Process"
     static let factName = "Name"
+
+    /// The state line of a request in the detail: "Needs you · Waiting for approval".
+    static func detailRequestState(_ kind: SessionStatusKind) -> String {
+        "\(needsYou)\(separator)\(sessionState(kind))"
+    }
+
+    /// The overview's count of the live sessions in "Inactive and ended": "3 inactive".
+    static func inactiveCount(_ count: Int) -> String { "\(count) inactive" }
+
+    /// An overview sources line: the quota card's status line, or "data not updated: timeout" for a failing read.
+    static func integrationProblem(_ problem: IntegrationProblem) -> String {
+        switch problem.kind {
+        case .status(let status): quotaStatus(status, provider: problem.provider)
+        case .readFailed(let reason): staleData(reason)
+        }
+    }
+
+    /// "Process running", "Process ended at 14:30", "Not known".
+    static func liveness(_ liveness: Liveness, now: Date) -> String {
+        switch liveness {
+        case .processAlive: "Process running"
+        case .noProcess(let since): "Process ended \(updateTime(since, now: now))"
+        case .unknown: "Not known"
+        }
+    }
 
     /// "pid 4242 · started at 14:58".
     static func process(pid: Int32, startedAt: Date?, now: Date) -> String {

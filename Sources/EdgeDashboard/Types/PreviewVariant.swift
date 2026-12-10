@@ -18,6 +18,8 @@ struct PreviewVariant {
     var attention = RequestAttention(lastChoiceAt: PreviewData.referenceDate)
     /// The "Inactive and ended" group open (its saved state, collapsed by default in the app).
     var expandsInactiveGroup = true
+    /// The detail's TECHNICAL section open (its saved state, collapsed by default in the app).
+    var expandsTechnical = false
     /// The medium / narrow detail open.
     var presentsDetail = false
     /// The session list filtered to this provider, as after a tap on its quota card.

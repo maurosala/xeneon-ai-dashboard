@@ -114,7 +114,16 @@ extension Theme {
 }
 
 /// The request text in the detail (`RequestTextFacts`): questions with their options, a plan, a permission's command.
+/// The richer detail (design §4): its RECENT ACTIVITY rows and the TECHNICAL disclosure.
 extension Theme.Detail {
+    /// Longest an overview activity row's title grows before truncating, so the phrase keeps room.
+    static let activityTitleMaxWidth: CGFloat = 260
+    /// A section label ("TECHNICAL", "RECENT ACTIVITY") ↔ its disclosure mark.
+    static let disclosureGap: CGFloat = 10
+    /// "TECHNICAL ▸"'s tap area reaches this far above and below the label (the Edge is a touch screen).
+    static let disclosureTouchInset: CGFloat = 8
+    /// Between an overview sources line's provider tag and its text.
+    static let problemGap: CGFloat = 12
     /// A proposed plan shows at most this many lines; the rest is cut at the tail.
     static let planLines = 10
     /// A permission's command or request shows at most this many lines.

@@ -18,7 +18,7 @@ struct WindowModeChoice {
     }
 }
 
-/// The app a session runs under ("Open in app"): its name, and bringing it to the front (a click only).
+/// The app a session runs under ("OPEN SESSION"): its name, and bringing it to the front (a click only).
 struct HostApplication {
     let name: String
     let activate: @MainActor () -> Void
@@ -42,7 +42,7 @@ struct ConsoleActions {
     var followAutomatically: @MainActor () -> Void = {}
     /// SHOW MOST URGENT (the MANUAL detail header): AUTO again, or with supervision off the most urgent session pinned.
     var showMostUrgent: @MainActor () -> Void = {}
-    /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Open in app" button.
+    /// The app hosting a process (`ProcessAncestry`), if any: no app, no "OPEN SESSION" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
 
     /// A session row tap: `pinSession`, or after `togglingPin` the toggle.

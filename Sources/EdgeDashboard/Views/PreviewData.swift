@@ -127,6 +127,7 @@ enum PreviewData {
                 ProjectShare(project: "proqot.com", fraction: 0.22, tokensByProvider: [.claude: 22]),
                 ProjectShare(project: "libro-prevenzione-bimbi", fraction: 0.17, tokensByProvider: [.claude: 7, .codex: 10]),
             ],
+            sessionTokensToday: PreviewData.sessionTokensToday,
             integrations: integrations,
             activity: activity
         )
@@ -150,7 +151,8 @@ extension DashboardState {
     )
     /// The sample with a recent Codex error (the ERRORS group).
     static let sampleAlert = PreviewData.state(
-        limits: PreviewData.officialLimits, integrations: PreviewData.integrations, sessions: PreviewData.alertSessions
+        limits: PreviewData.officialLimits, integrations: PreviewData.integrations, sessions: PreviewData.alertSessions,
+        activity: PreviewData.alertActivity
     )
     static let sampleDegraded = PreviewData.state(
         limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations,

@@ -19,26 +19,51 @@ struct DetailTitle: View {
     }
 }
 
-/// "WAITING FOR APPROVAL" and "6M" in the state's colour, plus "PROCESS ENDED" / "STALE DATA".
+/// "WAITING FOR APPROVAL" and "6M" in the state's colour, plus "PROCESS ENDED" / "STALE DATA". A request reads
+/// "NEEDS YOU · WAITING FOR APPROVAL". When one line does not fit, the time and the tags go under the state.
 struct DetailStateLine: View {
     let session: SessionSnapshot
     let now: Date
     let scale: CGFloat
 
     var body: some View {
-        let kind = session.state.statusKind
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Theme.Detail.headerGap * scale) {
+                state
+                timeAndTags
+            }
+            VStack(alignment: .leading, spacing: Theme.Size.textLineGap * scale) {
+                state
+                // Under the state's text, past the diamond.
+                HStack(spacing: Theme.Detail.headerGap * scale) { timeAndTags }
+                    .padding(.leading, (Theme.Row.diamond + Theme.Detail.headerGap) * scale)
+            }
+        }
+    }
+
+    private var kind: SessionStatusKind { session.state.statusKind }
+
+    private var state: some View {
         HStack(spacing: Theme.Detail.headerGap * scale) {
             StateDiamond(kind: kind, scale: scale)
-            StateText(kind: kind, size: Theme.Detail.stateFont, tracking: Theme.Detail.stateTracking, scale: scale)
-            Text(Copy.timeInState(session.timeInState(now: now)))
-                .hudMono(Theme.Detail.stateFont, tracking: Theme.Detail.stateTracking, scale: scale)
-                .textCase(.uppercase)
-                .monospacedDigit()
-                .foregroundStyle(kind.isRequest ? Theme.Palette.waiting : Theme.Palette.textMuted)
-                .lineLimit(1)
-            if session.hasEndedProcess { OutlinedTag(text: Copy.processEnded, scale: scale) }
-            if session.isStale { OutlinedTag(text: Copy.staleSession, color: Theme.Palette.staleNote, scale: scale) }
+            StateText(
+                kind: kind, text: kind.isRequest ? Copy.detailRequestState(kind) : nil, size: Theme.Detail.stateFont,
+                tracking: Theme.Detail.stateTracking, scale: scale
+            )
         }
+    }
+
+    @ViewBuilder
+    private var timeAndTags: some View {
+        Text(Copy.timeInState(session.timeInState(now: now)))
+            .hudMono(Theme.Detail.stateFont, tracking: Theme.Detail.stateTracking, scale: scale)
+            .textCase(.uppercase)
+            .monospacedDigit()
+            .foregroundStyle(kind.isRequest ? Theme.Palette.waiting : Theme.Palette.textMuted)
+            .lineLimit(1)
+            .fixedSize()
+        if session.hasEndedProcess { OutlinedTag(text: Copy.processEnded, scale: scale) }
+        if session.isStale { OutlinedTag(text: Copy.staleSession, color: Theme.Palette.staleNote, scale: scale) }
     }
 }
 
@@ -48,14 +73,9 @@ struct DetailFact<Value: View>: View {
     let scale: CGFloat
     @ViewBuilder let value: Value
 
-    @Environment(\.increaseContrast) private var increaseContrast
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Detail.factLabelGap * scale) {
-            Text(label)
-                .hudMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale)
-                .textCase(.uppercase)
-                .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
+            DetailFactLabel(text: label, scale: scale)
             value
                 .hudMono(Theme.Detail.factValueFont, tracking: Theme.Detail.factValueTracking, scale: scale)
                 .foregroundStyle(Theme.Palette.textPrimary)
@@ -65,14 +85,31 @@ struct DetailFact<Value: View>: View {
     }
 }
 
+/// A fact's label ("FOLDER"), also the heading of the detail's sections ("RECENT ACTIVITY", "TECHNICAL ▸").
+struct DetailFactLabel: View {
+    let text: String
+    let scale: CGFloat
+
+    @Environment(\.increaseContrast) private var increaseContrast
+
+    var body: some View {
+        Text(text)
+            .hudMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
+    }
+}
+
 extension DetailFact where Value == Text {
     init(label: String, text: String, scale: CGFloat) {
         self.init(label: label, scale: scale) { Text(text) }
     }
 }
 
-/// "Open in app" when the session's process runs under a known app (`ProcessAncestry`); nothing otherwise.
-struct OpenInAppButton: View {
+/// "OPEN SESSION · Terminal" ("READ ANSWER" on a ready answer) when the session's process runs under a known app
+/// (`ProcessAncestry`): brings that app forward. Nothing otherwise.
+struct OpenSessionButton: View {
+    var title = Copy.openSession
     let pid: Int32?
     let actions: ConsoleActions
     let scale: CGFloat
@@ -82,7 +119,7 @@ struct OpenInAppButton: View {
             Button { host.activate() } label: {
                 HStack(spacing: Theme.HUDButton.iconGap * scale) {
                     Image(systemName: Theme.Symbol.openInApp)
-                    Text(Copy.openInApp)
+                    Text(title)
                     Text(Copy.middleDot)
                     Text(host.name).textCase(nil)
                 }

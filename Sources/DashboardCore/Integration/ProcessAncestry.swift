@@ -1,4 +1,4 @@
-/// Which app a process runs under, for "Open in app" (pure: the process table comes in as functions, so the walk is
+/// Which app a process runs under, for "OPEN SESSION" (pure: the process table comes in as functions, so the walk is
 /// tested with a fake one; the app reads the real parents with `sysctl`).
 public enum ProcessAncestry {
     /// The process itself or its nearest ancestor that `isApp`. The walk ends without a host at the kernel (0) or
