@@ -17,7 +17,8 @@ done
 
 # 1. Integrazione con Claude Code (usa il binario dell'app installata, altrimenti dist/ o la cartella di build)
 HOOK=""
-for candidate in "$INSTALLED_HOOK" "$DIST_APP/Contents/Resources/bin/$HOOK_NAME" "$REPO_ROOT/.build/release/$HOOK_NAME"; do
+DIST_HOOK="$DIST_APP/Contents/Resources/bin/$HOOK_NAME"
+for candidate in "$INSTALLED_HOOK" "$DIST_HOOK" "$REPO_ROOT/.build/release/$HOOK_NAME"; do
     if [ -x "$candidate" ]; then HOOK="$candidate"; break; fi
 done
 if [ -n "$HOOK" ]; then
@@ -32,17 +33,29 @@ fi
 # a ogni evento. teardown mostra il diff e chiede conferma; con --dry-run lo mostra soltanto. Un errore non ferma la
 # disinstallazione.
 for agent in codex antigravity; do
+    case "$agent" in
+        codex)
+            agent_name="Codex"
+            hooks_file="$CODEX_HOOKS_FILE"
+            manual_step="le voci il cui comando contiene $HOOK_NAME"
+            ;;
+        antigravity)
+            agent_name="Antigravity"
+            hooks_file="$ANTIGRAVITY_HOOKS_FILE"
+            manual_step="la chiave \"edge-dashboard\""
+            ;;
+    esac
     if [ -n "$HOOK" ]; then
-        info "Rimozione degli hook di $agent"
+        info "Rimozione degli hook di $agent_name da $hooks_file"
         teardown_args=(teardown --only "$agent")
         [ "$DRY_RUN" -eq 1 ] && teardown_args+=(--dry-run)
         if ! "$HOOK" "${teardown_args[@]}"; then
-            echo "Attenzione: hook di $agent non rimossi. Togli a mano da hooks.json le voci di $HOOK_NAME," >&2
-            echo "oppure ripristina il suo backup hooks.json.edge-dashboard.bak." >&2
+            echo "Attenzione: hook di $agent_name non rimossi. Togli a mano da $hooks_file $manual_step," >&2
+            echo "oppure ripristina il backup $hooks_file.edge-dashboard.bak." >&2
         fi
     else
-        echo "Attenzione: nessun binario $HOOK_NAME trovato, gli hook di $agent non sono stati rimossi." >&2
-        echo "Rilancia dopo scripts/build-app.sh: $HOOK_NAME teardown --only $agent." >&2
+        echo "Attenzione: nessun binario $HOOK_NAME trovato, gli hook di $agent_name non sono stati rimossi da $hooks_file." >&2
+        echo "Esegui scripts/build-app.sh, poi: $(printf '%q' "$DIST_HOOK") teardown --only $agent" >&2
     fi
 done
 
