@@ -58,6 +58,16 @@ public enum KeychainCommand: Sendable, Equatable, CustomStringConvertible, Custo
     public var customMirror: Mirror { Mirror(self, children: ["kind": description]) }
 }
 
+/// Where a renewed credential will be written, settled before the POST (`ClaudeCredentialWriter.prepare`): the
+/// item's own account, read from its attributes. No secret.
+public struct KeychainWriteTarget: Sendable, Equatable {
+    public let account: String
+
+    public init(account: String) {
+        self.account = account
+    }
+}
+
 /// One POST to the token endpoint. Failures carry no body and no token.
 public enum OAuthRefreshOutcome: Sendable, Equatable {
     case granted(OAuthTokenGrant)
@@ -73,6 +83,9 @@ public enum OAuthRefreshOutcome: Sendable, Equatable {
 public enum TokenRenewalOutcome: Sendable, Equatable {
     /// A credential that does not need renewing: written and read back, or already renewed by someone else.
     case renewed(ClaudeCredential)
+    /// Found before the POST: the item could not be written back (no safe account, or too big for both transports).
+    /// Nothing was sent: the refresh token is not spent.
+    case cannotSave
     case rejected
     case offline
     case failed

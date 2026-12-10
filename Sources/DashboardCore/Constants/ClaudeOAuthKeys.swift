@@ -43,6 +43,9 @@ public enum ClaudeOAuthKeys {
     }
     /// Longest hex argument sent as argv: far under the system's 1 MiB `ARG_MAX` (the real item is about 10.8 KB).
     static let argvHexLimit = 128 * 1024
+    /// Bytes the item may grow by when the new tokens replace the old ones: the preparation (before the POST) checks
+    /// the current size plus this, so a grant is never asked for an item that then could not be written.
+    static let tokenGrowthAllowance = 4 * 1024
     /// The attribute line of the account: `"acct"<blob>="<account>"`.
     static let accountAttributePrefix = "\"acct\"<blob>="
     static let quote: Character = "\""

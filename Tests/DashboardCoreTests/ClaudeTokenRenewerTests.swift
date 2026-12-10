@@ -15,6 +15,9 @@ final class FakeClaudeKeychain: Sendable {
         var renewedByOtherBeforeReread: Data?
         /// The writer reports the line as sent but the item does not change.
         var writeIsLost = false
+        /// What the writer's preparation says: the account is readable and the item fits a transport.
+        var canSave = true
+        var prepares = 0
         var refreshGate: AsyncGate?
         var reads = 0
         var posts: [String] = []
@@ -54,7 +57,13 @@ final class FakeClaudeKeychain: Sendable {
                 await gate?.wait()
                 return self[\.refreshOutcome]
             },
-            write: { json in
+            prepare: { _ in
+                self.state.withLock { state in
+                    state.prepares += 1
+                    return state.canSave ? KeychainWriteTarget(account: "example") : nil
+                }
+            },
+            write: { json, _ in
                 self.set { state in
                     state.writes.append(json)
                     if !state.writeIsLost { state.json = json }
@@ -134,6 +143,17 @@ struct ClaudeTokenRenewerTests {
             #expect(keychain[\.writes].isEmpty)
             #expect(keychain.oauth["accessToken"] as? String == "fake-access-1")
         }
+    }
+
+    /// C1: the item cannot be saved (no readable account, or too big for both transports): found before the POST, so
+    /// the refresh token is never spent on a grant that could not be kept.
+    @Test func cannotSaveIsFoundBeforeThePost() async {
+        let keychain = FakeClaudeKeychain(expiresIn: -60)
+        keychain.set { $0.canSave = false }
+        #expect(await keychain.makeRenewer().renew() == .cannotSave)
+        #expect(keychain[\.prepares] == 1)
+        #expect(keychain[\.posts].isEmpty)
+        #expect(keychain[\.writes].isEmpty)
     }
 
     /// No refresh token: nothing to send, the user must log in again.

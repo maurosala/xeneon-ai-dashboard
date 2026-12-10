@@ -4,7 +4,7 @@ import Foundation
 ///
 /// - A refused renewal (`rejected`) is not tried again for that credential, identified by its expiry, until the item
 ///   changes (the user logs in again with `claude`), not even after a wake.
-/// - Any other failure: no new attempt for `claudeTokenRefreshBackoff`, except after a wake.
+/// - Any other failure (`cannotSave` included): no new attempt for `claudeTokenRefreshBackoff`, except after a wake.
 /// - A renewal clears both.
 public struct TokenRefreshSchedule: Sendable {
     public enum Decision: Equatable, Sendable {
@@ -36,7 +36,7 @@ public struct TokenRefreshSchedule: Sendable {
             rejectedExpiry = credential.expiresAt
             retryAt = nil
             lastFailure = .rejected
-        case .offline, .failed:
+        case .offline, .failed, .cannotSave:
             retryAt = now.addingTimeInterval(AppConstants.claudeTokenRefreshBackoff)
             lastFailure = outcome
         }

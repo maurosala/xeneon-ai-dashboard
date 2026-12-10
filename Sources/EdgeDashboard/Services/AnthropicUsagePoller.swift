@@ -52,7 +52,8 @@ final class AnthropicUsagePoller {
         let renewer = ClaudeTokenRenewer(
             readItem: { await Task.detached { reader.readItem() }.value },
             refresh: { refreshToken in await refresher.refresh(refreshToken: refreshToken) },
-            write: { json in await Task.detached { writer.write(json) }.value }
+            prepare: { size in await Task.detached { writer.prepare(itemSize: size) }.value },
+            write: { json, target in await Task.detached { writer.write(json, to: target) }.value }
         )
         loop = UsagePollLoop(
             isEnabled: enabled,

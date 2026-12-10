@@ -49,10 +49,17 @@ struct ClaudeCredentialWriterTests {
         ClaudeCredentialWriter(run: { runner.run($0) })
     }
 
+    /// What the renewer does: prepare (before any POST), then write with the prepared target.
+    private func write(_ json: Data, with runner: FakeRunner) -> Bool {
+        let writer = writer(runner)
+        guard let target = writer.prepare(itemSize: json.count) else { return false }
+        return writer.write(json, to: target)
+    }
+
     /// An item whose line fits goes on `security -i`'s stdin, as Claude Code does it.
     @Test func smallItemGoesOnSecurityInteractiveStdin() throws {
         let runner = FakeRunner(account: #""example""#)
-        #expect(writer(runner).write(Self.small))
+        #expect(write(Self.small, with: runner))
         let line = #"add-generic-password -U -a "example" -s "Claude Code-credentials" -X "\#(Self.hex(Self.small))""# + "\n"
         #expect(runner.all == [Self.attributesCall, .shell("/usr/bin/security -i", stdin: Data(line.utf8))])
         // Lowercase hex, as Claude Code writes it (`security` reads either case); nothing secret in a command line.
@@ -68,7 +75,7 @@ struct ClaudeCredentialWriterTests {
     @Test func bigItemGoesAsDirectArgv() throws {
         #expect(Self.big.count > ClaudeOAuthKeys.interactiveLineLimit)
         let runner = FakeRunner(account: #""example""#)
-        #expect(writer(runner).write(Self.big))
+        #expect(write(Self.big, with: runner))
         #expect(runner.all == [Self.attributesCall, .direct(
             executable: "/usr/bin/security",
             arguments: ["add-generic-password", "-U", "-a", "example", "-s", "Claude Code-credentials", "-X", Self.hex(Self.big)]
@@ -80,20 +87,35 @@ struct ClaudeCredentialWriterTests {
         let overhead = #"add-generic-password -U -a "example" -s "Claude Code-credentials" -X """#.utf8.count + 1
         let fits = Data(repeating: 0x61, count: (ClaudeOAuthKeys.interactiveLineLimit - overhead) / 2)
         let runner = FakeRunner(account: #""example""#)
-        #expect(writer(runner).write(fits))
+        #expect(write(fits, with: runner))
         guard case .shell(_, let stdin) = try #require(runner.all.last) else { Issue.record("stdin expected"); return }
         #expect(stdin.count == ClaudeOAuthKeys.interactiveLineLimit)
 
-        #expect(writer(runner).write(Data(repeating: 0x61, count: fits.count + 1)))
+        #expect(write(Data(repeating: 0x61, count: fits.count + 1), with: runner))
         guard case .direct = try #require(runner.all.last) else { Issue.record("argv expected"); return }
     }
 
-    /// Beyond what one argument may safely carry: nothing is written at all.
-    @Test func refusesAnItemNeitherTransportCarries() {
+    /// C1: the preparation (before any POST) refuses an item neither transport would carry, with room for the new
+    /// tokens; a write past the limit is refused too. Nothing is written.
+    @Test func refusesAnItemNeitherTransportCarries() throws {
         let runner = FakeRunner(account: #""example""#)
-        let huge = Data(repeating: 0x61, count: ClaudeOAuthKeys.argvHexLimit / 2 + 1)
-        #expect(!writer(runner).write(huge))
-        #expect(runner.all == [Self.attributesCall])
+        let limit = ClaudeOAuthKeys.argvHexLimit / 2 - ClaudeOAuthKeys.tokenGrowthAllowance
+        #expect(writer(runner).prepare(itemSize: limit) != nil)
+        #expect(writer(runner).prepare(itemSize: limit + 1) == nil)
+        let target = try #require(writer(runner).prepare(itemSize: Self.small.count))
+        let callsBefore = runner.all.count
+        #expect(!writer(runner).write(Data(repeating: 0x61, count: ClaudeOAuthKeys.argvHexLimit / 2 + 1), to: target))
+        #expect(runner.all.count == callsBefore)
+        #expect(runner.all.allSatisfy { $0 == Self.attributesCall })
+    }
+
+    /// The write uses the prepared account: the attributes are read once, before the POST.
+    @Test func writeUsesThePreparedAccount() throws {
+        let runner = FakeRunner(account: #""example""#)
+        let target = try #require(writer(runner).prepare(itemSize: Self.small.count))
+        #expect(target.account == "example")
+        #expect(writer(runner).write(Self.small, to: target))
+        #expect(runner.all.filter { $0 == Self.attributesCall }.count == 1)
     }
 
     @Test func readsTheItemsAccountNeverAssumesOne() {
@@ -111,8 +133,9 @@ struct ClaudeCredentialWriterTests {
         for account in ["<NULL>", #""a\\b""#, #"0x00  "x""#] {
             for item in [Self.small, Self.big] {
                 let runner = FakeRunner(account: account)
-                #expect(!writer(runner).write(item), "\(account)")
-                #expect(runner.all == [Self.attributesCall])
+                #expect(writer(runner).prepare(itemSize: item.count) == nil, "\(account)")
+                #expect(!write(item, with: runner), "\(account)")
+                #expect(runner.all == [Self.attributesCall, Self.attributesCall])
             }
         }
     }

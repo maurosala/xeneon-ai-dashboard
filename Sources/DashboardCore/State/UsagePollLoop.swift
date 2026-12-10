@@ -184,6 +184,7 @@ public actor UsagePollLoop {
     private static func status(after failure: TokenRenewalOutcome) -> UsagePollStatus {
         switch failure {
         case .rejected: .refreshRejected
+        case .cannotSave: .cannotSave
         case .offline: .offline
         case .failed, .renewed: .unrecognized
         }

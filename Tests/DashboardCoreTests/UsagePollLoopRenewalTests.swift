@@ -163,6 +163,20 @@ struct UsagePollLoopRenewalTests {
         await loop.stop()
     }
 
+    /// C1: an item that cannot be saved: "impossibile salvare", no usage request, backed off like a failure.
+    @Test func cannotSaveShowsItsStatusAndBacksOff() async {
+        let fakes = RenewalFakes(expiresIn: -60)
+        fakes.set { $0.renewals = [.cannotSave] }
+        let loop = fakes.makeLoop()
+        await loop.start()
+        #expect(await fakes.waitForStatuses(1) == [.cannotSave])
+        await loop.pollNow()
+        #expect(await fakes.waitForStatuses(2) == [.cannotSave, .cannotSave])
+        #expect(fakes[\.renews] == 1)
+        #expect(fakes[\.fetchedTokens].isEmpty)
+        await loop.stop()
+    }
+
     /// The Anthropic toggle off: no read, so no renewal.
     @Test func noRenewalWhileDisabled() async {
         let fakes = RenewalFakes(expiresIn: -60)

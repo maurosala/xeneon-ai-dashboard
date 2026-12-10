@@ -12,6 +12,8 @@ import Foundation
 /// - The account is the item's own `acct`, read from its attributes (`find-generic-password` without `-w`: no
 ///   secret), never assumed. One that is missing, shown in hex or holding `"` or `\` is not written.
 /// - An item past `ClaudeOAuthKeys.argvHexLimit` is not written at all.
+/// - `prepare` runs before the POST (C1): it reads the account and checks that an item of that size (plus room for
+///   the new tokens) goes by one of the two transports; nil means a grant could not be kept, so none is asked for.
 /// - `write` says whether a write was sent; whether it took is known only by reading the item back
 ///   (`ClaudeTokenRenewer`).
 public struct ClaudeCredentialWriter: Sendable {
@@ -37,10 +39,17 @@ public struct ClaudeCredentialWriter: Sendable {
         }
     }
 
-    public func write(_ json: Data) -> Bool {
+    /// The item's account, when an item of `itemSize` bytes grown by `tokenGrowthAllowance` could be written.
+    public func prepare(itemSize: Int) -> KeychainWriteTarget? {
         let attributes = String(decoding: run(.shell(Keys.attributesCommand, stdin: Data())), as: UTF8.self)
         guard let account = Self.account(fromAttributes: attributes),
-              let command = Self.command(account: account, json: json) else { return false }
+              (itemSize + Keys.tokenGrowthAllowance) * 2 <= Keys.argvHexLimit else { return nil }
+        return KeychainWriteTarget(account: account)
+    }
+
+    /// Sends the write for `target`'s account; false when neither transport carries `json`.
+    public func write(_ json: Data, to target: KeychainWriteTarget) -> Bool {
+        guard let command = Self.command(account: target.account, json: json) else { return false }
         _ = run(command)
         return true
     }
