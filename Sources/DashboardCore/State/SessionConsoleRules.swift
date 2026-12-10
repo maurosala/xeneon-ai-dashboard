@@ -36,14 +36,14 @@ extension SessionSnapshot {
     }
 
     /// Row and detail title: the session name (`claude agents`, the Codex thread name, the Antigravity conversation
-    /// title), else the project folder, else "Conversazione" and the id's first six hex digits (an id without any is
-    /// shown as it is).
+    /// title), else the project folder, else "Conversazione" and the id's last six hex digits, dashes removed (M4: UUIDs
+    /// of one provider often share their first digits; an id without any hex digit is shown as it is).
     public var title: String {
         [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? fallbackTitle
     }
 
     private var fallbackTitle: String {
-        let digits = String(sessionId.filter(\.isHexDigit).prefix(SessionTitleCopy.fallbackIdDigits))
+        let digits = String(sessionId.filter(\.isHexDigit).suffix(SessionTitleCopy.fallbackIdDigits))
         return digits.isEmpty ? sessionId : "\(SessionTitleCopy.fallbackPrefix) \(digits)"
     }
 

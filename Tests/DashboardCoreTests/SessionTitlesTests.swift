@@ -249,7 +249,7 @@ private func codexLine(_ event: String, _ id: String, at offset: TimeInterval) -
     let now = t0.addingTimeInterval(10)
 
     var state = try await engine.refresh(now: now)
-    #expect(Set(state.sessions.map(\.title)) == ["Ricerca sui file", "Conversazione 000000", "fai-x20"])
+    #expect(Set(state.sessions.map(\.title)) == ["Ricerca sui file", "Conversazione 000001", "Conversazione 0000aa", "fai-x20"])
     #expect(state.sessions.count == 4)
     #expect(!state.sessions.contains { $0.sessionId == rows[1].id })
     #expect(state.waitingCount == 1)

@@ -6,7 +6,7 @@ extension PreviewData {
     /// Every session kind of the console: three requests (a permission with its command, a question first seen
     /// already waiting, an Antigravity question), a ready answer, working sessions, and the inactive group's idle,
     /// ended and failed rows. Titles as the providers give them: a Codex thread name over its Codex Desktop folder, an
-    /// Antigravity conversation title, and an untitled Antigravity conversation ("Conversazione 9f3c2a").
+    /// Antigravity conversation title, and an untitled Antigravity conversation ("Conversazione 8b9c0d").
     static let sessions = makeSessions(freshness: .fresh)
     /// `claude agents` timing out: the Claude sessions keep their last state, flagged stale.
     static let staleSessions = makeSessions(freshness: .stale(lastReceivedAt: ago(3 * minute)))

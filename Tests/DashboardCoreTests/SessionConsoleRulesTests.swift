@@ -100,8 +100,8 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(working.timeInState(now: at(65)) == .inState("1h 5m"))
 }
 
-/// L2: the provider's session name, then the project folder, then a short fallback ("Conversazione" and the first six
-/// hex digits of the id), never the raw id.
+/// L2, M4: the provider's session name, then the project folder, then a short fallback ("Conversazione" and the last
+/// six hex digits of the id, dashes removed), never the raw id.
 @Test func titlePrefersNameThenProjectThenShortFallback() {
     var snapshot = SessionSnapshot(
         provider: .antigravity, sessionId: "9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d", project: "repo",
@@ -113,10 +113,10 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     snapshot.name = nil
     #expect(snapshot.title == "repo")
     snapshot.project = ""
-    #expect(snapshot.title == "Conversazione 9f3c2a")
-    // Dashes are skipped: six hex digits, whatever the id's layout.
+    #expect(snapshot.title == "Conversazione 8b9c0d")
+    // Dashes are skipped: the last six hex digits, whatever the id's layout.
     let short = SessionSnapshot(provider: .codex, sessionId: "0a-1b-2c-3d", project: " ", state: .idle(since: t0), lastAction: nil)
-    #expect(short.title == "Conversazione 0a1b2c")
+    #expect(short.title == "Conversazione 1b2c3d")
     // An id without hex digits is shown as it is.
     let odd = SessionSnapshot(provider: .claude, sessionId: "zz", project: "", state: .idle(since: t0), lastAction: nil)
     #expect(odd.title == "zz")
