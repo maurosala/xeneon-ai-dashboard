@@ -23,7 +23,7 @@ struct QuotaGroupRows: View {
 }
 
 /// One group: its name in mono (truncated when long), then its window, a bar filled with the remaining share and the
-/// value, followed by "non ancora usata" for a window that has not started.
+/// value; a window that has not started shows "non ancora usata" in place of the bar.
 private struct QuotaGroupRow: View {
     let group: QuotaGroupDisplay
     let kind: LimitWindowKind
@@ -37,17 +37,19 @@ private struct QuotaGroupRow: View {
                 .truncationMode(.tail)
                 .frame(minWidth: Theme.Quota.groupNameMinWidth * scale, maxWidth: .infinity, alignment: .leading)
             Text(Copy.windowLabel(kind))
-            SegmentedBar(
-                fraction: window.remainingFraction, color: color, width: Theme.Quota.groupBarWidth * scale, scale: scale
-            )
+            if let note = QuotaText.groupNote(window) {
+                // A window not yet used: the note says more than a full bar, in its place.
+                Text(note)
+                    .layoutPriority(1)
+            } else {
+                SegmentedBar(
+                    fraction: window.remainingFraction, color: color, width: Theme.Quota.groupBarWidth * scale, scale: scale
+                )
+            }
             Text(QuotaText.value(window))
                 .frame(minWidth: Theme.Quota.groupValueMinWidth * scale, alignment: .trailing)
                 // The name truncates first, down to its minimum: the value is what the row is for.
                 .layoutPriority(1)
-            if let note = QuotaText.groupNote(window) {
-                Text(note)
-                    .layoutPriority(1)
-            }
         }
         .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
         .textCase(.uppercase)

@@ -3,8 +3,10 @@ import DashboardCore
 
 /// The sample sessions and the snapshots' actions (`PreviewData`).
 extension PreviewData {
-    /// Every session kind of the console: two requests (a permission with its command, a question first seen
-    /// already waiting), a ready answer, two working sessions, and the inactive group's idle, ended and failed rows.
+    /// Every session kind of the console: three requests (a permission with its command, a question first seen
+    /// already waiting, an Antigravity question), a ready answer, working sessions, and the inactive group's idle,
+    /// ended and failed rows. Titles as the providers give them: a Codex thread name over its Codex Desktop folder, an
+    /// Antigravity conversation title, and an untitled Antigravity conversation ("Conversazione 9f3c2a").
     static let sessions = makeSessions(freshness: .fresh)
     /// `claude agents` timing out: the Claude sessions keep their last state, flagged stale.
     static let staleSessions = makeSessions(freshness: .stale(lastReceivedAt: ago(3 * minute)))
@@ -45,15 +47,25 @@ extension PreviewData {
             claude("proqot.com", .ready(since: ago(2 * minute)), "Edit", pid: 4377, started: 35 * minute),
             claude("tacticalwasp.com", .working(since: ago(minute)), "WebSearch", pid: 4401, started: 22 * minute,
                    name: "verifica SEO homepage"),
-            codex("pdf-order-reader", .working(since: ago(3 * minute)), "shell"),
+            antigravity("1c4e8b20-5d3f-4a6e-9b71-0e2f3a4b5c6d", .waiting(.question, since: ago(2 * minute)), "read_file",
+                        title: "Piano di migrazione dati"),
+            codex("fai-x20", .working(since: ago(3 * minute)), "Bash", name: "Elenca i file in Downloads"),
+            antigravity("7a2d9e04-3b1c-4f8a-a6d5-2c9e0f1b3a47", .working(since: ago(5 * minute)), "run_command",
+                        title: "Ricerca sui file di Downloads"),
             codex("radews.com", .idle(since: ago(hour + 5 * minute)), "apply_patch"),
+            antigravity("9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d", .idle(since: ago(50 * minute)), "read_file", title: nil),
             claude("edge-dashboard", .idle(since: ago(40 * minute)), "Edit",
                    liveness: .noProcess(since: ago(40 * minute))),
             claude("nightly-report", .failed(since: ago(25 * minute)), nil, name: "report notturno"),
         ]
     }
 
-    private static func codex(_ project: String, _ state: SessionState, _ action: String?) -> SessionSnapshot {
-        SessionSnapshot(provider: .codex, sessionId: project, project: project, state: state, lastAction: action)
+    private static func codex(_ project: String, _ state: SessionState, _ action: String?, name: String? = nil) -> SessionSnapshot {
+        SessionSnapshot(provider: .codex, sessionId: project, project: project, state: state, lastAction: action, name: name)
+    }
+
+    /// Antigravity sends no folder: the title is the conversation's, or the short fallback.
+    private static func antigravity(_ id: String, _ state: SessionState, _ action: String?, title: String?) -> SessionSnapshot {
+        SessionSnapshot(provider: .antigravity, sessionId: id, project: "", state: state, lastAction: action, name: title)
     }
 }

@@ -6,7 +6,7 @@ import DashboardCore
 /// (passive aging: no top-bar note, Ruling R7), Antigravity with the reading captured from `agy` 1.5.26 (weekly limit
 /// only, used up: the card set to 5H shows the weekly ring), and every session kind (`sessions`); the degraded state
 /// adds a failing Claude integration with stale sessions ("⚠ CLAUDE DATI DATATI") and no `agy` found; the groups
-/// state gives Antigravity two model groups.
+/// state gives Antigravity the two model groups of the live test, the second never used ("non ancora usata").
 enum PreviewData {
     static let minute: TimeInterval = 60
     static let hour: TimeInterval = 3600
@@ -61,18 +61,16 @@ enum PreviewData {
         )]
     )
 
-    /// Two model groups (the synthetic `usage-two-groups.json`): Gemini with both windows, the other weekly only.
+    /// Two model groups, as read live on 2026-12-10 (`usage-2.39-two-groups-real.json`): Gemini with both windows,
+    /// "Claude and GPT models" never used (reset at the Unix epoch: 100 %, "non ancora usata").
     private static let antigravityTwoGroups: ProviderLimitDisplay = {
-        let geminiFiveHour = LimitDisplay.official(20, resetsAt: ahead(2 * hour + 10 * minute))
-        let geminiWeekly = LimitDisplay.official(50, resetsAt: antigravityWeeklyReset)
+        let geminiFiveHour = LimitDisplay.official(4, resetsAt: ahead(4 * hour + 47 * minute))
+        let geminiWeekly = LimitDisplay.official(1, resetsAt: ahead(6 * day + 23 * hour))
         return ProviderLimitDisplay(
             fiveHour: geminiFiveHour, weekly: geminiWeekly, source: .antigravityCLI, observedAt: antigravityObservedAt,
             groups: [
                 QuotaGroupDisplay(name: geminiGroup, fiveHour: geminiFiveHour, weekly: geminiWeekly),
-                QuotaGroupDisplay(
-                    name: "Claude and GPT Models", fiveHour: .unavailable(recentEffectiveTokens: 0),
-                    weekly: .official(0, resetsAt: ahead(6 * day + 19 * hour))
-                ),
+                QuotaGroupDisplay(name: "Claude and GPT models", fiveHour: .notYetUsed(0), weekly: .notYetUsed(0)),
             ]
         )
     }()
