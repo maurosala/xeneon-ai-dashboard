@@ -178,8 +178,6 @@ extension Copy {
     static let backToSessions = "Sessions"
     /// Brings the session's host app forward (`ProcessAncestry`): "OPEN SESSION · Terminal".
     static let openSession = "Open session"
-    /// The same action on a ready answer: "READ ANSWER · Terminal". No preview of the answer (design §4).
-    static let readAnswer = "Read answer"
     /// Before a request's state in the detail: "NEEDS YOU · WAITING FOR APPROVAL".
     static let needsYou = "Needs you"
     /// The detail's collapsible section with the process, the folder and the liveness ("TECHNICAL ▸").

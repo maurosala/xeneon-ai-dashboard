@@ -39,7 +39,7 @@ enum PreviewSettings {
     /// off, and on the Edge with the degraded data (its sources lines). At half size with "Still": the ticker
     /// standing still, newest events first, cut at the tail. On the Edge with five sessions: the Activity Stream open
     /// in the room the list leaves over. The richer detail, on the Edge and at half size: a working session (its
-    /// tokens of today and RECENT ACTIVITY), a ready answer (READ ANSWER), a recent Codex error, and the working
+    /// tokens of today and RECENT ACTIVITY), a ready answer, a recent Codex error, and the working
     /// session with TECHNICAL open on the Edge and at the Edge's width 1000 high.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),

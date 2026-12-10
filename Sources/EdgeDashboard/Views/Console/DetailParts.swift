@@ -168,10 +168,9 @@ struct DetailSectionCard<Content: View>: View {
     }
 }
 
-/// "OPEN SESSION · Terminal" ("READ ANSWER" on a ready answer), full width under a divider, when the session's process
+/// "OPEN SESSION · Terminal", full width under a divider, when the session's process
 /// runs under a known app (`ProcessAncestry`): brings that app forward. Nothing otherwise.
 struct OpenSessionButton: View {
-    var title = Copy.openSession
     let pid: Int32?
     let actions: ConsoleActions
     let scale: CGFloat
@@ -183,7 +182,7 @@ struct OpenSessionButton: View {
                 Button { host.activate() } label: {
                     HStack(spacing: Theme.ConsoleButton.iconGap * scale) {
                         Image(systemName: Theme.Symbol.openInApp)
-                        Text(title)
+                        Text(Copy.openSession)
                         Text(Copy.middleDot)
                         Text(host.name).textCase(nil)
                     }

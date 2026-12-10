@@ -2,12 +2,13 @@ import SwiftUI
 import DashboardCore
 
 /// Any session that is not a request (design §4), by its state: working (P3) shows the last operation; a ready answer
-/// (P2) its completion time and "READ ANSWER" (no preview of the answer); an error (P1) its category
+/// (P2) its completion time (no preview of the answer, and no button: bringing the host app forward cannot show the
+/// answer); an error (P1) its category
 /// (`StopFailureKind`, with the details when the Claude relay sent them) and its time. Then, for all of them, this
 /// session's tokens of today when it has some, its RECENT ACTIVITY and the collapsed TECHNICAL section (process,
 /// folder, liveness), each on its own card. Title and state pill on top, the facts under a divider; RECENT ACTIVITY
 /// drops rows so TECHNICAL stays in view, and the middle scrolls only past that (`DetailFittingBody`); "OPEN SESSION"
-/// stays at the bottom.
+/// stays at the bottom, except on a ready answer.
 struct SessionDetail: View {
     let session: SessionSnapshot
     /// Projected (`VisibleProjection`): the request texts, the tokens of today and the Activity Stream.
@@ -22,10 +23,9 @@ struct SessionDetail: View {
             DetailStateLine(session: session, now: now, scale: scale)
             DetailDivider(scale: scale)
             DetailFittingBody { recentRows in middle(recentRows: recentRows) }
-            OpenSessionButton(
-                title: session.state.statusKind == .ready ? Copy.readAnswer : Copy.openSession,
-                pid: session.openablePID, actions: actions, scale: scale
-            )
+            if session.state.statusKind != .ready {
+                OpenSessionButton(pid: session.openablePID, actions: actions, scale: scale)
+            }
         }
     }
 
