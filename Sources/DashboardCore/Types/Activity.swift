@@ -63,6 +63,16 @@ public struct ActivityEvent: Equatable, Sendable, Identifiable {
 
     public var id: ID { ID(sessionKey: sessionKey, kind: kind.identity, at: at) }
 
+    /// The row title, as the session list titles it: the session's title while it exists (`session`), else the
+    /// event's project, else the list's fallback from the id in `sessionKey` ("Conversation 8b9c0d").
+    public func title(session: SessionSnapshot?) -> String {
+        if let session { return session.title }
+        if !project.trimmingCharacters(in: .whitespaces).isEmpty { return project }
+        let prefix = "\(provider.rawValue):"
+        let sessionId = sessionKey.hasPrefix(prefix) ? String(sessionKey.dropFirst(prefix.count)) : sessionKey
+        return SessionSnapshot.fallbackTitle(sessionId: sessionId)
+    }
+
     /// A state change; a tool change is a secondary line.
     public var isPrimary: Bool {
         if case .toolChanged = kind { false } else { true }

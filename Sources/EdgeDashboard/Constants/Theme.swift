@@ -105,6 +105,8 @@ enum Theme {
         static let idleRow = 0.5
         /// A secondary line of the Activity Stream (a tool change while working): dimmed under the state changes.
         static let secondary = 0.5
+        /// The same line under "Aumenta contrasto": still under the state changes, easier to read.
+        static let secondaryHighContrast = 0.8
         static let tag = 0.85
         static let weekTrack = 0.18
         static let chartBaseline = 0.35
@@ -115,6 +117,12 @@ enum Theme {
         static let codexBarBottom = 0.35
         static let codexBarTop = 0.9
         static let todayBarBottom = 0.5
+    }
+
+    enum Weight {
+        /// Coloured labels that carry a state (ERRORS, AUTO · SUPERVISING) under "Aumenta contrasto": same colour,
+        /// heavier strokes.
+        static let highContrastLabel: Font.Weight = .semibold
     }
 
     enum FontName {

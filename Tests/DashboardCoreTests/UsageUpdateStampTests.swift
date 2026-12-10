@@ -51,14 +51,4 @@ struct UsageUpdateStampTests {
         #expect(UsagePollStatus.updated(at: success).successDate == success)
         #expect(UsagePollStatus.offline.successDate == nil)
     }
-
-    @Test func latestUpdateForTelemetryIsTheNewestStoredAnswerUnlessDisabled() {
-        let earlier = date(2026, 12, 8, 9, 5)
-        let now = date(2026, 12, 8, 15, 47)
-        #expect(UsagePollStatus.updated(at: now).latestUpdate(lastSuccess: now) == now)
-        #expect(UsagePollStatus.offline.latestUpdate(lastSuccess: earlier) == earlier)
-        #expect(UsagePollStatus.tokenUnsaved(updatedAt: now).latestUpdate(lastSuccess: earlier) == now)
-        #expect(UsagePollStatus.waiting.latestUpdate(lastSuccess: nil) == nil)
-        #expect(UsagePollStatus.disabled.latestUpdate(lastSuccess: earlier) == nil)
-    }
 }

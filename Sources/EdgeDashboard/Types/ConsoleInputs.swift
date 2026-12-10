@@ -33,10 +33,11 @@ struct ConsoleActions {
     /// A quota card's ⇄: the other window becomes the card's ring (saved in `ConsolePreferences`).
     let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
     let windowMode: WindowModeChoice
-    /// A row tap: the detail shows that session (`SessionSnapshot.id`); `togglingPin` turns a second tap into "back".
-    var pin: @MainActor (String) -> Void = { _ in }
-    /// The pin as it was before `togglingPin`; `nil` until then (`pinSession` is `pin`).
-    var untoggledPin: (@MainActor (String) -> Void)?
+    /// The detail shows that session, pinned (`SessionSnapshot.id`): set once by `AppController`. An Activity Stream
+    /// row tap calls it as it is, so a second tap keeps the session there.
+    var pinSession: @MainActor (String) -> Void = { _ in }
+    /// A session row tap as `togglingPin` makes it (a second tap goes back to following); `nil` before.
+    var pinToggle: (@MainActor (String) -> Void)?
     /// Back to following the most urgent request (a second STATISTICS press or a second tap on the pinned row).
     var followAutomatically: @MainActor () -> Void = {}
     /// SHOW MOST URGENT (the MANUAL detail header): AUTO again, or with supervision off the most urgent session pinned.
@@ -44,9 +45,8 @@ struct ConsoleActions {
     /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Open in app" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
 
-    /// An Activity Stream row tap: the detail shows that session, and a second tap keeps it there (unlike `pin`
-    /// after `togglingPin`, which goes back to following).
-    var pinSession: @MainActor (String) -> Void { untoggledPin ?? pin }
+    /// A session row tap: `pinSession`, or after `togglingPin` the toggle.
+    var pin: @MainActor (String) -> Void { pinToggle ?? pinSession }
 
     static let inert = ConsoleActions(
         showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.edge)
@@ -60,8 +60,8 @@ struct ConsoleActions {
             showStatistics: { followAutomatically(); leave() }, showSettings: showSettings,
             selectLimit: selectLimit, windowMode: windowMode
         )
-        copy.pin = pin
-        copy.untoggledPin = untoggledPin
+        copy.pinSession = pinSession
+        copy.pinToggle = pinToggle
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication
@@ -72,27 +72,24 @@ struct ConsoleActions {
     /// screen, a second tap on the pinned row goes back to following the most urgent request.
     func togglingPin(current: DetailMode, isDetailShown: Bool) -> ConsoleActions {
         var copy = self
-        copy.untoggledPin = pinSession
-        copy.pin = { id in
+        copy.pinToggle = { id in
             if DetailSelection.mode(afterTapping: id, current: current, isDetailShown: isDetailShown) == .follow {
                 followAutomatically()
             } else {
-                pin(id)
+                pinSession(id)
             }
         }
         return copy
     }
 
-    /// The same actions, each also running `extra` after it (the layouts open their detail panel this way).
+    /// The same actions, each also running `extra` after it (the layouts open their detail panel this way). Applied
+    /// before `togglingPin`, whose toggle then pins through the opening `pinSession`.
     func opening(detail extra: @escaping @MainActor () -> Void) -> ConsoleActions {
         var copy = ConsoleActions(
             showStatistics: { showStatistics(); extra() }, showSettings: showSettings, selectLimit: selectLimit,
             windowMode: windowMode
         )
-        copy.pin = { id in pin(id); extra() }
-        if let untoggledPin {
-            copy.untoggledPin = { id in untoggledPin(id); extra() }
-        }
+        copy.pinSession = { id in pinSession(id); extra() }
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication

@@ -42,7 +42,11 @@ extension SessionSnapshot {
         [name ?? "", project].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? fallbackTitle
     }
 
-    private var fallbackTitle: String {
+    private var fallbackTitle: String { Self.fallbackTitle(sessionId: sessionId) }
+
+    /// "Conversation" and the id's last six hex digits, or the id as it is without any: the title of a session with
+    /// neither name nor project, also for an Activity Stream row whose session is gone.
+    static func fallbackTitle(sessionId: String) -> String {
         let digits = String(sessionId.filter(\.isHexDigit).suffix(SessionTitleCopy.fallbackIdDigits))
         return digits.isEmpty ? sessionId : "\(SessionTitleCopy.fallbackPrefix) \(digits)"
     }

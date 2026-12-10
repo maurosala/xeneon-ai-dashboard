@@ -33,7 +33,8 @@ enum PreviewSettings {
     /// lines and the `rate_limit` error (the permission's command shows in the following snapshots). Supervision: on
     /// the Edge and at half size, MANUAL on a working session with two unseen requests (NEW, NEEDS YOU outlined, SHOW
     /// MOST URGENT amber) and a recent error (ERRORS); on the Edge, the overview with supervision off. At half size
-    /// with "Still": the ticker standing still, newest events first, cut at the tail.
+    /// with "Still": the ticker standing still, newest events first, cut at the tail. On the Edge with five sessions:
+    /// the Activity Stream open in the room the list leaves over.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: half),
@@ -66,6 +67,9 @@ enum PreviewSettings {
         manualAlert(half),
         PreviewVariant(size: wide, suffix: "-overview", detailMode: .overview, supervisionEnabled: false),
         PreviewVariant(size: half, suffix: "-still", stopsMotion: true),
+        PreviewVariant(
+            size: wide, suffix: "-activity", state: DashboardState.sampleQuiet.withRequests(PreviewData.requests)
+        ),
     ]
 
     private static func manualAlert(_ size: CGSize) -> PreviewVariant {

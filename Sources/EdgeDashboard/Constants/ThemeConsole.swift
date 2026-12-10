@@ -80,17 +80,19 @@ extension Theme {
     }
 }
 
-/// The Activity Stream under the session list (design §3), base points at scale 1. It takes the column's height left
-/// above `sessionsReserve`, between `minimumHeight` and `maximumHeight`; with less than `minimumHeight` left it starts
-/// collapsed. On the Edge (580 pt of column) that leaves the list about five rows and the stream about six.
+/// The Activity Stream under the session list (design §3), base points at scale 1. The list has priority: the stream
+/// takes the column's height the list leaves over (`ActivityRoom`), between `minimumHeight` and `maximumHeight`; with
+/// less than `minimumHeight` left over it starts collapsed, its header right under the list.
 extension Theme {
     enum Activity {
-        /// The session list keeps this much of the column (its header and about five rows) before the stream.
-        static let sessionsReserve: CGFloat = 340
-        /// Least room for an open stream: below it the stream starts collapsed (1280×360 at scale 0.6 has 120).
+        /// Least leftover for the stream to open by default (1280×360 at scale 0.6 never has it).
         static let minimumHeight: CGFloat = 200
-        /// Tallest the open stream grows: in a taller window the session list gets the rest.
+        /// Tallest the open stream grows: a taller column stays empty under it.
         static let maximumHeight: CGFloat = 300
+        /// What a stream opened by hand always leaves the list: its header and about one row.
+        static let listFloor: CGFloat = 110
+        /// The least an open stream takes: its header and one row (its ideal height when measured).
+        static let openMinimum: CGFloat = 66
         /// Between the session list and the stream's header.
         static let zoneGap: CGFloat = 16
         /// The stream header's disclosure mark after "RECENT ACTIVITY".

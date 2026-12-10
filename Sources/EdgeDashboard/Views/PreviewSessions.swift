@@ -14,6 +14,9 @@ extension PreviewData {
     static let alertSessions = sessions + [
         codex("ledger-sync", .failed(since: ago(4 * minute)), "Bash", name: "Sync the ledger exports"),
     ]
+    /// A quiet Mac: the three Claude requests, the ready answer and one working session, so the Edge list leaves the
+    /// Activity Stream room to open; the stream's other sessions are gone (inert rows, the list's fallback titles).
+    static let quietSessions = Array(sessions.prefix(5))
     /// The MANUAL snapshot's last choice: after the two oldest requests, before the plan and the Antigravity question,
     /// which are therefore unseen (NEW).
     static let alertLastChoiceAt = ago(3 * minute + 30)

@@ -17,9 +17,9 @@ extension Theme {
         static let labelDashGlow: CGFloat = 4
         static let labelTextGlow: CGFloat = 5
 
-        // Bottom strip, inside the bottom padding: telemetry ticker and status note (import / stale data).
+        // Bottom strip, inside the bottom padding: event ticker and status note (import / stale data).
         static let tickerHeight: CGFloat = 20
-        /// Copies of the telemetry line laid end to end in the `--render-preview` snapshots, enough for the widest
+        /// Copies of the ticker line laid end to end in the `--render-preview` snapshots, enough for the widest
         /// one. The live ticker renders one copy and repeats it as needed (`StripTiling`).
         static let tickerSnapshotCopies = 8
         static let footerInset: CGFloat = 10

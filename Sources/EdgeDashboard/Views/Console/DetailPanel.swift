@@ -67,6 +67,8 @@ private struct DetailHeaderBar: View {
     let showMostUrgent: @MainActor () -> Void
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Detail.headerGap * scale) {
@@ -106,7 +108,10 @@ private struct DetailHeaderBar: View {
         switch header {
         case .auto:
             Text(Copy.autoSupervising)
-                .hudMono(Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale)
+                .hudMono(
+                    Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale,
+                    weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
+                )
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Palette.working)
                 .lineLimit(1)

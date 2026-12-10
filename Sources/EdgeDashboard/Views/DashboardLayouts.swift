@@ -93,28 +93,65 @@ struct NarrowLayout: View {
     }
 }
 
-/// The center column of every layout: the session list over the Activity Stream, which takes the room `ActivityRoom`
-/// gives it while open and only its header while collapsed; the list scrolls in the rest.
+/// The center column of every layout: the session list over the Activity Stream (`SessionsColumnLayout`).
 private struct SessionsColumn: View {
     let zones: ConsoleZones
     let width: CGFloat
     let scale: CGFloat
-    /// The stream opens by default when it has the room (the wide layout only).
+    /// Without a saved choice the stream opens when it has the room (the wide layout only).
     let opensActivity: Bool
     var showsSettingsButton = true
 
+    @AppStorage(ConsolePreferencesKeys.activityExpanded) private var savedExpansion: Bool?
+
     var body: some View {
-        GeometryReader { proxy in
-            let room = ActivityRoom(columnHeight: proxy.size.height, scale: scale)
-            VStack(alignment: .leading, spacing: Theme.Activity.zoneGap * scale) {
-                SessionsZone(zones: zones, width: width, scale: scale, showsSettingsButton: showsSettingsButton)
-                ActivityZone(
-                    zones: zones, width: width, opensByDefault: opensActivity && room.fits, height: room.height,
-                    scale: scale
-                )
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        SessionsColumnLayout(savedExpansion: savedExpansion, opensActivity: opensActivity, scale: scale) {
+            SessionsZone(zones: zones, width: width, scale: scale, showsSettingsButton: showsSettingsButton)
+            ActivityZone(zones: zones, width: width, scale: scale)
         }
+    }
+}
+
+/// Lays the session list, at its ideal height, over the Activity Stream, which gets the height the list leaves over
+/// (`ActivityRoom`): open, between `Theme.Activity.minimumHeight` and `maximumHeight`; collapsed, its header right
+/// under the list. A list taller than its share scrolls. Synchronous, so the `--render-preview` snapshots lay it out
+/// like the window does.
+private struct SessionsColumnLayout: Layout {
+    let savedExpansion: Bool?
+    let opensActivity: Bool
+    let scale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let list = subviews[0], stream = subviews[1]
+        let width = bounds.width, gap = Theme.Activity.zoneGap * scale
+        let listIdeal = list.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        let open = ActivityRoom.streamHeight(
+            column: bounds.height, listIdeal: listIdeal, metrics: metrics, savedChoice: savedExpansion,
+            opensByDefault: opensActivity
+        )
+        // Collapsed, the stream is proposed no height: it shows its header alone, at the header's own height.
+        let streamHeight = open ?? stream.sizeThatFits(ProposedViewSize(width: width, height: 0)).height
+        let listHeight = max(min(listIdeal, bounds.height - streamHeight - gap), 0)
+        list.place(
+            at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: width, height: listHeight)
+        )
+        stream.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + listHeight + gap), anchor: .topLeading,
+            proposal: ProposedViewSize(width: width, height: streamHeight)
+        )
+    }
+
+    private var metrics: ActivityRoom.Metrics {
+        ActivityRoom.Metrics(
+            minimum: Theme.Activity.minimumHeight * scale, maximum: Theme.Activity.maximumHeight * scale,
+            gap: Theme.Activity.zoneGap * scale, listFloor: Theme.Activity.listFloor * scale,
+            openMinimum: Theme.Activity.openMinimum * scale
+        )
     }
 }
 

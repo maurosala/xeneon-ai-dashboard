@@ -99,4 +99,20 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
         let row = ActivityLine.row(event(.idle, at: romeTime(day: 9, hour: 23, minute: 40)), now: now, calendar: rome)
         #expect(row.time == "YESTERDAY 23:40")
     }
+
+    /// A row is titled like the list: the session's title while it exists, else the event's project, else the
+    /// list's fallback from the id in the session key ("Conversation 8b9c0d" for a gone untitled Antigravity one).
+    @Test func rowTitleFollowsTheListRule() {
+        let named = SessionSnapshot(
+            provider: .claude, sessionId: "s1", project: "xeneon", state: .working(since: now), lastAction: nil,
+            name: "homepage SEO check"
+        )
+        #expect(event(.startedWorking).title(session: named) == "homepage SEO check")
+        #expect(event(.startedWorking).title(session: nil) == "xeneon")
+        let gone = ActivityEvent(
+            at: now, provider: .antigravity, sessionKey: "antigravity:9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d",
+            project: " ", kind: .ended, source: .hooks
+        )
+        #expect(gone.title(session: nil) == "Conversation 8b9c0d")
+    }
 }

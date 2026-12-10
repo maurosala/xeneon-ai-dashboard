@@ -143,7 +143,7 @@ final class AppController {
             selectLimit: { [weak self] kind, provider in self?.preferences.selectLimit(kind, for: provider) },
             windowMode: windowModeChoice
         )
-        actions.pin = { [weak self] id in self?.viewModel.pin(id) }
+        actions.pinSession = { [weak self] id in self?.viewModel.pin(id) }
         actions.followAutomatically = { [weak self] in self?.viewModel.followAutomatically() }
         actions.showMostUrgent = { [weak self] in self?.viewModel.showMostUrgent() }
         actions.hostApplication = HostApplicationLocator.hostApplication(for:)

@@ -144,6 +144,10 @@ extension DashboardState {
     static let sampleAntigravityGroups = PreviewData.state(
         limits: PreviewData.antigravityGroupsLimits, integrations: PreviewData.integrations
     )
+    /// The sample with five sessions only (the Activity Stream open on the Edge).
+    static let sampleQuiet = PreviewData.state(
+        limits: PreviewData.officialLimits, integrations: PreviewData.integrations, sessions: PreviewData.quietSessions
+    )
     /// The sample with a recent Codex error (the ERRORS group).
     static let sampleAlert = PreviewData.state(
         limits: PreviewData.officialLimits, integrations: PreviewData.integrations, sessions: PreviewData.alertSessions

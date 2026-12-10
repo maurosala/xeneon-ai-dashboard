@@ -122,13 +122,19 @@ private enum ActiveListItem: Identifiable {
     }
 }
 
-/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour.
+/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour; bold
+/// under "Aumenta contrasto".
 private struct ErrorsGroupHeader: View {
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         Text(Copy.errorsGroup)
-            .hudMono(Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale)
+            .hudMono(
+                Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale,
+                weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
+            )
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.error)
             .lineLimit(1)
