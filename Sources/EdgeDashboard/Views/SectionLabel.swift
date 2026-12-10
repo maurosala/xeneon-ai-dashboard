@@ -35,14 +35,14 @@ struct SectionLabel: View {
                 line(segments(withTitle: true))
                 line(segments(withTitle: false))
             }
-            .font(.hudMono(size: Theme.Component.sectionFont, scale: scale, weight: .bold))
+            .font(.consoleMono(size: Theme.Component.sectionFont, scale: scale, weight: .bold))
             .tracking(Theme.tracking(Theme.Component.sectionTracking, size: Theme.Component.sectionFont, scale: scale))
             .textCase(.uppercase)
             .lineLimit(1)
             if let trailing {
                 Spacer(minLength: Theme.Component.sectionTrailingGap * scale)
                 Text(trailing)
-                    .font(.hudMono(size: Theme.Component.sectionFont, scale: scale, weight: .bold))
+                    .font(.consoleMono(size: Theme.Component.sectionFont, scale: scale, weight: .bold))
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .lineLimit(1)
             }

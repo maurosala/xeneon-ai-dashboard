@@ -20,7 +20,7 @@ struct QuotaBurnBox: View {
                 Text(BurnFormatter.rate(burn?.current))
                     .foregroundStyle(color)
             }
-            .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+            .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
             .lineLimit(1)
             .accessibilityElement(children: .combine)
             Sparkline(values: burn?.buckets ?? [], color: color, scale: scale)

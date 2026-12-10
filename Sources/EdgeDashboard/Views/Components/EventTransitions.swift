@@ -3,7 +3,7 @@ import DashboardCore
 
 extension Animation {
     /// The 0.2 s event transition (Global Constraints), or none under "Riduci movimento" or "Statiche" (Ruling R11).
-    static func hudEvent(stopsMotion: Bool) -> Animation? {
+    static func consoleEvent(stopsMotion: Bool) -> Animation? {
         stopsMotion ? nil : .easeOut(duration: HUDTiming.eventTransition)
     }
 }
@@ -26,7 +26,7 @@ private struct EventAnimation<Value: Equatable>: ViewModifier {
     @Environment(\.stopsMotion) private var stopsMotion
 
     func body(content: Content) -> some View {
-        content.animation(.hudEvent(stopsMotion: stopsMotion), value: value)
+        content.animation(.consoleEvent(stopsMotion: stopsMotion), value: value)
     }
 }
 

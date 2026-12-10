@@ -21,22 +21,17 @@ enum Theme {
         static let hotGlow = hotPulse.opacity(Opacity.hotGlow)
         /// Pulsing glow around a waiting row.
         static let hotPulse = Color(hex: 0xF5B312)
-        /// Corner brackets of a waiting panel.
-        static let hotBracket = Color(hex: 0xFDE68A)
         /// Action text of a waiting row.
         static let hotText = Color(hex: 0xFEF3C7)
 
         // Text
         static let textPrimary = Color(hex: 0xDDE4E5)
-        static let textMuted = Color(hex: 0xBBC9CD).opacity(Opacity.secondaryText)
+        static let textMuted = Color(hex: 0xBBC9CD)
         /// `textMuted` under "Aumenta contrasto".
-        static let textMutedHighContrast = Color(hex: 0xDDE4E5).opacity(Opacity.secondaryTextHighContrast)
+        static let textMutedHighContrast = Color(hex: 0xDDE4E5)
 
-        // HUD pieces
+        // Console pieces
         static let gridLine = Color(hex: 0x3C494C).opacity(Opacity.gridLine)
-        static let bracket = ice
-        /// Empty segments of the weekly bar.
-        static let weekTrack = cyan.opacity(Opacity.weekTrack)
         /// Horizontal guides of the token chart: the background grid's line color, so they read as part of it.
         static let chartGuide = gridLine
         static let chartBaseline = cyan.opacity(Opacity.chartBaseline)
@@ -58,8 +53,6 @@ enum Theme {
         static let error = Color(hex: 0xFB7185)
         /// "Not updated": cool, like the degraded-data note.
         static let unknownState = ice
-        /// Outline of the idle diamond; idle rows are drawn at `Opacity.idleRow` as a whole.
-        static let idle = textMuted
 
         /// Secondary text: brighter under "Aumenta contrasto".
         static func secondaryText(highContrast: Bool) -> Color {
@@ -77,21 +70,17 @@ enum Theme {
 
     /// Opacities of the mockup's rgba() colors and layers.
     enum Opacity {
-        static let secondaryText = 1.0
-        static let secondaryTextHighContrast = 1.0
         static let hotGlow = 0.55
         static let gridLine = 0.14
         static let cardSurface = 0.6
         static let cardFollowed = 0.78
         static let border = 0.5
-        /// Unfilled part of a ring, on top of the provider color.
-        static let track = 0.14
+        /// An idle row, drawn at this opacity as a whole.
         static let idleRow = 0.5
         /// A secondary line of the Activity Stream (a tool change while working): dimmed under the state changes.
         static let secondary = 0.5
         /// The same line under "Aumenta contrasto": still under the state changes, easier to read.
         static let secondaryHighContrast = 0.8
-        static let weekTrack = 0.18
         static let chartBaseline = 0.35
     }
 
@@ -122,20 +111,13 @@ enum Theme {
         static let label: CGFloat = 15
         /// The ticker and the sync indicator: Space Mono at 11 × 1.3.
         static let ticker: CGFloat = 14.3
-        // Limit gauges
-        /// Percentage in a regular ring; a compact ring shrinks it with the ring.
-        static let ringValue: CGFloat = 54
-        static let ringUnit: CGFloat = 13
         /// A notice in a zone ("No provider selected").
         static let action: CGFloat = 19
     }
 
     /// Letter spacing of uppercase mono text, as a fraction of its size (em).
     enum Tracking {
-        static let label: CGFloat = 0.32
         static let ticker: CGFloat = 0.02
-        static let ringValue: CGFloat = 0.02
-        static let ringUnit: CGFloat = 0.3
         static let action: CGFloat = 0.04
     }
 
@@ -177,13 +159,13 @@ enum Theme {
 
 extension Font {
     /// Space Grotesk, for names and large numbers: Bold from `.semibold` up, Medium below.
-    static func hudDisplay(size: CGFloat, scale: CGFloat, weight: Font.Weight = .semibold) -> Font {
+    static func consoleDisplay(size: CGFloat, scale: CGFloat, weight: Font.Weight = .semibold) -> Font {
         .custom(Theme.Weight.isBold(weight) ? Theme.FontName.displayBold : Theme.FontName.display, fixedSize: size * scale)
     }
 
     /// Space Mono, for labels, tags, metadata and times (uppercase, tracked: see `Theme.Tracking`). Regular and
     /// Bold only: `.semibold` and heavier map to Bold.
-    static func hudMono(size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
+    static func consoleMono(size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
         .custom(Theme.Weight.isBold(weight) ? Theme.FontName.monoBold : Theme.FontName.mono, fixedSize: size * scale)
     }
 

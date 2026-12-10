@@ -16,7 +16,7 @@ struct TopBar: View {
     /// A request arrived that the user has not seen (`ConsoleZones.unseen`): NEEDS YOU is outlined in amber.
     var hasUnseenRequests = false
 
-    @Environment(\.hudScale) private var scale
+    @Environment(\.consoleScale) private var scale
     @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
@@ -42,7 +42,7 @@ struct TopBar: View {
         HStack(spacing: Theme.TopBar.nameGap * scale) {
             StatusDot(color: Theme.Palette.working, pulses: false, scale: scale)
             Text(macName)
-                .hudDisplay(Theme.TopBar.nameFont, tracking: Theme.TopBar.nameTracking, scale: scale)
+                .consoleDisplay(Theme.TopBar.nameFont, tracking: Theme.TopBar.nameTracking, scale: scale)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Palette.textPrimary)
         }

@@ -31,7 +31,7 @@ public struct AppearanceSettings: Equatable, Sendable {
     /// Translucent without blur: the base fill never goes below `AppearanceDefaults.unblurredMinimumOpacity`.
     public var hasReadabilityFloor: Bool { isTranslucent && !isBlurred }
 
-    /// Opacity of the HUD base fill: fully opaque when solid; the chosen opacity when translucent, raised to
+    /// Opacity of the base fill: fully opaque when solid; the chosen opacity when translucent, raised to
     /// `AppearanceDefaults.unblurredMinimumOpacity` when blur is off so the text stays readable.
     public var effectiveBaseFillOpacity: Double {
         guard isTranslucent else { return AppearanceDefaults.solidOpacity }

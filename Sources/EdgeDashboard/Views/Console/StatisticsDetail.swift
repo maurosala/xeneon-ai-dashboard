@@ -34,7 +34,7 @@ struct StatisticsDetail: View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Chart.todayGap * scale) {
             DetailFactLabel(text: Copy.thisMacToday, scale: scale)
             Text(TokenFormatter.compact(state.todayTotal))
-                .font(.hudDisplay(size: Theme.Chart.todayValueFont, scale: scale, weight: .bold))
+                .font(.consoleDisplay(size: Theme.Chart.todayValueFont, scale: scale, weight: .bold))
                 .tracking(Theme.tracking(Theme.Chart.todayValueTracking, size: Theme.Chart.todayValueFont, scale: scale))
                 .monospacedDigit()
                 .foregroundStyle(Theme.Palette.working)
@@ -62,7 +62,7 @@ private struct ProjectShareRow: View {
                     .foregroundStyle(Theme.Palette.working)
                     .fixedSize()
             }
-            .hudMono(Theme.Chart.projectFont, tracking: Theme.Chart.projectTracking, scale: scale)
+            .consoleMono(Theme.Chart.projectFont, tracking: Theme.Chart.projectTracking, scale: scale)
             ShareBar(fraction: share.fraction, color: color, scale: scale)
         }
     }
@@ -110,7 +110,7 @@ private struct ProviderLegend: View {
                 }
             }
         }
-        .hudMono(Theme.Chart.legendFont, tracking: Theme.Chart.legendTracking, scale: scale)
+        .consoleMono(Theme.Chart.legendFont, tracking: Theme.Chart.legendTracking, scale: scale)
         .textCase(.uppercase)
         .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
         .fixedSize()

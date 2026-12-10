@@ -5,8 +5,6 @@ import DashboardCore
 /// `ThemeConsole` from `Theme`.
 extension Copy {
     // Console top bar
-    /// Before each count: "◆ 3 WORKING".
-    static let countMarker = "◆"
     static let statistics = "Statistics"
     /// Top bar, when the computer name cannot be read.
     static let unknownMac = "Mac"

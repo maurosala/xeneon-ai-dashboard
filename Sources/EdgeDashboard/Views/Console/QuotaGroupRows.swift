@@ -52,7 +52,7 @@ private struct QuotaGroupRow: View {
                 // The name truncates first, down to its minimum: the value is what the row is for.
                 .layoutPriority(1)
         }
-        .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+        .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
         .textCase(.uppercase)
         .lineLimit(1)
         .accessibilityElement(children: .combine)

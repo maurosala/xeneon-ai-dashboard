@@ -12,7 +12,7 @@ struct ProviderTag: View {
         let color = Theme.Palette.provider(provider)
         let shape = RoundedRectangle(cornerRadius: Theme.Component.tagRadius * scale, style: .continuous)
         Text(text ?? Copy.providerName(provider))
-            .hudMono(Theme.Component.tagFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
+            .consoleMono(Theme.Component.tagFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(color)
             .lineLimit(1)

@@ -105,7 +105,7 @@ struct QuotaCard: View {
 
     private func statusText(_ text: String) -> some View {
         Text(text)
-            .hudMono(Theme.Quota.statusFont, tracking: Theme.Quota.statusTracking, scale: scale)
+            .consoleMono(Theme.Quota.statusFont, tracking: Theme.Quota.statusTracking, scale: scale)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

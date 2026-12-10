@@ -13,7 +13,7 @@ struct FieldBox: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Component.fieldRadius * scale, style: .continuous)
         Text(text)
-            .font(.hudMono(size: Theme.Component.fieldFont, scale: scale))
+            .font(.consoleMono(size: Theme.Component.fieldFont, scale: scale))
             .foregroundStyle(textColor)
             .padding(.horizontal, Theme.Component.fieldPaddingH * scale)
             .padding(.vertical, Theme.Component.fieldPaddingV * scale)

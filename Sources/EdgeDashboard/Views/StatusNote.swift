@@ -19,7 +19,7 @@ struct StatusNote: View {
                     .truncationMode(.middle)
             }
         }
-        .font(.hudMono(size: Theme.FontSize.label, scale: scale))
+        .font(.consoleMono(size: Theme.FontSize.label, scale: scale))
         .foregroundStyle(Theme.Palette.textMuted)
         .lineLimit(1)
     }

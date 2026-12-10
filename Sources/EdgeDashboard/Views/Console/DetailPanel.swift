@@ -81,14 +81,14 @@ private struct DetailHeaderBar: View {
                 supervision
             }
         }
-        .buttonStyle(.hudCompact)
+        .buttonStyle(.consoleCompact)
     }
 
     private var leading: some View {
         HStack(spacing: Theme.Detail.headerGap * scale) {
             if case .back(let action) = dismissal {
                 Button(action: action) {
-                    HStack(spacing: Theme.HUDButton.iconGap * scale) {
+                    HStack(spacing: Theme.ConsoleButton.iconGap * scale) {
                         Image(systemName: Theme.Symbol.back)
                         Text(Copy.backToSessions)
                     }
@@ -106,7 +106,7 @@ private struct DetailHeaderBar: View {
         switch header {
         case .auto:
             Text(Copy.autoSupervising)
-                .hudMono(
+                .consoleMono(
                     Theme.Detail.supervisionFont, tracking: Theme.Detail.supervisionTracking, scale: scale,
                     weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
                 )
@@ -116,7 +116,7 @@ private struct DetailHeaderBar: View {
                 .fixedSize()
         case .manual(let isAlerting):
             Button(Copy.showMostUrgent, action: showMostUrgent)
-                .buttonStyle(.hudCompact(isAlerting: isAlerting))
+                .buttonStyle(.consoleCompact(isAlerting: isAlerting))
                 .accessibilityValue(isAlerting ? Copy.newRequestsWaiting : "")
         case .hidden:
             EmptyView()

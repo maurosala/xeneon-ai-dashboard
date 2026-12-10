@@ -39,7 +39,7 @@ struct QuotaCardHeader: View {
         return HStack(spacing: Theme.Quota.headerGap * scale) {
             StatusDot(color: color, pulses: false, scale: scale)
             Text(Copy.providerName(provider))
-                .hudDisplay(Theme.Quota.nameFont, tracking: Theme.Quota.nameTracking, scale: scale)
+                .consoleDisplay(Theme.Quota.nameFont, tracking: Theme.Quota.nameTracking, scale: scale)
                 .textCase(.uppercase)
                 .foregroundStyle(color)
                 .fixedSize()
@@ -52,7 +52,7 @@ struct QuotaCardHeader: View {
             HStack(spacing: Theme.Quota.headerGap * scale) {
                 if let groupName {
                     Text(groupName)
-                        .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+                        .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                         .textCase(.uppercase)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -71,7 +71,7 @@ struct QuotaCardHeader: View {
                 Image(systemName: Theme.Symbol.readingTime)
                     .accessibilityHidden(true)
             }
-            .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+            .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
             .fixedSize()
         }
         if let swap { swap }
@@ -90,7 +90,7 @@ struct QuotaSwapButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: Theme.Symbol.swapWindow)
-                .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+                .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                 .padding(Theme.Quota.swapTouchInset * scale)
                 .contentShape(Rectangle())
         }
@@ -112,7 +112,7 @@ struct QuotaTags: View {
             let shape = RoundedRectangle(cornerRadius: Theme.Quota.tagRadius * scale, style: .continuous)
             let color = Theme.Palette.ice
             Text(Copy.divergentSources)
-                .hudMono(Theme.Component.tagFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
+                .consoleMono(Theme.Component.tagFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
                 .textCase(.uppercase)
                 .foregroundStyle(color)
                 .padding(.horizontal, Theme.Quota.tagPaddingH * scale)

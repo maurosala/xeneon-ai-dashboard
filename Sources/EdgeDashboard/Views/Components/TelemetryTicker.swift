@@ -89,7 +89,7 @@ private struct TickerText: View {
 
     var body: some View {
         Text(line)
-            .font(.hudMono(size: Theme.FontSize.ticker, scale: scale))
+            .font(.consoleMono(size: Theme.FontSize.ticker, scale: scale))
             .tracking(Theme.tracking(Theme.Tracking.ticker, size: Theme.FontSize.ticker, scale: scale))
             .lineLimit(1)
     }

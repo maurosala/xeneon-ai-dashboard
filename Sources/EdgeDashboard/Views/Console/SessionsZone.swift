@@ -10,7 +10,7 @@ import DashboardCore
 /// its provider, the rows and the header counts are that provider's and "ONLY CLAUDE" follows the header.
 struct SessionsZone: View {
     let zones: ConsoleZones
-    /// The zone's width: narrow zones lay rows on two lines.
+    /// The zone's width: a title takes at most `Theme.SessionLine.titleMaxShare` of it.
     let width: CGFloat
     let scale: CGFloat
     /// The wide layout's detail panel already offers "Open Settings".
@@ -18,6 +18,7 @@ struct SessionsZone: View {
 
     @AppStorage(ConsolePreferencesKeys.inactiveGroupExpanded) private var isInactiveExpanded = false
     @Environment(\.stopsMotion) private var stopsMotion
+    @Environment(\.increaseContrast) private var increaseContrast
 
     private var groups: SessionGroups { zones.groups }
 
@@ -47,7 +48,7 @@ struct SessionsZone: View {
                             count: groups.inactive.count, counts: groups.inactiveCounts,
                             isExpanded: isInactiveExpanded, scale: scale
                         ) {
-                            withAnimation(.hudEvent(stopsMotion: stopsMotion)) { isInactiveExpanded.toggle() }
+                            withAnimation(.consoleEvent(stopsMotion: stopsMotion)) { isInactiveExpanded.toggle() }
                         }
                         if isInactiveExpanded { ForEach(groups.inactive) { row($0) } }
                     }
@@ -97,8 +98,8 @@ struct SessionsZone: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
-            .foregroundStyle(Theme.Palette.textMuted)
+            .consoleMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
+            .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
     }
 }
 
@@ -129,7 +130,7 @@ private struct ErrorsGroupHeader: View {
 
     var body: some View {
         Text(Copy.errorsGroup)
-            .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
+            .consoleMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.error)
             .lineLimit(1)
@@ -160,7 +161,7 @@ struct InactiveGroupHeader: View {
                 }
                 Spacer(minLength: 0)
             }
-            .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
+            .consoleMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .lineLimit(1)
             .padding(.vertical, Theme.SessionLine.groupHeaderPaddingV * scale)

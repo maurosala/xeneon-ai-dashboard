@@ -3,21 +3,12 @@ import SwiftUI
 /// Base sizes inside the zones (mockup "B · Vivo"), for the 2560×720 strip at scale 1. Glow radii are
 /// SwiftUI shadow/blur radii, about half the mockup's CSS blur values.
 extension Theme {
-    /// Pieces shared by the quota cards: the ring's unit gap and the segmented bar.
-    enum Gauge {
-        static let unitGap: CGFloat = 2
-        static let weekBarHeight: CGFloat = 10
-        static let weekSegment: CGFloat = 8
-        static let weekSegmentGap: CGFloat = 3
-        static let weekGlow: CGFloat = 3
-    }
-
     /// Soft glow along a waiting card's border, breathing from `restOpacity` (`pulse` 0) to `peakOpacity` (`pulse` 1).
     enum Pulse {
         static let outerWidth: CGFloat = 5
         static let outerRadius: CGFloat = 7
         static let outerOpacity = 0.4
-        /// The mockup's rest opacities are about 45% of the peak ones (0.22 of 0.5, 0.10 of 0.22).
+        /// The glow at rest, as a share of the peak.
         static let restOpacity = 0.45
         static let peakOpacity = 1.0
         /// The one-shot glow of a request row that just arrived, over its pulse: as strong again as the peak.

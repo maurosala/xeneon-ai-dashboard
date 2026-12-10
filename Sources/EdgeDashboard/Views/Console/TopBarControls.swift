@@ -9,20 +9,20 @@ struct TopBarControls: View {
     let isCompact: Bool
     var isStatisticsActive = false
 
-    @Environment(\.hudScale) private var scale
+    @Environment(\.consoleScale) private var scale
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         HStack(spacing: Theme.TopBar.buttonGap * scale) {
             Button { actions.showStatistics() } label: {
-                HUDLabel(title: Copy.statistics, symbol: Theme.Symbol.statistics, showsTitle: !isCompact)
+                ControlLabel(title: Copy.statistics, symbol: Theme.Symbol.statistics, showsTitle: !isCompact)
             }
-            .buttonStyle(.hud(isActive: isStatisticsActive))
+            .buttonStyle(.console(isActive: isStatisticsActive))
             .accessibilityAddTraits(isStatisticsActive ? .isSelected : [])
             Button { actions.showSettings { openSettings() } } label: {
-                HUDSymbol(name: Theme.Symbol.settings)
+                ControlSymbol(name: Theme.Symbol.settings)
             }
-            .buttonStyle(.hudSquare)
+            .buttonStyle(.consoleSquare)
             .accessibilityLabel(Copy.settingsButton)
             windowMenu
         }
@@ -33,10 +33,10 @@ struct TopBarControls: View {
         return Menu {
             WindowModeItems(choice: actions.windowMode)
         } label: {
-            HUDLabel(title: Copy.windowMode(current), symbol: Theme.Symbol.windowMode(current), showsTitle: !isCompact)
+            ControlLabel(title: Copy.windowMode(current), symbol: Theme.Symbol.windowMode(current), showsTitle: !isCompact)
         }
         .menuStyle(.button)
-        .buttonStyle(.hud)
+        .buttonStyle(.console)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(Copy.windowSetting)
@@ -44,27 +44,27 @@ struct TopBarControls: View {
 }
 
 /// Symbol and title of a console button, the title dropped when compact.
-private struct HUDLabel: View {
+private struct ControlLabel: View {
     let title: String
     let symbol: String
     let showsTitle: Bool
-    @Environment(\.hudScale) private var scale
+    @Environment(\.consoleScale) private var scale
 
     var body: some View {
-        HStack(spacing: Theme.HUDButton.iconGap * scale) {
-            HUDSymbol(name: symbol)
+        HStack(spacing: Theme.ConsoleButton.iconGap * scale) {
+            ControlSymbol(name: symbol)
             if showsTitle { Text(title) }
         }
     }
 }
 
 /// A button's SF Symbol at the mockup's icon size.
-private struct HUDSymbol: View {
+private struct ControlSymbol: View {
     let name: String
-    @Environment(\.hudScale) private var scale
+    @Environment(\.consoleScale) private var scale
 
     var body: some View {
         Image(systemName: name)
-            .font(.system(size: Theme.HUDButton.iconSize * scale))
+            .font(.system(size: Theme.ConsoleButton.iconSize * scale))
     }
 }

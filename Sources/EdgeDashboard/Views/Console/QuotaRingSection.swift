@@ -29,12 +29,12 @@ struct QuotaRingSection: View {
     private var readout: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(Copy.remaining)
-                .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+                .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                 .textCase(.uppercase)
             value
             if let reset = QuotaText.reset(window, now: now) {
                 Text(reset)
-                    .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+                    .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                     .textCase(.uppercase)
             }
         }
@@ -44,7 +44,7 @@ struct QuotaRingSection: View {
     private var value: some View {
         if case .resetSinceObserved = window {
             Text(Copy.awaitingUpdate)
-                .hudMono(Theme.Quota.awaitingFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .consoleMono(Theme.Quota.awaitingFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Palette.ice)
                 .lineLimit(Theme.Quota.awaitingLineLimit)
@@ -52,12 +52,12 @@ struct QuotaRingSection: View {
                 .fixedSize(horizontal: false, vertical: true)
         } else if let remaining = QuotaText.remaining(window) {
             Text(remaining)
-                .font(.hudDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .font(.consoleDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
                 .foregroundStyle(color)
                 .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         } else {
             Text(Copy.missingValue)
-                .font(.hudDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .font(.consoleDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
                 .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         }
     }
@@ -86,7 +86,7 @@ private struct QuotaRing: View {
                 .frame(width: diameter, height: diameter)
                 .eventAnimation(value: fraction)
             Text(label)
-                .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
                 .textCase(.uppercase)
                 .foregroundStyle(Theme.Palette.textPrimary)
                 .lineLimit(1)

@@ -11,7 +11,7 @@ struct StateText: View {
 
     var body: some View {
         Text(text ?? Copy.sessionState(kind))
-            .hudMono(size, tracking: tracking, scale: scale, weight: .semibold)
+            .consoleMono(size, tracking: tracking, scale: scale, weight: .semibold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.sessionState(kind))
             .fixedSize()
@@ -26,7 +26,7 @@ struct OutlinedTag: View {
 
     var body: some View {
         Text(text)
-            .hudMono(Theme.SessionLine.tagFont, tracking: Theme.SessionLine.tagTracking, scale: scale)
+            .consoleMono(Theme.SessionLine.tagFont, tracking: Theme.SessionLine.tagTracking, scale: scale)
             .textCase(.uppercase)
             .foregroundStyle(color)
             .padding(.horizontal, Theme.SessionLine.tagPaddingH * scale)
@@ -36,10 +36,10 @@ struct OutlinedTag: View {
     }
 }
 
-/// "NEW" on a request the user has not seen: an amber tag with dark text, shaped like the provider tag. It glows once per request
-/// (`HUDTiming.arrivalGlowDuration`), the first time the tag shows it: a row rebuilt by a layout change or a reopened
-/// detail does not glow again (`\.requestHighlights`). Only where event transitions run: with Still, Reduce Motion and
-/// in the snapshots it is the tag alone.
+/// "NEW" on a request the user has not seen: an amber tag with dark text, shaped like the provider tag. It glows once
+/// per request (`HUDTiming.arrivalGlowDuration`), the first time the tag shows it: a row rebuilt by a layout change or
+/// a reopened detail does not glow again (`\.requestHighlights`). Only where event transitions run: with Still, Reduce
+/// Motion and in the snapshots it is the tag alone.
 struct NewRequestTag: View {
     /// The request tagged: its session and the start of its wait.
     let request: RequestKey
@@ -52,7 +52,7 @@ struct NewRequestTag: View {
 
     var body: some View {
         Text(Copy.newRequestTag)
-            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
+            .consoleMono(Theme.SessionLine.metaFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.background)
             .fixedSize()
@@ -86,7 +86,7 @@ struct FollowedMarker: View {
 
     var body: some View {
         Image(systemName: Theme.Symbol.followed)
-            .font(.hudMono(size: Theme.SessionLine.followedMarkerFont, scale: scale))
+            .font(.consoleMono(size: Theme.SessionLine.followedMarkerFont, scale: scale))
             .foregroundStyle(color)
             .fixedSize()
             .accessibilityHidden(true)

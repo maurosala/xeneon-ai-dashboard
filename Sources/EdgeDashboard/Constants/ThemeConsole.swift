@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Base sizes of the console top bar, HUD buttons and quota cards, for the 2560×720 strip at scale 1; views
+/// Base sizes of the console top bar, console buttons and quota cards, for the 2560×720 strip at scale 1; views
 /// multiply them by `LayoutMetrics.scale`.
 extension Theme {
     /// The strip along the top, edge to edge on the bar colour (the mockup's header, CSS px × 1.3).
@@ -25,10 +25,10 @@ extension Theme {
 
     /// The mockup's console buttons (top bar, detail header, OPEN SESSION): rounded surface and border, label in
     /// Space Grotesk at 13 × 1.3.
-    enum HUDButton {
+    enum ConsoleButton {
         static let paddingH: CGFloat = 20.8
         static let paddingV: CGFloat = 7.8
-        /// `.hudCompact`: as tall as a section label, so the detail header keeps the zones' line.
+        /// `.consoleCompact`: as tall as a section label, so the detail header keeps the zones' line.
         static let compactPaddingV: CGFloat = 1
         static let compactFont: CGFloat = 14.3
         static let radius: CGFloat = 10.4
@@ -48,6 +48,8 @@ extension Theme {
         static let alertFillOpacity = 0.15
         static let alertGlow: CGFloat = 8
         static let borderWidth: CGFloat = 1
+        /// "Aumenta contrasto": a thicker border.
+        static let highContrastBorderWidth: CGFloat = 2
     }
 
     /// One card per visible provider (the mockup's provider card, CSS px × 1.3): header, then ring, readout and burn

@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// A static SwiftUI layer that moves continuously (ring rotation, waiting pulse, ticker scroll) without SwiftUI
+/// A static SwiftUI layer that moves continuously (waiting pulse, ticker scroll) without SwiftUI
 /// ever ticking (Ruling R10): live, `content` is rendered once into a Core Animation layer whose animation the
 /// render server replays forever; it is re-rendered only when `key`, the size or the display scale change. Paused
 /// (`\.hudMotion`) the layer rests at the resting phase.
@@ -38,7 +38,6 @@ struct MotionLayer<Key: Hashable, Content: View>: View {
     @ViewBuilder
     private func still(_ value: Double) -> some View {
         switch motion {
-        case .rotation: content().rotationEffect(.degrees(value))
         case .pulse: content().opacity(LayerMotion.opacity(pulse: value))
         case .scroll:
             let copies = Theme.Size.tickerSnapshotCopies

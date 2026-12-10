@@ -26,7 +26,7 @@ struct QuotaSecondaryRow: View {
                     .layoutPriority(1)
             }
         }
-        .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
+        .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
         .textCase(.uppercase)
         .lineLimit(1)
         .accessibilityElement(children: .combine)

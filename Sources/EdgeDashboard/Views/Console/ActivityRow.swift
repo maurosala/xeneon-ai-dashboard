@@ -22,7 +22,7 @@ struct ActivityRow: View {
         let line = ActivityLine.row(event, now: now)
         HStack(spacing: Theme.Activity.itemGap * scale) {
             Text(line.time)
-                .hudMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
+                .consoleMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
                 .monospacedDigit()
                 .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
                 .frame(minWidth: Theme.Activity.timeMinWidth * scale, alignment: .leading)
@@ -31,14 +31,14 @@ struct ActivityRow: View {
                 ProviderTag(provider: event.provider, text: line.provider, scale: scale)
                     .frame(minWidth: Theme.Activity.providerMinWidth * scale, alignment: .leading)
                 Text(event.title(session: session))
-                    .hudDisplay(Theme.Activity.titleFont, tracking: Theme.Activity.titleTracking, scale: scale)
+                    .consoleDisplay(Theme.Activity.titleFont, tracking: Theme.Activity.titleTracking, scale: scale)
                     .foregroundStyle(Theme.Palette.textPrimary)
                     .frame(maxWidth: titleMaxWidth, alignment: .leading)
                     .fixedSize(horizontal: true, vertical: false)
                     .layoutPriority(1)
             }
             Text(line.text)
-                .hudMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
+                .consoleMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
                 .foregroundStyle(Theme.Palette.activity(event.kind))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -102,7 +102,7 @@ struct DetailRecentActivity: View {
             DetailFactLabel(text: Copy.recentActivity, scale: scale)
             if events.isEmpty {
                 Text(Copy.noActivity)
-                    .hudMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
+                    .consoleMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
             }
             VStack(alignment: .leading, spacing: Theme.Activity.rowSpacing * scale) {

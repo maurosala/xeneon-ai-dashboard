@@ -11,7 +11,7 @@ struct StatusPill: View {
         HStack(spacing: Theme.Component.pillGap * scale) {
             StatusDot(color: color, pulses: false, scale: scale)
             Text(text)
-                .hudMono(Theme.Component.pillFont, tracking: Theme.Component.pillTracking, scale: scale, weight: .bold)
+                .consoleMono(Theme.Component.pillFont, tracking: Theme.Component.pillTracking, scale: scale, weight: .bold)
                 .textCase(.uppercase)
                 .foregroundStyle(color)
         }

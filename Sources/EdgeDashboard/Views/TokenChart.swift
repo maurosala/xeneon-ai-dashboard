@@ -55,12 +55,12 @@ struct TokenChart: View {
         HStack {
             if count > 1 {
                 Text(Copy.chartStart(days: count))
-                    .hudMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale)
+                    .consoleMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale)
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
             }
             Spacer(minLength: 0)
             Text(Copy.today)
-                .hudMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale, weight: .bold)
+                .consoleMono(Theme.Chart.dayFont, tracking: Theme.Chart.dayTracking, scale: scale, weight: .bold)
                 .foregroundStyle(Theme.Palette.working)
         }
         .textCase(.uppercase)

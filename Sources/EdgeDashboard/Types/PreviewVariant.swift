@@ -11,6 +11,8 @@ struct PreviewVariant {
     var phase = HUDPhase.still
     /// "Still" animations (`\.stopsMotion`): the ticker stands still, cut at the tail.
     var stopsMotion = false
+    /// "Aumenta contrasto" (`\.increaseContrast`): brighter secondary text, denser borders.
+    var increaseContrast = false
     var detailMode = DetailMode.follow
     /// The "Supervision" preference the snapshot runs with.
     var supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled

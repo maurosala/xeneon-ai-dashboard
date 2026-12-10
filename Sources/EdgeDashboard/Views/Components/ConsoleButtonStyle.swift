@@ -1,60 +1,60 @@
 import SwiftUI
 
-extension ButtonStyle where Self == HUDButtonStyle {
+extension ButtonStyle where Self == ConsoleButtonStyle {
     /// The console button of the top bar: rounded surface, thin border, uppercase Space Grotesk label.
-    static var hud: HUDButtonStyle { HUDButtonStyle() }
+    static var console: ConsoleButtonStyle { ConsoleButtonStyle() }
 
     /// A button that shows a mode: pressed while `isActive` (STATISTICS while the detail shows the statistics).
-    static func hud(isActive: Bool) -> HUDButtonStyle { HUDButtonStyle(tone: isActive ? .active : .plain) }
+    static func console(isActive: Bool) -> ConsoleButtonStyle { ConsoleButtonStyle(tone: isActive ? .active : .plain) }
 
     /// An icon-only button, as wide as it is tall (⚙).
-    static var hudSquare: HUDButtonStyle { HUDButtonStyle(size: .square) }
+    static var consoleSquare: ConsoleButtonStyle { ConsoleButtonStyle(size: .square) }
 
     /// A slimmer button that fits a section label's line (the detail header's controls).
-    static var hudCompact: HUDButtonStyle { HUDButtonStyle(size: .compact) }
+    static var consoleCompact: ConsoleButtonStyle { ConsoleButtonStyle(size: .compact) }
 
-    /// `hudCompact` in amber while `isAlerting` (SHOW MOST URGENT while a request is unseen).
-    static func hudCompact(isAlerting: Bool) -> HUDButtonStyle {
-        HUDButtonStyle(size: .compact, tone: isAlerting ? .alerting : .plain)
+    /// `consoleCompact` in amber while `isAlerting` (SHOW MOST URGENT while a request is unseen).
+    static func consoleCompact(isAlerting: Bool) -> ConsoleButtonStyle {
+        ConsoleButtonStyle(size: .compact, tone: isAlerting ? .alerting : .plain)
     }
 
     /// The detail's main action at the bottom, full width with a working-colour border ("OPEN SESSION · Terminal").
-    static var hudAction: HUDButtonStyle { HUDButtonStyle(size: .fullWidth, tone: .action) }
+    static var consoleAction: ConsoleButtonStyle { ConsoleButtonStyle(size: .fullWidth, tone: .action) }
 }
 
 /// How much room a console button takes.
-enum HUDButtonSize {
+enum ConsoleButtonSize {
     case regular, compact, square, fullWidth
 }
 
 /// What a console button says about itself: nothing, the mode shown, an alert, the panel's main action.
-enum HUDButtonTone {
+enum ConsoleButtonTone {
     case plain, active, alerting, action
 }
 
-struct HUDButtonStyle: ButtonStyle {
-    var size = HUDButtonSize.regular
-    var tone = HUDButtonTone.plain
+struct ConsoleButtonStyle: ButtonStyle {
+    var size = ConsoleButtonSize.regular
+    var tone = ConsoleButtonTone.plain
 
     func makeBody(configuration: Configuration) -> some View {
-        HUDButtonFace(label: configuration.label, isPressed: configuration.isPressed, size: size, tone: tone)
+        ConsoleButtonFace(label: configuration.label, isPressed: configuration.isPressed, size: size, tone: tone)
     }
 }
 
-/// The console look of a button or menu label; `scale` comes from `\.hudScale`.
-struct HUDButtonFace<Label: View>: View {
+/// The console look of a button or menu label; `scale` comes from `\.consoleScale`.
+struct ConsoleButtonFace<Label: View>: View {
     let label: Label
     var isPressed = false
-    var size = HUDButtonSize.regular
-    var tone = HUDButtonTone.plain
-    @Environment(\.hudScale) private var scale
+    var size = ConsoleButtonSize.regular
+    var tone = ConsoleButtonTone.plain
+    @Environment(\.consoleScale) private var scale
     @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.HUDButton.radius * scale, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Theme.ConsoleButton.radius * scale, style: .continuous)
         label
-            .font(.hudDisplay(size: fontSize, scale: scale, weight: .medium))
-            .tracking(Theme.tracking(Theme.HUDButton.tracking, size: fontSize, scale: scale))
+            .font(.consoleDisplay(size: fontSize, scale: scale, weight: .medium))
+            .tracking(Theme.tracking(Theme.ConsoleButton.tracking, size: fontSize, scale: scale))
             .textCase(.uppercase)
             .lineLimit(1)
             .foregroundStyle(textColor)
@@ -69,26 +69,26 @@ struct HUDButtonFace<Label: View>: View {
             }
             .overlay(shape.strokeBorder(
                 border,
-                lineWidth: (increaseContrast ? Theme.Glass.highContrastBorderWidth : Theme.HUDButton.borderWidth) * scale
+                lineWidth: (increaseContrast ? Theme.ConsoleButton.highContrastBorderWidth : Theme.ConsoleButton.borderWidth) * scale
             ))
-            .shadow(color: glowColor, radius: Theme.HUDButton.alertGlow * scale)
+            .shadow(color: glowColor, radius: Theme.ConsoleButton.alertGlow * scale)
             .contentShape(shape)
             .fixedSize(horizontal: size != .fullWidth, vertical: true)
     }
 
     private var paddingH: CGFloat {
         switch size {
-        case .regular, .compact, .fullWidth: Theme.HUDButton.paddingH
-        case .square: Theme.HUDButton.paddingV
+        case .regular, .compact, .fullWidth: Theme.ConsoleButton.paddingH
+        case .square: Theme.ConsoleButton.paddingV
         }
     }
 
     private var fontSize: CGFloat {
-        size == .compact ? Theme.HUDButton.compactFont : Theme.HUDButton.font
+        size == .compact ? Theme.ConsoleButton.compactFont : Theme.ConsoleButton.font
     }
 
     private var paddingV: CGFloat {
-        size == .compact ? Theme.HUDButton.compactPaddingV : Theme.HUDButton.paddingV
+        size == .compact ? Theme.ConsoleButton.compactPaddingV : Theme.ConsoleButton.paddingV
     }
 
     /// Working colour for the mode and the action, amber for the alert.
@@ -107,24 +107,24 @@ struct HUDButtonFace<Label: View>: View {
         case .plain:
             increaseContrast
                 ? Theme.Palette.borderBase.opacity(Theme.Component.highContrastBorderOpacity)
-                : Theme.Palette.borderBase.opacity(Theme.HUDButton.borderOpacity)
+                : Theme.Palette.borderBase.opacity(Theme.ConsoleButton.borderOpacity)
         case .active, .action:
-            accent.opacity(increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.HUDButton.accentBorderOpacity)
+            accent.opacity(increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.ConsoleButton.accentBorderOpacity)
         case .alerting:
             accent
         }
     }
 
     private var surfaceOpacity: Double {
-        tone == .action ? Theme.HUDButton.actionSurfaceOpacity : Theme.HUDButton.surfaceOpacity
+        tone == .action ? Theme.ConsoleButton.actionSurfaceOpacity : Theme.ConsoleButton.surfaceOpacity
     }
 
     private var fillOpacity: Double {
-        if isPressed { return Theme.HUDButton.pressedFillOpacity }
+        if isPressed { return Theme.ConsoleButton.pressedFillOpacity }
         switch tone {
         case .plain, .action: return 0
-        case .active: return Theme.HUDButton.activeFillOpacity
-        case .alerting: return Theme.HUDButton.alertFillOpacity
+        case .active: return Theme.ConsoleButton.activeFillOpacity
+        case .alerting: return Theme.ConsoleButton.alertFillOpacity
         }
     }
 
@@ -133,5 +133,5 @@ struct HUDButtonFace<Label: View>: View {
 
 extension EnvironmentValues {
     /// The layout scale, for pieces (button styles, menu labels) that cannot take it as a parameter. Set by the top bar.
-    @Entry var hudScale: CGFloat = 1
+    @Entry var consoleScale: CGFloat = 1
 }

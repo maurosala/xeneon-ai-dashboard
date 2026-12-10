@@ -12,11 +12,11 @@ struct NoProvidersNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.SessionLine.emptyNoteGap * scale) {
             Text(Copy.noProviders)
-                .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
+                .consoleMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
                 .foregroundStyle(Theme.Palette.textPrimary)
             if showsButton {
                 Button(Copy.openSettings) { actions.showSettings { openSettings() } }
-                    .buttonStyle(.hud)
+                    .buttonStyle(.console)
             }
         }
     }

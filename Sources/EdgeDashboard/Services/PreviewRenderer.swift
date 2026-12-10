@@ -47,6 +47,7 @@ enum PreviewRenderer {
         )
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
             .environment(\.stopsMotion, variant.stopsMotion)
+            .environment(\.increaseContrast, variant.increaseContrast)
             .environment(\.isSnapshot, true)
             .defaultAppStorage(appStorage(variant))
             .frame(width: variant.size.width, height: variant.size.height)

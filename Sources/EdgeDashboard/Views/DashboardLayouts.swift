@@ -155,7 +155,7 @@ private struct SessionsColumnLayout: Layout {
     }
 }
 
-/// Opaque ground under the panel that covers the sessions, so the rows below do not show through its glass.
+/// Opaque ground under the panel that covers the sessions, so the rows below do not show through it.
 private struct DetailOverlayBackdrop: View {
     let scale: CGFloat
 

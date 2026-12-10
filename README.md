@@ -4,7 +4,19 @@ App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su
 
 Provider: **Claude Code**, **Codex** e **Antigravity**. Ognuno si puo' nascondere dalle Impostazioni ("Show Claude", "Show Codex", "Show Antigravity"): nasconderlo filtra schede, righe, conteggi, ticker e dettaglio, ma non ferma la raccolta dei dati.
 
+La finestra si chiama "Xeneon AI Dashboard"; il pacchetto resta `Edge Dashboard.app` (il percorso installato e il LaunchAgent dipendono dal nome).
+
 ![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
+
+## Aspetto
+
+Una console scura: sfondo `#0E1416` con una griglia sottile, schede arrotondate su una superficie traslucida, barra in alto e ticker in basso a tutta larghezza. Lo stato si legge dal colore, mai dal solo colore (c'e' sempre anche il testo): ciano per `WORKING`, verde per `READY`, ambra per chi aspetta te, corallo per gli errori; i provider hanno i loro (Claude arancio, Codex viola, Antigravity azzurro). Solo in `Live` si muovono la pulsazione dei pallini `WAITING` e `WORKING`, l'alone di `NEW`, le transizioni degli eventi e il ticker; con `Still` o "Riduci movimento" sta tutto fermo.
+
+- **Tre zone nel layout largo**, in proporzione 25/50/25: `ACCOUNT QUOTA` a sinistra, le sessioni al centro, `DETAIL` a destra.
+- **Altezza minima 720**: la finestra non scende sotto 500 × 720 punti (la prima apertura e' 1440 × 720), cosi' `TECHNICAL` e le righe del dettaglio restano in vista. Sull'Edge la misura e' 2560 × 720.
+- **`BURN`** (in ogni scheda quota): quanto della finestra mostrata (5 ore o 7 giorni) si consuma all'ora, in `%/h`, con uno sparkline delle ultime 3 ore. La velocita' e' la media degli ultimi 30 minuti e serve almeno due letture in quell'intervallo, altrimenti c'e' `—`; lo sparkline ha un punto ogni 10 minuti e salta quelli senza letture. Un calo della percentuale e' un azzeramento della finestra e conta come 0. Le letture (solo provider, finestra, percentuale e ora) restano 24 ore: dopo un riavvio o un lungo spegnimento la curva riparte da quelle. Non e' una previsione: non stima quando la quota finisce.
+- **`● SYNCED` / `● STALE · <PROVIDER>`**: in fondo a destra, accanto al ticker. `SYNCED` se i dati dei provider mostrati sono aggiornati; altrimenti `STALE` con i nomi dei provider con dati vecchi o non leggibili, separati da `·` (per esempio `● STALE · CLAUDE · CODEX`).
+- **"Aumenta contrasto"** di macOS: il testo secondario passa a `#DDE4E5`, bordi e superfici delle schede si fanno piu' densi; i colori di stato non cambiano (`dashboard-2560x720-contrast.jpg`).
 
 ## Schermate
 
@@ -13,6 +25,7 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 | File | Cosa mostra |
 |---|---|
 | `dashboard-2560x720.jpg` | Edge, layout largo a tre zone (quote, sessioni, dettaglio), fermo |
+| `dashboard-2560x720-contrast.jpg` | come sopra, con "Aumenta contrasto" |
 | `dashboard-2560x720-pulse.jpg` | come sopra, al picco della pulsazione delle righe che aspettano te |
 | `dashboard-2560x720-detail-request.jpg` | dettaglio fissato su una domanda, gruppo "Inactive and ended" chiuso |
 | `dashboard-2560x720-unavailable.jpg` | dati non disponibili o non aggiornati |
@@ -21,7 +34,7 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 | `dashboard-1440x900-detail.jpg` | layout medio con il dettaglio (Statistics) sopra le sessioni |
 | `dashboard-600x900.jpg` | layout stretto a una colonna |
 | `dashboard-600x900-detail.jpg` | layout stretto con il dettaglio a tutta altezza |
-| `dashboard-500x600.jpg` | dimensione minima della finestra |
+| `dashboard-500x720.jpg` | dimensione minima della finestra |
 
 ## Capacità
 
@@ -183,7 +196,7 @@ Il pannello di destra ("DETAIL") segue da solo la sessione che merita attenzione
   3. una risposta pronta degli ultimi 10 minuti;
   4. una sessione al lavoro.
 
-  Il pannello non salta tra sessioni di pari priorita' e non cambia quando una sessione al lavoro cambia strumento. Una risposta pronta perde la precedenza su una sessione al lavoro dopo 10 minuti, anche senza nuovi eventi. Senza nulla di tutto questo mostra il riepilogo `SYSTEM OPERATIONAL`.
+  Il pannello non salta tra sessioni di pari priorita' e non cambia quando una sessione al lavoro cambia strumento. Una risposta pronta perde la precedenza su una sessione al lavoro dopo 10 minuti, anche senza nuovi eventi. Senza nulla di tutto questo mostra il riepilogo (`SYSTEM OPERATIONAL`).
 - **MANUAL**: toccare una riga (dell'elenco o di "Recent activity") fissa il pannello su quella sessione. Al posto dell'indicatore compare il pulsante `SHOW MOST URGENT`, che torna in AUTO. Il secondo tocco sulla riga fissata (layout largo) e la chiusura del dettaglio (✕ o "‹ Sessions") tornano anch'essi in AUTO.
 - **Richieste non viste**: se arriva una richiesta mentre sei in MANUAL, o con il dettaglio chiuso nei layout medio e stretto, la riga prende l'etichetta `NEW`, il conteggio `N NEEDS YOU` in alto si contorna di giallo e `SHOW MOST URGENT` diventa giallo. Tutto si spegne alla scelta successiva: le richieste visibili in quel momento contano come viste, quelle comparse dopo no. Con `Live` l'etichetta `NEW` si illumina una sola volta per richiesta, anche se la riga viene ridisegnata.
 - **Elenco**: richieste, poi `ERRORS` (errori degli ultimi 10 minuti), risposte pronte, sessioni al lavoro e "Inactive and ended". Dentro ogni gruppo l'ordine non cambia quando cambia lo strumento.
@@ -195,10 +208,10 @@ Il pannello di destra ("DETAIL") segue da solo la sessione che merita attenzione
 - **Risposta pronta**: l'ora del completamento ("Completed") e `READ ANSWER`, che apre la sessione come `OPEN SESSION`. Nessuna anteprima della risposta.
 - **Errore**: la categoria (per esempio "Usage limit reached"), quando Claude la manda, e l'ora ("Failed").
 - Anche le risposte pronte e gli errori mostrano `Session tokens today` (se ci sono token oggi), `RECENT ACTIVITY` con gli ultimi 5 eventi della sessione e `TECHNICAL`, come una sessione al lavoro.
-- **`SYSTEM OPERATIONAL`**: i conteggi di sessioni al lavoro, pronte e inattive (lo stesso numero di "Inactive and ended (N)" nell'elenco, sessioni terminate comprese); le fonti con un problema, con lo stesso testo della scheda quota (per esempio "agy CLI not found", oppure "data not updated: timeout" per una lettura fallita), oppure "All sources connected"; i token di oggi di questo Mac ("This Mac today"); gli ultimi 5 cambi di stato (i cambi di strumento restano nel dettaglio della sessione). Le statistiche restano sul pulsante STATISTICS.
-- **`ATTENTION REQUIRED`**: lo stesso riepilogo quando ci sono richieste o errori degli ultimi 10 minuti (in MANUAL, o con la supervisione spenta). Il titolo diventa giallo e i conteggi iniziano con `N NEEDS YOU` (giallo) e `N ERRORS` (corallo).
+- **Riepilogo (`SYSTEM OPERATIONAL`)**: i conteggi di sessioni al lavoro, pronte e inattive (lo stesso numero di "Inactive and ended (N)" nell'elenco, sessioni terminate comprese); le fonti con un problema, con lo stesso testo della scheda quota (per esempio "agy CLI not found", oppure "data not updated: timeout" per una lettura fallita), oppure "All sources connected"; i token di oggi di questo Mac ("This Mac today"); gli ultimi 5 cambi di stato (i cambi di strumento restano nel dettaglio della sessione). Le statistiche restano sul pulsante STATISTICS.
+- **Riepilogo `ATTENTION REQUIRED`**: lo stesso riepilogo quando ci sono richieste o errori degli ultimi 10 minuti (in MANUAL, o con la supervisione spenta). Il titolo diventa giallo e i conteggi iniziano con `N NEEDS YOU` (giallo) e `N ERRORS` (corallo).
 - **Quote e token**: la zona a sinistra si chiama `ACCOUNT QUOTA` perche' mostra la quota degli account; "This Mac today" (statistiche e riepilogo) e' l'uso di questo Mac; `Session tokens today` (dettaglio) quello della sessione. L'occupazione del contesto non e' mostrata.
-- **Impostazione**: in Settings…, sezione `Supervision`, la spunta `Follow the most urgent session automatically` (attiva di default). Spenta, l'app parte sul riepilogo `SYSTEM OPERATIONAL` e non entra mai in AUTO: `SHOW MOST URGENT` fissa la sessione piu' urgente (la richiesta piu' vecchia, poi l'errore piu' vecchio), e se la sessione fissata sparisce torna al riepilogo.
+- **Impostazione**: in Settings…, sezione `Supervision`, la spunta `Follow the most urgent session automatically` (attiva di default). Spenta, l'app parte sul riepilogo (`SYSTEM OPERATIONAL`, o `ATTENTION REQUIRED` se c'e' qualcosa in attesa) e non entra mai in AUTO: `SHOW MOST URGENT` fissa la sessione piu' urgente (la richiesta piu' vecchia, poi l'errore piu' vecchio), e se la sessione fissata sparisce torna al riepilogo.
 
 Un provider nascosto ("Show …" spento) non compare in nessuna di queste parti: ne' nelle priorita', ne' tra le richieste non viste, ne' nel registro o nel ticker.
 
@@ -233,7 +246,7 @@ Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra
 - **Blur**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido, che per leggibilita' non scende sotto il 60% di opacita' (la finestra lo ricorda con una nota). Attiva solo con `Translucent`.
 - **Animations**: `Live` (predefinito) o `Still`. `Still` ferma ogni movimento.
   - Il fondo, la griglia, la banda di scansione, i pannelli e il grafico sono sempre fermi.
-  - Con `Live` si muovono solo tre cose: la rotazione degli anelli delle quote, la pulsazione gialla delle righe che aspettano te e il ticker in basso. Le muove Core Animation, non SwiftUI: l'app non ridisegna nulla a ogni fotogramma. L'app chiede 20 fotogrammi al secondo, ma macOS puo' non rispettarlo.
+  - Con `Live` si muovono solo due cose in modo continuo: la pulsazione dei pallini `WAITING` e `WORKING` (con l'alone ambra delle righe che aspettano te) e il ticker in basso. Le muove Core Animation, non SwiftUI: l'app non ridisegna nulla a ogni fotogramma. L'app chiede 20 fotogrammi al secondo, ma macOS puo' non rispettarlo.
   - Con `Live` i cambiamenti (una riga che cambia stato, il valore di un anello, il dettaglio che passa a un'altra sessione, una richiesta appena arrivata che si illumina una volta) hanno una transizione di 0,2 s; l'aggiornamento ogni 5 s non anima nulla se non cambia un valore.
   - `Still` e "Riduci movimento" di macOS fermano tutto: le animazioni continue, le transizioni e l'illuminazione delle richieste appena arrivate. Le animazioni continue si fermano anche con la finestra coperta o nascosta e con gli schermi spenti.
   - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Live` sia con `Still` (obiettivo: sotto il 5%). Con `Live` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava 15–20 punti in piu' che con `Still`. Su un Mac sempre acceso `Still` resta la scelta piu' leggera.
@@ -264,7 +277,7 @@ Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella da
 
 ## Fonti delle quote
 
-La zona `ACCOUNT QUOTA` ha una scheda per provider. Ogni scheda mostra la quota **residua** ("REMAINING 38%") e in alto a destra l'ora dell'ultima lettura: "14:47" se e' di oggi, "yesterday 23:40", oppure "30/11 14:07"; senza nessuna lettura non c'e' l'ora. Accanto, ⇄ porta nella ciambella l'altra finestra (5 ore o 7 giorni). Le letture vengono dalle sessioni (status line di Claude, rollout di Codex), dall'endpoint Anthropic (non documentato, se attivo), dall'app server di Codex o dalla CLI `agy` di Antigravity.
+La zona `ACCOUNT QUOTA` ha una scheda per provider. Ogni scheda mostra la quota **residua** ("REMAINING 38%") e in alto a destra l'ora dell'ultima lettura: "14:47" se e' di oggi, "yesterday 23:40", oppure "30/11 14:07"; senza nessuna lettura non c'e' l'ora. Accanto, ⇄ porta nell'anello l'altra finestra (5 ore o 7 giorni). Le letture vengono dalle sessioni (status line di Claude, rollout di Codex), dall'endpoint Anthropic (non documentato, se attivo), dall'app server di Codex o dalla CLI `agy` di Antigravity.
 
 Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal provider (da Anthropic, se attiva, dall'app server Codex o dalla CLI `agy` di Antigravity, entro 30 minuti) vince sempre su quelle ricavate dalle sessioni (status line di Claude, rollout di Codex); altrimenti si mostra la lettura piu' recente, anche una dal provider ormai vecchia. Se le fonti differiscono di oltre 5 punti la scheda dice "sources disagree". Una finestra il cui reset e' gia' passato mostra "awaiting update" senza percentuale. Una finestra mai usata (Antigravity indica un reset al 1970) mostra il residuo, 100%, con "not yet used".
 
@@ -283,7 +296,7 @@ Il target dell'app non ha test automatici: le regole stanno in Core e sono coper
 | F | `Background` `Solid` e poi `Translucent` | Supervisione, registro e ticker funzionano allo stesso modo nei due casi |
 | G | Muovere `Opacity`, chiudere e riaprire l'app; spegnere `Blur` | Applicata subito, ricordata al riavvio; senza sfocatura non scende sotto il 60% |
 | H | Accendere e spegnere `Blur`, chiudere e riaprire l'app | Testi leggibili, nessun rallentamento visibile, scelta ricordata |
-| I | `Animations` `Live` e poi `Still` (anche con "Riduci movimento") | Con `Still` niente pulsazione, anelli e ticker fermi, nessuna transizione; righe, conteggi, NEW e dettaglio si aggiornano comunque |
+| I | `Animations` `Live` e poi `Still` (anche con "Riduci movimento") | Con `Still` niente pulsazione e ticker fermo, nessuna transizione; righe, conteggi, NEW e dettaglio si aggiornano comunque |
 | J | Modalita' Standard: ridimensionare tra layout largo, medio e stretto | Layout corretto a ogni misura; AUTO, MANUAL e `SHOW MOST URGENT` funzionano; il dettaglio si apre e chiude con ✕ / "‹ Sessions" |
 | K | Modalita' Floating | Resta sopra le altre finestre senza rubare il focus; trasparenza come in Standard; tocchi su righe e pulsanti funzionano |
 | L | Con lo Xeneon Edge collegato | Riconosciuto; modalita' Edge attiva; occupa tutto lo schermo a 2560 × 720; AUTO/MANUAL funzionano; testi leggibili; scollegandolo la finestra passa a Standard e ricollegandolo torna sull'Edge |
@@ -294,7 +307,7 @@ In ciascuna delle tre modalita' (Edge, Standard, Floating):
 - con una sessione al lavoro, una nuova richiesta porta il dettaglio su di lei (`AUTO · SUPERVISING`);
 - toccando un'altra riga il dettaglio resta li' e compare `SHOW MOST URGENT`; una nuova richiesta prende `NEW`, contorna `N NEEDS YOU` e colora di giallo il pulsante;
 - `SHOW MOST URGENT` torna in AUTO sulla richiesta piu' vecchia;
-- con la spunta `Follow the most urgent session automatically` spenta, l'app parte su `SYSTEM OPERATIONAL` e il pulsante fissa la sessione senza tornare in AUTO.
+- con la spunta `Follow the most urgent session automatically` spenta, l'app parte sul riepilogo (`SYSTEM OPERATIONAL`, o `ATTENTION REQUIRED` con richieste o errori) e il pulsante fissa la sessione senza tornare in AUTO.
 
 ## Limiti noti
 

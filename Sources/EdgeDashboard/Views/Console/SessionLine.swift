@@ -18,6 +18,8 @@ struct SessionLine: View {
     let titleMaxWidth: CGFloat
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     private var kind: SessionStatusKind { session.state.statusKind }
     private var color: Color { Theme.Palette.sessionState(kind) }
     private var gap: CGFloat { Theme.SessionLine.itemGap * scale }
@@ -66,7 +68,7 @@ struct SessionLine: View {
 
     private var title: some View {
         Text(session.title)
-            .hudDisplay(Theme.SessionLine.titleFont, tracking: Theme.SessionLine.titleTracking, scale: scale)
+            .consoleDisplay(Theme.SessionLine.titleFont, tracking: Theme.SessionLine.titleTracking, scale: scale)
             .foregroundStyle(Theme.Palette.textPrimary)
             .frame(maxWidth: titleMaxWidth, alignment: .leading)
             .fixedSize(horizontal: true, vertical: false)
@@ -76,8 +78,8 @@ struct SessionLine: View {
     /// The last tool, or nothing: the state text already says what the session does.
     private var action: some View {
         Text(session.lastAction ?? "")
-            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
-            .foregroundStyle(Theme.Palette.textMuted)
+            .consoleMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
+            .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -94,7 +96,7 @@ struct SessionLine: View {
 
     private var time: some View {
         Text(Copy.timeInState(session.timeInState(now: now)))
-            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
+            .consoleMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
             .monospacedDigit()
             .foregroundStyle(color)
             .fixedSize()

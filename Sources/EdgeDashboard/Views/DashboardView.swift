@@ -4,8 +4,8 @@ import DashboardCore
 /// The whole dashboard: the grid background, the top bar edge to edge, the layout picked from the available size
 /// (spec §5) and, along the bottom edge to edge, the ticker bar (`TickerBar`: recent events, not in the narrow layout,
 /// the status note and the sync indicator). Presentation only; the pulse and the ticker move on Core Animation layers
-/// (`MotionLayer`). Whether
-/// the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it
+/// (`MotionLayer`).
+/// Whether the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it
 /// and returns to following (the selection itself lives in `DashboardViewModel`). So is the session list's provider
 /// filter, set by a quota card tap and never saved: it filters the rows and their header counts only, while the top
 /// bar, the ticker, the Activity Stream and the detail stay on every session.
@@ -23,7 +23,7 @@ struct DashboardView: View {
     /// The requests on screen at the user's last choice (`DashboardViewModel.attention`); `nil`: no request is unseen.
     var attention: RequestAttention?
     var isImporting = false
-    /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
+    /// Opacity of the base fill (below 1 with the translucent background); grid and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
     /// The medium / narrow detail starts open (snapshots).
     var presentsDetail = false
@@ -64,7 +64,7 @@ struct DashboardView: View {
                 .frame(height: metrics.scaled(Theme.Size.tickerBarHeight))
                 .consoleBar(divider: .top, opacity: Theme.Component.tickerBarOpacity, scale: metrics.scale)
             }
-            .environment(\.hudScale, metrics.scale)
+            .environment(\.consoleScale, metrics.scale)
             .environment(\.windowContentHeight, proxy.size.height)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }

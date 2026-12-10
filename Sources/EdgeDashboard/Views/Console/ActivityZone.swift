@@ -39,7 +39,7 @@ struct ActivityZone: View {
             LazyVStack(alignment: .leading, spacing: Theme.Activity.rowSpacing * scale) {
                 if zones.state.activity.isEmpty {
                     Text(Copy.noActivity)
-                        .hudMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
+                        .consoleMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
                         .foregroundStyle(Theme.Palette.textMuted)
                 }
                 ForEach(zones.state.activity) { event in
@@ -59,7 +59,7 @@ struct ActivityZone: View {
     }
 
     private func save(_ isExpanded: Bool) {
-        withAnimation(.hudEvent(stopsMotion: stopsMotion)) { savedExpansion = isExpanded }
+        withAnimation(.consoleEvent(stopsMotion: stopsMotion)) { savedExpansion = isExpanded }
     }
 }
 
@@ -77,7 +77,7 @@ private struct ActivityHeader: View {
             HStack(spacing: Theme.Activity.disclosureGap * scale) {
                 SectionLabel(Copy.recentActivity, scale: scale)
                 Text(Copy.disclosure(isExpanded: isExpanded))
-                    .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
+                    .consoleMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)

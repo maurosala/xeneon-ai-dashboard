@@ -9,7 +9,7 @@ struct DetailTitle: View {
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Detail.headerGap * scale) {
             Text(session.title)
-                .hudDisplay(Theme.Detail.titleFont, tracking: Theme.Detail.titleTracking, scale: scale)
+                .consoleDisplay(Theme.Detail.titleFont, tracking: Theme.Detail.titleTracking, scale: scale)
                 .foregroundStyle(Theme.Palette.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -52,7 +52,7 @@ struct DetailStateLine: View {
     @ViewBuilder
     private var timeAndTags: some View {
         Text(Copy.timeInState(session.timeInState(now: now)))
-            .hudMono(Theme.Detail.ageFont, tracking: Theme.Detail.ageTracking, scale: scale)
+            .consoleMono(Theme.Detail.ageFont, tracking: Theme.Detail.ageTracking, scale: scale)
             .textCase(.uppercase)
             .monospacedDigit()
             .foregroundStyle(Theme.Palette.sessionState(kind))
@@ -135,7 +135,7 @@ struct DetailFactLabel: View {
 
     var body: some View {
         Text(text)
-            .hudMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale, weight: .bold)
+            .consoleMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
     }
@@ -179,14 +179,14 @@ struct OpenSessionButton: View {
             VStack(spacing: Theme.Detail.sectionGap * scale) {
                 DetailDivider(scale: scale)
                 Button { host.activate() } label: {
-                    HStack(spacing: Theme.HUDButton.iconGap * scale) {
+                    HStack(spacing: Theme.ConsoleButton.iconGap * scale) {
                         Image(systemName: Theme.Symbol.openInApp)
                         Text(title)
                         Text(Copy.middleDot)
                         Text(host.name).textCase(nil)
                     }
                 }
-                .buttonStyle(.hudAction)
+                .buttonStyle(.consoleAction)
             }
         }
     }

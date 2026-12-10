@@ -44,7 +44,7 @@ struct SyncIndicator: View {
 
     var body: some View {
         Text(stale.map(Copy.syncStale) ?? Copy.synced)
-            .hudMono(Theme.FontSize.ticker, tracking: Theme.Tracking.ticker, scale: scale)
+            .consoleMono(Theme.FontSize.ticker, tracking: Theme.Tracking.ticker, scale: scale)
             .textCase(.uppercase)
             .foregroundStyle(stale == nil ? Theme.Palette.ready : Theme.Palette.waiting)
             .lineLimit(1)

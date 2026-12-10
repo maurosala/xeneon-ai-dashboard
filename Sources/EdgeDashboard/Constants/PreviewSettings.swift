@@ -5,11 +5,11 @@ import DashboardCore
 enum PreviewSettings {
     static let argument = "--render-preview"
     static let filePrefix = "dashboard-"
-    /// JPEG, not PNG: the textured HUD background (grid, scanlines, glows) compresses poorly as PNG (about 1,8 MB
+    /// JPEG, not PNG: the textured console background (grid, glows) compresses poorly as PNG (about 1,8 MB
     /// per 2560×720 frame even at 1×), so the docs screenshots would bloat the repository.
     static let fileType: NSBitmapImageRep.FileType = .jpeg
     static let fileExtension = "jpg"
-    /// No visible artifacts on the thin HUD lines (checked on native-pixel crops) and the ten snapshots stay near 2 MB.
+    /// No visible artifacts on the thin console lines (checked on native-pixel crops) and the ten snapshots stay near 2 MB.
     static let jpegQuality = 0.8
     /// Pixel density of the snapshots: 1 pixel per point keeps the docs screenshots small.
     static let displayScale: CGFloat = 1
@@ -63,6 +63,7 @@ enum PreviewSettings {
             size: narrow, suffix: "-detail", detailMode: .pinned(sessionID: PreviewData.workingID), presentsDetail: true
         ),
         PreviewVariant(size: wide, suffix: "-filter-claude", presentsFilter: .claude),
+        PreviewVariant(size: wide, suffix: "-contrast", increaseContrast: true),
         PreviewVariant(
             size: half, suffix: "-detail-request", detailMode: .pinned(sessionID: PreviewData.questionID),
             expandsInactiveGroup: false

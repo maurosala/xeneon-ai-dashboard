@@ -89,19 +89,19 @@ extension Theme {
         /// The panel over the sessions (medium layout): its shadow on what it covers.
         static let overlayShadow: CGFloat = 24
         static let overlayShadowOpacity = 0.7
-        /// The opaque ground reaches past the panel, over the glow and brackets of the rows below it.
+        /// The opaque ground reaches past the panel, over the glow of the rows below it.
         static let overlayBleed: CGFloat = 16
     }
 }
 
 extension Theme.Palette {
-    /// The colour of a session state: its diamond and its state text.
+    /// The colour of a session state: its dot and its state text.
     static func sessionState(_ kind: SessionStatusKind) -> Color {
         switch kind {
         case .working: working
         case .awaitingAnswer, .awaitingApproval: waiting
         case .ready: ready
-        case .idle: idle
+        case .idle: textMuted
         case .failed: error
         case .unknown: unknownState
         }
@@ -114,8 +114,7 @@ extension Theme.Palette {
         case .answerReady: ready
         case .startedWorking: working
         case .failed: error
-        case .idle: idle
-        case .toolChanged, .ended: textMuted
+        case .idle, .toolChanged, .ended: textMuted
         }
     }
 }
