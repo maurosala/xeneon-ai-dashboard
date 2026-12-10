@@ -17,6 +17,8 @@ public enum AppConstants {
     // Activity Stream (in memory only)
     /// Activity events kept (`ActivityLog`); over it, the oldest go.
     public static let activityLogCapacity = 200
+    /// Events the ticker lists (primary ones, newest first).
+    public static let tickerEventCount = 10
     /// At launch the stream is rebuilt from at most this many bytes at the end of the hook log (512 KB), the rotated
     /// file included when the current one is shorter (`ActivityReplay`).
     public static let activityReplayBytes = 524_288

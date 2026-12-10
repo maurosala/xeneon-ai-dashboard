@@ -76,6 +76,22 @@ public final class UsageStore: @unchecked Sendable {
         return TopProjects.rank(shares, visible: Set(Provider.allCases), limit: .max)
     }
 
+    /// Effective tokens of `day` per session, keyed like `SessionSnapshot.ID` ("provider:sessionId").
+    public func sessionTokens(on day: Date, calendar: Calendar) throws -> [String: Int] {
+        let start = calendar.startOfDay(for: day)
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [:] }
+        let rows = try queue.sync {
+            try connection.query(
+                UsageStoreSQL.selectSessionsSince,
+                [.real(start.timeIntervalSince1970), .real(end.timeIntervalSince1970)],
+                row: Self.sessionEntry
+            )
+        }
+        var totals: [String: Int] = [:]
+        for row in rows { totals[row.key, default: 0] += row.tokens.effectiveTotal }
+        return totals
+    }
+
     // MARK: Offsets
 
     public func offset(for path: String) throws -> UInt64 {
@@ -143,6 +159,16 @@ public final class UsageStore: @unchecked Sendable {
                 row: Self.entry
             )
         }
+    }
+
+    private static func sessionEntry(_ row: SQLiteConnection.Row) -> (key: String, tokens: TokenUsage) {
+        (
+            key: "\(row.text(0)):\(row.text(1))",
+            tokens: TokenUsage(
+                input: Int(row.int(2)), cacheCreation: Int(row.int(3)), cacheRead: Int(row.int(4)),
+                output: Int(row.int(5)), reasoning: Int(row.int(6))
+            )
+        )
     }
 
     private static func entry(_ row: SQLiteConnection.Row) -> Entry {

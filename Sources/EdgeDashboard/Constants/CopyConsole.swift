@@ -185,21 +185,7 @@ extension Copy {
     }
 
     /// The category of the API error that ended a Claude turn (`StopFailure`, Global Constraints).
-    static func stopFailure(_ kind: StopFailureKind) -> String {
-        switch kind {
-        case .rateLimit: "Usage limit reached"
-        case .authenticationFailed: "Authentication failed"
-        case .oauthOrgNotAllowed: "Organization not allowed"
-        case .accountOnHold: "Account on hold"
-        case .billingError: "Billing problem"
-        case .invalidRequest: "Invalid request"
-        case .modelNotFound: "Model not found"
-        case .serverError: "Server error"
-        case .maxOutputTokens: "Response too long"
-        case .cloudCredentialError: "Invalid cloud credentials"
-        case .unknown: "Unknown error"
-        }
-    }
+    static func stopFailure(_ kind: StopFailureKind) -> String { ActivityCopy.stopFailure(kind) }
 
     static func waitReason(_ reason: WaitReason) -> String {
         switch reason {

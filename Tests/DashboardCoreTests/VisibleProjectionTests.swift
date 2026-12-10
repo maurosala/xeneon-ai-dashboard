@@ -98,3 +98,11 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     #expect(VisibleProjection.project(state, visible: []).requests.isEmpty)
     #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)) == state)
 }
+
+@Test func projectionKeepsSessionTokensOfVisibleProvidersOnly() {
+    let state = DashboardState(
+        limits: [:], sessions: [], daily: [], todayTotal: 0, topProjectsToday: [],
+        sessionTokensToday: ["claude:a": 5, "codex:b": 7])
+    #expect(VisibleProjection.project(state, visible: [.codex]).sessionTokensToday == ["codex:b": 7])
+    #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)).sessionTokensToday == state.sessionTokensToday)
+}

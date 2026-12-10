@@ -130,9 +130,8 @@ struct DashboardView: View {
         return HStack(alignment: .bottom, spacing: Theme.Size.columnGap * scale) {
             if metrics.mode != .narrow {
                 TelemetryTicker(
-                    text: TelemetryLine.text(
-                        state: state,
-                        visible: preferences.visibleProviders, anthropicUpdatedAt: anthropicUpdatedAt, now: now
+                    text: ActivityLine.ticker(
+                        events: state.activity, state: state, now: now, calendar: .autoupdatingCurrent
                     ),
                     scale: scale
                 )

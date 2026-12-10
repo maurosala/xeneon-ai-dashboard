@@ -3,7 +3,7 @@ import Foundation
 /// Keeps `ArchiveFigures` between ingestion passes so the clock tick never queries the archive.
 ///
 /// - First use and day rollover: everything is read.
-/// - After a pass that stored usage: today's bucket and top projects are re-read; all the days only when a stored
+/// - After a pass that stored usage: today's bucket, top projects and session tokens are re-read; all the days only when a stored
 ///   record is older than today (a late file). Limits are re-read only when the pass stored new ones.
 /// - Recent tokens (sliding 5 h / 7 d windows, shown only without an official limit) are re-read after new usage or
 ///   when older than `AppConstants.recentTokensMaxAge`, on passes only.
@@ -27,6 +27,7 @@ struct ArchiveFiguresCache {
                 ? try readDaily(now: now)
                 : cached.daily.dropLast() + (try store.dailyEffectiveTokens(days: 1, endingAt: now, calendar: calendar))
             cached.topProjectsToday = try readTopProjects(now: now)
+            cached.sessionTokensToday = try store.sessionTokens(on: now, calendar: calendar)
         }
         if changes.hasNewLimits { cached.limits = try readLimits() }
         if changes.hasNewUsage || changes.hasNewLimits || isRecentTokensStale(now: now) {
@@ -52,6 +53,7 @@ struct ArchiveFiguresCache {
         let limits = try readLimits()
         let all = ArchiveFigures(
             daily: try readDaily(now: now), topProjectsToday: try readTopProjects(now: now),
+            sessionTokensToday: try store.sessionTokens(on: now, calendar: calendar),
             limits: limits, recentTokens: try readRecentTokens(for: limits, now: now)
         )
         figures = all

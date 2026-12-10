@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// One line of mono telemetry (`TelemetryLine`) scrolling left, one copy of the text per `HUDTiming.tickerPeriod`,
+/// One line of mono text (`ActivityLine.ticker`) scrolling left, one copy of the text per `HUDTiming.tickerPeriod`,
 /// clipped to its width; Core Animation moves it (`MotionLayer`, `LayerMotion.scroll`), repeating a single rendered
 /// copy across the width. Shown in the wide and medium layouts only.
 struct TelemetryTicker: View {

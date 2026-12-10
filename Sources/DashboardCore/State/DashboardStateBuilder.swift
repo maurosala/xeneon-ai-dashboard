@@ -34,6 +34,7 @@ public struct DashboardStateBuilder: Sendable {
             daily: figures.daily,
             todayTotal: figures.daily.last?.byProvider.values.reduce(0, +) ?? 0,
             topProjectsToday: figures.topProjectsToday,
+            sessionTokensToday: figures.sessionTokensToday,
             integrations: integrations
         )
     }

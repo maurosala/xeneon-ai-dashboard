@@ -42,6 +42,10 @@ enum UsageStoreSQL {
     SELECT provider, project, ts, input, cache_creation, cache_read, output, reasoning
     FROM usage WHERE ts >= ? AND ts < ?
     """
+    static let selectSessionsSince = """
+    SELECT provider, session_id, input, cache_creation, cache_read, output, reasoning
+    FROM usage WHERE ts >= ? AND ts < ?
+    """
     static let selectProviderSince = """
     SELECT provider, project, ts, input, cache_creation, cache_read, output, reasoning
     FROM usage WHERE provider = ? AND ts >= ?
