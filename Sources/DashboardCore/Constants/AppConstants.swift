@@ -24,8 +24,19 @@ public enum AppConstants {
     /// A quota window whose reset is before this instant (2000-01-01T00:00:00Z) has not started: Antigravity sends
     /// `reset_time` "1970-01-01T00:00:00Z" for a group never used (`LimitWindow.isNotYetUsed`).
     public static let notYetUsedResetCutoff = Date(timeIntervalSince1970: 946_684_800)
-    /// Codex threads whose name was asked (`thread/read`, once each), remembered at most.
+    /// Codex threads whose name lookup ended (a name, an RPC error or a cap), remembered at most; the threads still
+    /// being asked are bounded the same way (`TitleLookupLedger`).
     static let codexThreadNameAskLimit = 512
+    /// A Codex thread answered with a null name is asked again at later polls, at most this many times in all.
+    static let codexThreadNameMaxEmptyAnswers = 5
+    /// `thread/read` exchanges that broke (timeout, exit, oversized line) before a thread is no longer asked.
+    static let codexThreadNameMaxFailures = 2
+    /// A session title is looked up for at most this long after the dashboard first saw the session (seconds).
+    static let titleLookupWindow: TimeInterval = 10 * 60
+    /// An untitled Antigravity conversation is read again from the summaries DB at most this often (seconds).
+    static let antigravityTitleLookupInterval: TimeInterval = 45
+    /// Antigravity conversations whose lookup ended, or still being looked up, remembered at most.
+    static let antigravityTitleLookupLimit = 512
     public static let secondsPerMinute: TimeInterval = 60
     /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
     public static let quotaDivergenceThreshold: Double = 5

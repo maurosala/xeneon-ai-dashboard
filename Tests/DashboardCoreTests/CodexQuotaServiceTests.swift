@@ -56,6 +56,15 @@ private final class ServiceHarness: Sendable {
     }
     var opened: [CodexAppServerConnection] { connections.all }
 
+    /// The `thread/read` requests the fake received, in order.
+    var threadReads: [String] {
+        fake.lines.filter { $0.hasPrefix("IN ") && $0.contains(#""method":"thread/read""#) }
+    }
+
+    func threadReads(of threadId: String) -> Int {
+        threadReads.filter { $0.contains(#""threadId":"\#(threadId)""#) }.count
+    }
+
     /// The methods the fake received, in order.
     var receivedMethods: [String] {
         fake.lines.filter { $0.hasPrefix("IN ") }.compactMap { line in
@@ -299,10 +308,10 @@ struct CodexQuotaServiceTests {
 
     // MARK: Thread names (L2)
 
-    /// After a quota read, on the live connection, each untitled session is asked once with `thread/read`
-    /// (`includeTurns: false`): a name is applied, a null name or an error falls back (nothing applied), and a later
-    /// read asks nothing again. Only `name` is read: never `preview`.
-    @Test func untitledThreadsAreAskedOnceAfterAQuotaRead() async throws {
+    /// After a quota read, on the live connection, each untitled session is asked with `thread/read`
+    /// (`includeTurns: false`): a name is applied and an RPC error falls back, and neither is asked again; a null name
+    /// falls back and is asked again at the next read (I1). Only `name` is read: never `preview`.
+    @Test func untitledThreadsAreAskedAfterAQuotaRead() async throws {
         try await withHarness("threads", untitled: ["named", "unnamed", "missing"]) { harness in
             await harness.service.readNow()
             // The fake also renames two other threads by notification (`threadNameUpdatedNotificationIsApplied`).
@@ -311,15 +320,34 @@ struct CodexQuotaServiceTests {
             #expect(names == [CodexThreadName(threadId: "named", name: "Elenca i file in Downloads")])
             await harness.service.readNow()
 
-            let reads = harness.fake.lines.filter { $0.hasPrefix("IN ") && $0.contains(#""method":"thread/read""#) }
-            #expect(reads.count == 3)
-            for id in ["missing", "named", "unnamed"] {
-                #expect(reads.contains { $0.contains(#""params":{"includeTurns":false,"threadId":"\#(id)"}"#) }, "\(id)")
-            }
+            #expect(harness.threadReads(of: "named") == 1)
+            #expect(harness.threadReads(of: "missing") == 1)
+            #expect(harness.threadReads(of: "unnamed") == 2)
+            #expect(harness.threadReads.allSatisfy { $0.contains(#""params":{"includeTurns":false,"threadId":""#) })
             #expect(harness.receivedMethods.filter { $0 == "account/rateLimits/read" }.count == 2)
             #expect(harness.opened.count == 1)
             #expect(!harness.appliedThreadNames.contains { $0.name?.contains("SECRET") == true })
             #expect(harness.applied == [.limits(fixtureLimits), .limits(fixtureLimits)])
+        }
+    }
+
+    /// I1: a thread that keeps answering a null name is asked at most `codexThreadNameMaxEmptyAnswers` times.
+    @Test func nullThreadNameIsAskedUpToTheCap() async throws {
+        try await withHarness("threads", untitled: ["unnamed"]) { harness in
+            for _ in 0..<(AppConstants.codexThreadNameMaxEmptyAnswers + 2) { await harness.service.readNow() }
+            #expect(harness.threadReads(of: "unnamed") == AppConstants.codexThreadNameMaxEmptyAnswers)
+            #expect(harness.opened.count == 1)
+        }
+    }
+
+    /// M1: a `thread/read` that breaks the exchange (here the server exits) drops the connection, as for a read; after
+    /// `codexThreadNameMaxFailures` such failures the thread is no longer asked, and the quota reads go on.
+    @Test func brokenThreadReadsStopAfterTheFailureCap() async throws {
+        try await withHarness("threadsExit", untitled: ["crash"]) { harness in
+            for _ in 0..<4 { await harness.service.readNow() }
+            #expect(harness.threadReads(of: "crash") == AppConstants.codexThreadNameMaxFailures)
+            #expect(harness.opened.count == AppConstants.codexThreadNameMaxFailures + 1)
+            #expect(harness.applied == Array(repeating: .limits(fixtureLimits), count: 4))
         }
     }
 

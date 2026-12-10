@@ -25,10 +25,13 @@ import Foundation
 ///   included (a definite answer, cheap to ask again).
 /// - A failure never applies `.limits`: the engine keeps the last reading, which ages under the stale rules.
 /// - Thread names (session titles): after each read, while the connection is live, every Codex session the app has no
-///   name for (`untitledThreads`) is asked once with `thread/read` `{"threadId":…,"includeTurns":false}`; a name goes
-///   to `applyThreadNames`, a null name or an RPC error falls back (nothing applied). `thread/name/updated` applies at
-///   once. No server is ever started for names, and only `name` is read (never `preview`). The asked ids are bounded
-///   (`AppConstants.codexThreadNameAskLimit`).
+///   name for (`untitledThreads`) is asked with `thread/read` `{"threadId":…,"includeTurns":false}`, as
+///   `TitleLookupLedger` (`TitleLookupPolicy.codexThreadNames`) allows. A name goes to `applyThreadNames` and ends the
+///   asking, as an RPC error does (fallback, nothing applied). A null name falls back and is asked again at later
+///   reads, up to `codexThreadNameMaxEmptyAnswers` times and `titleLookupWindow` after the service first saw the id
+///   (I1). A broken exchange drops the connection and stops the round; after `codexThreadNameMaxFailures` of them the
+///   id is no longer asked (M1). `thread/name/updated` applies at once. No server is ever started for names, and only
+///   `name` is read (never `preview`). The ids tracked are bounded (`AppConstants.codexThreadNameAskLimit`).
 /// - The server is never asked to refresh the sign-in token, and nothing it sends is logged.
 public actor CodexQuotaService: ProviderQuotaService {
     public typealias Apply = @Sendable (CodexQuotaOutcome) async -> Void
@@ -43,8 +46,8 @@ public actor CodexQuotaService: ProviderQuotaService {
     private let untitledThreads: @Sendable () async -> Set<String>
     private let applyThreadNames: @Sendable ([CodexThreadName]) async -> Void
     private let apply: Apply
-    /// Threads already asked for their name (answered), oldest forgotten first.
-    private var askedThreads = BoundedIDSet(limit: AppConstants.codexThreadNameAskLimit)
+    /// Which untitled threads to ask now, and which are no longer asked.
+    private var threadNameAsks = TitleLookupLedger(policy: .codexThreadNames)
 
     /// Consecutive failed reads.
     public private(set) var failures = 0
@@ -259,26 +262,40 @@ public actor CodexQuotaService: ProviderQuotaService {
 
     // MARK: Thread names
 
-    /// Asks the live connection, once per thread, for the name of each untitled session. A broken exchange stops the
-    /// round (the connection is dropped, as for a read): the threads not answered are asked on the next connection.
+    /// Asks the live connection for the name of each untitled session the ledger says is due. A broken exchange
+    /// counts against that thread and stops the round (the connection is dropped, as for a read): the threads not
+    /// answered are asked on the next connection.
     private func askThreadNames() async {
         guard !isShutDown, let server = connection, await server.isRunning else { return }
-        let pending = await untitledThreads().filter { !askedThreads.contains($0) }.sorted()
+        let due = threadNameAsks.due(await untitledThreads(), now: now())
         var names: [CodexThreadName] = []
-        for threadId in pending {
+        for threadId in due {
             guard !isShutDown, server === connection else { break }
             let result: Data
             do throws(CodexAppServerError) {
                 result = try await call(Keys.threadReadMethod, params: Self.threadReadParams(threadId), on: server)
             } catch {
-                guard case .rpc = error else { break }
-                askedThreads.insert(threadId)
+                guard case .rpc = error else {
+                    threadNameAsks.failed(threadId, at: now())
+                    break
+                }
+                threadNameAsks.settle(threadId)
                 continue
             }
-            askedThreads.insert(threadId)
-            if let name = try? CodexAppServerDecoder.threadName(from: result) {
-                names.append(CodexThreadName(threadId: threadId, name: name))
+            let decoded: String?
+            do throws(CodexAppServerError) {
+                decoded = try CodexAppServerDecoder.threadName(from: result)
+            } catch {
+                // A result of an unknown shape will not change: it settles the thread, as an RPC error does.
+                threadNameAsks.settle(threadId)
+                continue
             }
+            guard let name = decoded, !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+                threadNameAsks.answeredEmpty(threadId, at: now())
+                continue
+            }
+            threadNameAsks.settle(threadId)
+            names.append(CodexThreadName(threadId: threadId, name: name))
         }
         guard !names.isEmpty, !isShutDown else { return }
         await applyThreadNames(names)
@@ -287,7 +304,7 @@ public actor CodexQuotaService: ProviderQuotaService {
     private func threadRenamed(_ params: Data, from server: CodexAppServerConnection) async {
         guard server === connection, !isShutDown,
               let renamed = try? CodexAppServerDecoder.threadNameUpdate(from: params) else { return }
-        askedThreads.insert(renamed.threadId)
+        threadNameAsks.settle(renamed.threadId)
         await applyThreadNames([renamed])
     }
 

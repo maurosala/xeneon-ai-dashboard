@@ -36,6 +36,7 @@
 #   threads        like ok, then after the first rate-limits reply `thread/name/updated` for "other" (a name) and
 #                  "cleared" (null); `thread/read` answers threadId "named" with a name (and a `preview` that must
 #                  never be read), "unnamed" with a null name, any other id with a JSON-RPC error
+#   threadsExit    like ok, and exit with status 3 on any `thread/read` (a broken exchange, not an RPC error)
 #
 # At stdin's end the script logs "END" and exits.
 
@@ -129,7 +130,7 @@ on_limits_read() {
 
 is_quota_mode() {
     case "$FAKE_MODE" in
-        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows|threads) return 0 ;;
+        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows|threads|threadsExit) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -176,6 +177,7 @@ on_thread_read() {
 on_request() {
     if [ "$FAKE_MODE" = exitAfterInit ] && [ "$limits_reads" -ge 1 ]; then exit 3; fi
     if [ "$FAKE_MODE" = threads ] && [ "$2" = thread/read ]; then on_thread_read "$1" "$3"; return; fi
+    if [ "$FAKE_MODE" = threadsExit ] && [ "$2" = thread/read ]; then exit 3; fi
     if is_quota_mode; then
         case "$2" in
             account/read) on_account_read "$1"; return ;;

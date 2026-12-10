@@ -1,0 +1,76 @@
+import Foundation
+
+/// Which session ids to ask a provider for a title now (pure; the caller passes the time).
+///
+/// - An id is pending from its first sight (`due`) until it is settled: by an answer that ends the asking (`settle`),
+///   by `policy.maxEmptyAnswers` empty answers, by `policy.maxFailures` broken exchanges, or by being older than
+///   `policy.window` since its first sight.
+/// - A pending id is due again `policy.minimumInterval` after its last lookup.
+/// - Bounded: settled ids in a `BoundedIDSet`, pending ids at most `policy.limit` (the first seen forgotten first).
+struct TitleLookupLedger: Sendable {
+    private struct Pending: Sendable {
+        let firstSeen: Date
+        var lastAsked: Date?
+        var emptyAnswers = 0
+        var failures = 0
+    }
+
+    let policy: TitleLookupPolicy
+    private var pending: [String: Pending] = [:]
+    private var settled: BoundedIDSet
+
+    init(policy: TitleLookupPolicy) {
+        self.policy = policy
+        settled = BoundedIDSet(limit: policy.limit)
+    }
+
+    var trackedCount: Int { pending.count }
+    var settledCount: Int { settled.count }
+
+    /// The `candidates` to look up now, sorted. Records the first sight of new ids; settles those past their window.
+    mutating func due(_ candidates: Set<String>, now: Date) -> [String] {
+        var ids: [String] = []
+        for id in candidates.sorted() where !settled.contains(id) {
+            let entry = pending[id] ?? Pending(firstSeen: now)
+            if pending[id] == nil { track(id, entry) }
+            guard now.timeIntervalSince(entry.firstSeen) <= policy.window else {
+                settle(id)
+                continue
+            }
+            if let last = entry.lastAsked, now.timeIntervalSince(last) < policy.minimumInterval { continue }
+            ids.append(id)
+        }
+        return ids
+    }
+
+    /// The lookup answered without a title (a null name, an empty title, no row yet): asked again later, up to the cap.
+    mutating func answeredEmpty(_ id: String, at now: Date) {
+        guard var entry = pending[id] else { return }
+        entry.lastAsked = now
+        entry.emptyAnswers += 1
+        pending[id] = entry
+        if let cap = policy.maxEmptyAnswers, entry.emptyAnswers >= cap { settle(id) }
+    }
+
+    /// The exchange broke before an answer: counted apart from empty answers, up to its own cap.
+    mutating func failed(_ id: String, at now: Date) {
+        guard var entry = pending[id] else { return }
+        entry.lastAsked = now
+        entry.failures += 1
+        pending[id] = entry
+        if let cap = policy.maxFailures, entry.failures >= cap { settle(id) }
+    }
+
+    /// The asking ends for `id`: a title came, or an answer that will not change.
+    mutating func settle(_ id: String) {
+        pending[id] = nil
+        settled.insert(id)
+    }
+
+    private mutating func track(_ id: String, _ entry: Pending) {
+        pending[id] = entry
+        guard pending.count > policy.limit,
+              let oldest = pending.min(by: { $0.value.firstSeen < $1.value.firstSeen })?.key else { return }
+        pending[oldest] = nil
+    }
+}
