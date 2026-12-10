@@ -234,6 +234,34 @@ struct AntigravityHookTests {
         #expect(try state(answered) == .working(since: t0.addingTimeInterval(2)))
     }
 
+    /// Answering `ask_question` resumes work but is not an action: the last tool shown before the question stays.
+    @Test func answeredQuestionKeepsThePreviousAction() throws {
+        let lines = [
+            try line("PreToolUse", fixture: "pre-tool-use"),
+            try line("PreToolUse", fixture: "pre-tool-ask-question", at: 1),
+            try line("PostToolUse", try answeredQuestion(), at: 2),
+        ]
+        let snapshot = try #require(try machine(lines).snapshots(at: t0.addingTimeInterval(3)).first)
+        #expect(snapshot.state == .working(since: t0.addingTimeInterval(2)))
+        #expect(snapshot.lastAction == "run_command")
+    }
+
+    /// A tool call without a name (or without `toolCall`) still means work, and keeps the action already shown.
+    @Test func unnamedToolKeepsThePreviousAction() throws {
+        var unnamed = try object("pre-tool-use")
+        unnamed["toolCall"] = ["id": "call-0002"]
+        var missing = try object("post-tool-use")
+        missing["toolCall"] = nil
+        let lines = [
+            try line("PreToolUse", fixture: "pre-tool-use"),
+            try line("PreToolUse", try JSONSerialization.data(withJSONObject: unnamed), at: 1),
+            try line("PostToolUse", try JSONSerialization.data(withJSONObject: missing), at: 2),
+        ]
+        let snapshot = try #require(try machine(lines).snapshots(at: t0.addingTimeInterval(3)).first)
+        #expect(snapshot.state == .working(since: t0))
+        #expect(snapshot.lastAction == "run_command")
+    }
+
     @Test func backgroundStopStaysWorking() throws {
         let lines = [try line("PreInvocation", fixture: "pre-invocation"), try line("Stop", fixture: "stop-background", at: 1)]
         #expect(try state(lines) == .working(since: t0))

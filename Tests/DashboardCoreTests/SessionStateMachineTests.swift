@@ -189,6 +189,18 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(3)).first?.lastAction == "Bash")
     }
 
+    /// An empty tool name (any provider) carries no action: the one already shown stays.
+    @Test func emptyToolNameKeepsThePreviousAction() {
+        for provider in Provider.allCases {
+            let machine = machine(event(.toolStarted("Bash"), provider: provider), event(.toolStarted(""), at: 1, provider: provider))
+            let snapshot = machine.snapshots(at: t0.addingTimeInterval(2)).first
+            #expect(snapshot?.lastAction == "Bash", "\(provider)")
+            #expect(snapshot?.state == .working(since: t0), "\(provider)")
+        }
+        let first = machine(event(.toolStarted("")))
+        #expect(first.snapshots(at: t0.addingTimeInterval(1)).first?.lastAction == nil)
+    }
+
     @Test func toolAfterPermissionWaitReturnsToWorking() {
         let machine = machine(event(permission()), event(.toolStarted("Bash"), at: 5))
         #expect(machine.snapshots(at: t0.addingTimeInterval(6)).first?.state == .working(since: t0.addingTimeInterval(5)))
@@ -295,6 +307,16 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry - 1)).first?.state == .ready(since: t0))
         #expect(machine.snapshots(at: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
             == .idle(since: t0.addingTimeInterval(AppConstants.finishedWaitExpiry)))
+    }
+
+    /// A failed run is shown like a ready answer: it becomes idle `finishedWaitExpiry` after it failed.
+    @Test func failedExpiresToIdleAfterTwoHours() {
+        let machine = machine(event(.promptSubmitted, provider: .antigravity), event(.failed, at: 5, provider: .antigravity))
+        let failedAt = t0.addingTimeInterval(5)
+        #expect(machine.snapshots(at: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry - 1)).first?.state
+            == .failed(since: failedAt))
+        #expect(machine.snapshots(at: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry)).first?.state
+            == .idle(since: failedAt.addingTimeInterval(AppConstants.finishedWaitExpiry)))
     }
 
     @Test func sandboxAndDialogNotificationsWait() {

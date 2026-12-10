@@ -3,8 +3,9 @@ import Foundation
 /// Folds `SessionEvent`s into per-session state and derives time-based expiry at read time.
 /// Codable so the engine can save it and restore it after a restart; Equatable so the engine saves only changes.
 ///
-/// Expiry (read time): working with no event for `workingIdleExpiry` → idle; ready answer older than
+/// Expiry (read time): working with no event for `workingIdleExpiry` → idle; ready answer or failed run older than
 /// `finishedWaitExpiry` → idle; permission/question wait with no event for `blockedWaitExpiry` → idle (Ruling R10).
+/// A tool with an empty name (any provider) leaves the last action as it was: it names nothing.
 /// A session is kept while it is blocked on the user and not expired, or had an event in `recentSessionWindow`.
 public struct SessionStateMachine: Sendable, Codable, Equatable {
     private struct Entry: Sendable, Codable, Equatable {
@@ -81,7 +82,7 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         )
         if !event.project.isEmpty { entry.project = event.project }
         entry.state = nextState(from: entry.state, event: event)
-        if case .toolStarted(let name) = event.kind { entry.lastAction = name }
+        if case .toolStarted(let name) = event.kind, !name.isEmpty { entry.lastAction = name }
         entry.lastEventAt = event.timestamp
         return entry
     }
@@ -140,7 +141,8 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         guard isRetained(entry, at: now) else { return nil }
         let silence = now.timeIntervalSince(entry.lastEventAt)
         switch entry.state {
-        case .ready(let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
+        case .ready(let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry,
+             .failed(let since) where now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry:
             return .idle(since: since.addingTimeInterval(AppConstants.finishedWaitExpiry))
         case .waiting where silence >= AppConstants.blockedWaitExpiry:
             return .idle(since: entry.lastEventAt.addingTimeInterval(AppConstants.blockedWaitExpiry))

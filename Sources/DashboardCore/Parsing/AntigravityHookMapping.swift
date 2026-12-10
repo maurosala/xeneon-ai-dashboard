@@ -50,17 +50,18 @@ enum AntigravityHookMapping {
         return (path as NSString).lastPathComponent
     }
 
-    /// Unknown event names → nil. `PostToolUse` means the tool ran (or the question was answered): working again.
+    /// Unknown event names → nil. `PostToolUse` means the tool ran: working again. The answer to `ask_question` is
+    /// the user's input, not an action: working again with the last action unchanged (`.promptSubmitted`). A tool
+    /// without a name is `.toolStarted("")`, which keeps the last action too (`SessionStateMachine`).
     static func kind(event name: String, payload: AntigravityHookPayload) -> SessionEvent.Kind? {
         guard let event = AntigravityHookEvent(rawValue: name) else { return nil }
+        let tool = payload.toolName ?? ""
         switch event {
         case .sessionStart: return .started
         case .preInvocation: return .promptSubmitted
         case .postInvocation: return .heartbeat
-        case .preToolUse:
-            let tool = payload.toolName ?? ""
-            return tool == K.askQuestionTool ? .notification(.question) : .toolStarted(tool)
-        case .postToolUse: return .toolStarted(payload.toolName ?? "")
+        case .preToolUse: return tool == K.askQuestionTool ? .notification(.question) : .toolStarted(tool)
+        case .postToolUse: return tool == K.askQuestionTool ? .promptSubmitted : .toolStarted(tool)
         case .stop: return stopKind(payload)
         }
     }
