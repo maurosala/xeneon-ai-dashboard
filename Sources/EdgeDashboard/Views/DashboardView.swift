@@ -1,9 +1,10 @@
 import SwiftUI
 import DashboardCore
 
-/// The whole dashboard: the HUD background, the top bar, the layout picked from the available size (spec §5) and,
-/// along the bottom, the ticker of recent events (`ActivityLine.ticker`, not in the narrow layout) and the status
-/// note. Presentation only; the ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether
+/// The whole dashboard: the grid background, the top bar edge to edge, the layout picked from the available size
+/// (spec §5) and, along the bottom edge to edge, the ticker bar (`TickerBar`: recent events, not in the narrow layout,
+/// the status note and the sync indicator). Presentation only; the pulse and the ticker move on Core Animation layers
+/// (`MotionLayer`). Whether
 /// the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it
 /// and returns to following (the selection itself lives in `DashboardViewModel`). So is the session list's provider
 /// filter, set by a quota card tap and never saved: it filters the rows and their header counts only, while the top
@@ -39,23 +40,33 @@ struct DashboardView: View {
             let metrics = LayoutMetrics.make(for: proxy.size)
             let padding = metrics.scaled(Theme.Size.padding)
             let width = max(proxy.size.width - 2 * padding, 0)
-            let barHeight = metrics.scaled(Theme.TopBar.height + Theme.TopBar.gap)
-            let zonesSize = CGSize(width: width, height: max(proxy.size.height - 2 * padding - barHeight, 0))
+            let chrome = metrics.scaled(
+                Theme.TopBar.height + Theme.TopBar.gap + Theme.Size.footerGap + Theme.Size.tickerBarHeight
+            )
+            let zonesSize = CGSize(width: width, height: max(proxy.size.height - chrome, 0))
             let zones = consoleZones(mode: metrics.mode)
-            ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: metrics.scaled(Theme.TopBar.gap)) {
-                    TopBar(state: state, now: now, macName: macName, actions: zones.actions,
-                           isStatisticsActive: isStatisticsShown(mode: metrics.mode),
-                           hasUnseenRequests: !zones.unseen.isEmpty)
-                        .frame(height: metrics.scaled(Theme.TopBar.height))
-                    layout(zones, mode: metrics.mode, size: zonesSize, scale: metrics.scale)
-                        .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
-                }
-                .environment(\.hudScale, metrics.scale)
-                .environment(\.windowContentHeight, proxy.size.height)
-                .padding(padding)
-                footer(metrics: metrics, size: proxy.size, padding: padding)
+            VStack(spacing: 0) {
+                TopBar(state: state, now: now, macName: macName, actions: zones.actions,
+                       isStatisticsActive: isStatisticsShown(mode: metrics.mode),
+                       hasUnseenRequests: !zones.unseen.isEmpty)
+                    .padding(.horizontal, padding)
+                    .frame(height: metrics.scaled(Theme.TopBar.height))
+                    .consoleBar(divider: .bottom, opacity: Theme.Component.topBarOpacity, scale: metrics.scale)
+                layout(zones, mode: metrics.mode, size: zonesSize, scale: metrics.scale)
+                    .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
+                    .padding(.top, metrics.scaled(Theme.TopBar.gap))
+                    .padding(.bottom, metrics.scaled(Theme.Size.footerGap))
+                TickerBar(
+                    state: state, now: now, showsTicker: metrics.mode != .narrow, isImporting: isImporting,
+                    statusMaxWidth: proxy.size.width * Theme.Proportion.statusNoteMaxWidth, scale: metrics.scale
+                )
+                .padding(.horizontal, padding)
+                .frame(height: metrics.scaled(Theme.Size.tickerBarHeight))
+                .consoleBar(divider: .top, opacity: Theme.Component.tickerBarOpacity, scale: metrics.scale)
             }
+            .environment(\.hudScale, metrics.scale)
+            .environment(\.windowContentHeight, proxy.size.height)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
         }
         .background { background }
         // Hiding the filtered provider in Settings clears the filter: showing it again does not bring it back.
@@ -140,28 +151,5 @@ struct DashboardView: View {
         case .medium: MediumLayout(zones: zones, size: size, scale: scale, isDetailPresented: isDetailPresented)
         case .narrow: NarrowLayout(zones: zones, size: size, scale: scale, isDetailPresented: isDetailPresented)
         }
-    }
-
-    /// Inside the bottom padding: the ticker takes the width the status note leaves.
-    private func footer(metrics: LayoutMetrics, size: CGSize, padding: CGFloat) -> some View {
-        let scale = metrics.scale
-        let hasStatus = isImporting || state.ingestionError != nil
-        return HStack(alignment: .bottom, spacing: Theme.Size.columnGap * scale) {
-            if metrics.mode != .narrow {
-                TelemetryTicker(
-                    text: ActivityLine.ticker(
-                        events: state.activity, state: state, now: now, calendar: .autoupdatingCurrent
-                    ),
-                    scale: scale
-                )
-            }
-            if hasStatus {
-                StatusNote(isImporting: isImporting, error: state.ingestionError, scale: scale)
-                    .frame(maxWidth: size.width * Theme.Proportion.statusNoteMaxWidth, alignment: .trailing)
-            }
-        }
-        .padding(.horizontal, padding)
-        .padding(.bottom, Theme.Size.footerInset * scale)
-        .frame(width: size.width, height: size.height, alignment: .bottomTrailing)
     }
 }

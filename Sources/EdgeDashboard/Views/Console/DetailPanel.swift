@@ -2,8 +2,8 @@ import SwiftUI
 import DashboardCore
 
 /// "DETAIL": what `DetailSelection` resolved (a request, another session, the overview, the statistics or the
-/// no-provider state) on one glass panel, under a header (`DetailHeader`) that shows "AUTO · SUPERVISING" in AUTO and
-/// SHOW MOST URGENT in MANUAL, amber while a request is unseen. `dismissal` adds ✕
+/// no-provider state) on one console card, under a header (`DetailHeader`) that shows "AUTO · SUPERVISING" in AUTO
+/// and SHOW MOST URGENT in MANUAL, amber while a request is unseen. `dismissal` adds ✕
 /// (panel over the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second
 /// press of that button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content
 /// changes.
@@ -30,7 +30,7 @@ struct DetailPanel: View {
                 .padding(.horizontal, Theme.Detail.paddingH * scale)
                 .padding(.vertical, Theme.Detail.paddingV * scale)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .glassPanel(scale: scale)
+                .consoleCard(scale: scale)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .eventAnimation(value: zones.detail.kind)
@@ -99,7 +99,8 @@ private struct DetailHeaderBar: View {
         }
     }
 
-    /// AUTO: a label, not a button (AUTO is left by tapping a row). MANUAL: the button, amber while alerting.
+    /// AUTO: a label in the working colour, not a button (AUTO is left by tapping a row). MANUAL: the button, amber
+    /// while alerting.
     @ViewBuilder
     private var supervision: some View {
         switch header {

@@ -2,7 +2,8 @@ import SwiftUI
 import DashboardCore
 
 /// The content of a Claude request, as the hook relay sent it over the private socket (memory only): the questions
-/// with their options, the proposed plan, the permission's tool and command, or the notification message.
+/// with their options, the proposed plan and the notification message in Ubuntu, the permission's tool and command in
+/// amber-bordered field boxes.
 struct RequestTextFacts: View {
     let text: RequestText
     /// The tool of a permission whose text names none (`SessionSnapshot.requestTool`).
@@ -20,7 +21,7 @@ struct RequestTextFacts: View {
         case .notification:
             if let message = text.text {
                 // Whole: already bounded (`RequestTextLimits.notificationMessage`).
-                DetailFact(label: Copy.factMessage, scale: scale) { Text(message).lineLimit(nil).truncationMode(.tail) }
+                DetailFact(label: Copy.factMessage, prose: message, scale: scale)
             }
         case .failure:
             FailureFact(kind: text.failure, details: text.text, scale: scale)
@@ -37,10 +38,8 @@ private struct QuestionFacts: View {
         VStack(alignment: .leading, spacing: Theme.Detail.questionGap * scale) {
             ForEach(Array(questions.enumerated()), id: \.offset) { _, question in
                 VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
-                    DetailFact(label: Copy.questionLabel(header: question.header), scale: scale) {
-                        // Whole: already bounded (`RequestTextLimits.question`).
-                        Text(question.question).lineLimit(nil).truncationMode(.tail)
-                    }
+                    // Whole: already bounded (`RequestTextLimits.question`).
+                    DetailFact(label: Copy.questionLabel(header: question.header), prose: question.question, scale: scale)
                     if !question.options.isEmpty {
                         DetailFact(label: Copy.optionsLabel(multiSelect: question.multiSelect), scale: scale) {
                             OptionLines(options: question.options, scale: scale)
@@ -60,9 +59,7 @@ private struct OptionLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Detail.optionGap * scale) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                Text(Copy.option(option))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                DetailProse(text: Copy.option(option), lineLimit: 1, scale: scale)
             }
         }
         .padding(.leading, Theme.Detail.optionIndent * scale)
@@ -75,15 +72,11 @@ private struct PlanFact: View {
     let scale: CGFloat
 
     var body: some View {
-        DetailFact(label: Copy.factPlan, scale: scale) {
-            Text(plan)
-                .lineLimit(Theme.Detail.planLines)
-                .truncationMode(.tail)
-        }
+        DetailFact(label: Copy.factPlan, prose: plan, lineLimit: Theme.Detail.planLines, scale: scale)
     }
 }
 
-/// "TOOL" in the warm box, then "COMMAND" (`Bash`) or "REQUEST" with what the tool would act on.
+/// "TOOL" in an amber-bordered field box, then "COMMAND" (`Bash`) or "REQUEST" with what the tool would act on.
 private struct PermissionFacts: View {
     let tool: String?
     let summary: String?
@@ -92,19 +85,20 @@ private struct PermissionFacts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
             if let tool {
-                DetailFact(label: Copy.factTool, scale: scale) { CommandBox(text: tool, scale: scale) }
+                DetailFact(label: Copy.factTool, text: tool, tint: Theme.Palette.waiting, scale: scale)
             }
             if let summary {
-                DetailFact(label: Copy.requestSummaryLabel(tool: tool), scale: scale) {
-                    CommandBox(text: summary, lineLimit: Theme.Detail.commandLines, scale: scale)
-                }
+                DetailFact(
+                    label: Copy.requestSummaryLabel(tool: tool), text: summary, tint: Theme.Palette.waiting,
+                    lineLimit: Theme.Detail.commandLines, scale: scale
+                )
             }
         }
     }
 }
 
-/// "ERROR": the category of the API error that ended the turn ("Unknown error" without one), then its details when
-/// Claude gave them.
+/// "ERROR": the category of the API error that ended the turn ("Unknown error" without one) in a coral-bordered field
+/// box, then its details when Claude gave them.
 struct FailureFact: View {
     let kind: StopFailureKind?
     let details: String?
@@ -112,11 +106,13 @@ struct FailureFact: View {
 
     var body: some View {
         DetailFact(label: Copy.factError, scale: scale) {
-            VStack(alignment: .leading, spacing: Theme.Detail.optionGap * scale) {
-                Text(Copy.stopFailure(kind ?? .unknown))
-                    .foregroundStyle(Theme.Palette.error)
+            VStack(alignment: .leading, spacing: Theme.Detail.factLabelGap * scale) {
+                FieldBox(
+                    text: Copy.stopFailure(kind ?? .unknown), tint: Theme.Palette.error, textColor: Theme.Palette.error,
+                    scale: scale
+                )
                 if let details {
-                    Text(details).truncationMode(.tail)
+                    DetailProse(text: details, lineLimit: Theme.Detail.factLines, scale: scale)
                 }
             }
         }

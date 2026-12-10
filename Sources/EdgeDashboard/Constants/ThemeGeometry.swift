@@ -12,12 +12,16 @@ extension Theme {
 
         // Section label: luminous dash, then mono text.
 
-        // Bottom strip, inside the bottom padding: event ticker and status note (import / stale data).
-        static let tickerHeight: CGFloat = 20
+        // Ticker bar along the bottom, edge to edge: event ticker, status note (import / failed ingestion) and the
+        // sync indicator. The mockup's footer: 11 px text and 4 px padding, × 1.3.
+        static let tickerBarHeight: CGFloat = 31.2
+        /// Between the zones and the ticker bar.
+        static let footerGap: CGFloat = 10.4
+        /// The ticker line's own height inside the bar.
+        static let tickerHeight: CGFloat = 22
         /// Copies of the ticker line laid end to end in the `--render-preview` snapshots, enough for the widest
         /// one. The live ticker renders one copy and repeats it as needed (`StripTiling`).
         static let tickerSnapshotCopies = 8
-        static let footerInset: CGFloat = 10
     }
 
     /// Glass panels (`.glassPanel`): border, gradient fill, glow, corner brackets.

@@ -1,80 +1,134 @@
 import SwiftUI
 
 extension ButtonStyle where Self == HUDButtonStyle {
-    /// Thin-bordered glass button of the top bar: uppercase mono label, brighter fill while pressed.
+    /// The console button of the top bar: rounded surface, thin border, uppercase Space Grotesk label.
     static var hud: HUDButtonStyle { HUDButtonStyle() }
 
-    /// A HUD button that shows a mode: lit while `isActive` (STATISTICS while the detail shows the statistics).
-    static func hud(isActive: Bool) -> HUDButtonStyle { HUDButtonStyle(isActive: isActive) }
+    /// A button that shows a mode: pressed while `isActive` (STATISTICS while the detail shows the statistics).
+    static func hud(isActive: Bool) -> HUDButtonStyle { HUDButtonStyle(tone: isActive ? .active : .plain) }
 
-    /// A slimmer HUD button that fits a section label's line (the detail header's controls).
-    static var hudCompact: HUDButtonStyle { HUDButtonStyle(isCompact: true) }
+    /// An icon-only button, as wide as it is tall (⚙).
+    static var hudSquare: HUDButtonStyle { HUDButtonStyle(size: .square) }
+
+    /// A slimmer button that fits a section label's line (the detail header's controls).
+    static var hudCompact: HUDButtonStyle { HUDButtonStyle(size: .compact) }
 
     /// `hudCompact` in amber while `isAlerting` (SHOW MOST URGENT while a request is unseen).
-    static func hudCompact(isAlerting: Bool) -> HUDButtonStyle { HUDButtonStyle(isCompact: true, isAlerting: isAlerting) }
+    static func hudCompact(isAlerting: Bool) -> HUDButtonStyle {
+        HUDButtonStyle(size: .compact, tone: isAlerting ? .alerting : .plain)
+    }
+
+    /// The detail's main action at the bottom, full width with a working-colour border ("OPEN SESSION · Terminal").
+    static var hudAction: HUDButtonStyle { HUDButtonStyle(size: .fullWidth, tone: .action) }
+}
+
+/// How much room a console button takes.
+enum HUDButtonSize {
+    case regular, compact, square, fullWidth
+}
+
+/// What a console button says about itself: nothing, the mode shown, an alert, the panel's main action.
+enum HUDButtonTone {
+    case plain, active, alerting, action
 }
 
 struct HUDButtonStyle: ButtonStyle {
-    var isActive = false
-    var isCompact = false
-    var isAlerting = false
+    var size = HUDButtonSize.regular
+    var tone = HUDButtonTone.plain
 
     func makeBody(configuration: Configuration) -> some View {
-        HUDButtonFace(
-            label: configuration.label, isPressed: configuration.isPressed, isActive: isActive, isCompact: isCompact,
-            isAlerting: isAlerting
-        )
+        HUDButtonFace(label: configuration.label, isPressed: configuration.isPressed, size: size, tone: tone)
     }
 }
 
-/// The HUD look of a button or menu label; `scale` comes from `\.hudScale`.
+/// The console look of a button or menu label; `scale` comes from `\.hudScale`.
 struct HUDButtonFace<Label: View>: View {
     let label: Label
     var isPressed = false
-    var isActive = false
-    var isCompact = false
-    var isAlerting = false
+    var size = HUDButtonSize.regular
+    var tone = HUDButtonTone.plain
     @Environment(\.hudScale) private var scale
     @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
-        let shape = Rectangle()
+        let shape = RoundedRectangle(cornerRadius: Theme.HUDButton.radius * scale, style: .continuous)
         label
-            .hudMono(Theme.FontSize.hudButton, tracking: Theme.Tracking.hudButton, scale: scale)
+            .font(.hudDisplay(size: fontSize, scale: scale, weight: .medium))
+            .tracking(Theme.tracking(Theme.HUDButton.tracking, size: fontSize, scale: scale))
             .textCase(.uppercase)
             .lineLimit(1)
             .foregroundStyle(textColor)
-            .padding(.horizontal, Theme.HUDButton.paddingH * scale)
-            .padding(.vertical, (isCompact ? Theme.HUDButton.compactPaddingV : Theme.HUDButton.paddingV) * scale)
-            .background(shape.fill(tint.opacity(fillOpacity)))
+            .padding(.horizontal, paddingH * scale)
+            .padding(.vertical, paddingV * scale)
+            .frame(maxWidth: size == .fullWidth ? .infinity : nil)
+            .background {
+                ZStack {
+                    shape.fill(Theme.Palette.cardFollowedBase.opacity(surfaceOpacity))
+                    shape.fill(accent.opacity(fillOpacity))
+                }
+            }
             .overlay(shape.strokeBorder(
-                tint.opacity(isEmphasized ? Theme.Glass.highContrastBorderOpacity : Theme.HUDButton.borderOpacity),
+                border,
                 lineWidth: (increaseContrast ? Theme.Glass.highContrastBorderWidth : Theme.HUDButton.borderWidth) * scale
             ))
-            .shadow(color: glowColor, radius: (isAlerting ? Theme.HUDButton.alertGlow : Theme.HUDButton.activeGlow) * scale)
+            .shadow(color: glowColor, radius: Theme.HUDButton.alertGlow * scale)
             .contentShape(shape)
-            .fixedSize()
+            .fixedSize(horizontal: size != .fullWidth, vertical: true)
     }
 
-    /// Cyan, amber while alerting.
-    private var tint: Color { isAlerting ? Theme.Palette.waiting : Theme.Palette.cyan }
+    private var paddingH: CGFloat {
+        switch size {
+        case .regular, .compact, .fullWidth: Theme.HUDButton.paddingH
+        case .square: Theme.HUDButton.paddingV
+        }
+    }
 
-    private var isEmphasized: Bool { increaseContrast || isActive || isAlerting }
+    private var fontSize: CGFloat {
+        size == .compact ? Theme.HUDButton.compactFont : Theme.HUDButton.font
+    }
+
+    private var paddingV: CGFloat {
+        size == .compact ? Theme.HUDButton.compactPaddingV : Theme.HUDButton.paddingV
+    }
+
+    /// Working colour for the mode and the action, amber for the alert.
+    private var accent: Color { tone == .alerting ? Theme.Palette.waiting : Theme.Palette.working }
 
     private var textColor: Color {
-        if isAlerting { return Theme.Palette.waiting }
-        return increaseContrast || isActive ? Theme.Palette.textPrimary : Theme.Palette.ice
+        switch tone {
+        case .plain, .action: Theme.Palette.textPrimary
+        case .active: Theme.Palette.working
+        case .alerting: Theme.Palette.waiting
+        }
     }
 
-    private var glowColor: Color {
-        if isAlerting { return Theme.Palette.hotGlow }
-        return isActive ? Theme.Palette.labelGlow : .clear
+    private var border: Color {
+        switch tone {
+        case .plain:
+            increaseContrast
+                ? Theme.Palette.borderBase.opacity(Theme.Component.highContrastBorderOpacity)
+                : Theme.Palette.borderBase.opacity(Theme.HUDButton.borderOpacity)
+        case .active, .action:
+            accent.opacity(increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.HUDButton.accentBorderOpacity)
+        case .alerting:
+            accent
+        }
+    }
+
+    private var surfaceOpacity: Double {
+        tone == .action ? Theme.HUDButton.actionSurfaceOpacity : Theme.HUDButton.surfaceOpacity
     }
 
     private var fillOpacity: Double {
         if isPressed { return Theme.HUDButton.pressedFillOpacity }
-        return isActive ? Theme.HUDButton.activeFillOpacity : Theme.HUDButton.fillOpacity
+        switch tone {
+        case .plain, .action: return 0
+        case .active: return Theme.HUDButton.activeFillOpacity
+        case .alerting: return Theme.HUDButton.alertFillOpacity
+        }
     }
+
+    private var glowColor: Color { tone == .alerting ? Theme.Palette.hotGlow : .clear }
 }
 
 extension EnvironmentValues {

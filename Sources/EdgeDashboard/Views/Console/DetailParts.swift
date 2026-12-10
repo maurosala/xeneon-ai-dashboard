@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// The selected session's title in DIN (white for a request), with its provider tag.
+/// The selected session's title in Space Grotesk, with its provider tag at the right.
 struct DetailTitle: View {
     let session: SessionSnapshot
     let scale: CGFloat
@@ -10,17 +10,18 @@ struct DetailTitle: View {
         HStack(alignment: .center, spacing: Theme.Detail.headerGap * scale) {
             Text(session.title)
                 .hudDisplay(Theme.Detail.titleFont, tracking: Theme.Detail.titleTracking, scale: scale)
-                .foregroundStyle(session.state.statusKind.isRequest ? Theme.Palette.hotTitle : Theme.Palette.textPrimary)
-                .shadow(color: Theme.Palette.labelGlow, radius: Theme.Detail.titleGlow * scale)
+                .foregroundStyle(Theme.Palette.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            Spacer(minLength: 0)
             ProviderTag(provider: session.provider, scale: scale)
         }
     }
 }
 
-/// "WAITING FOR APPROVAL" and "6M" in the state's colour, plus "PROCESS ENDED" / "STALE DATA". A request reads
-/// "NEEDS YOU · WAITING FOR APPROVAL". When one line does not fit, the time and the tags go under the state.
+/// The state as a pill ("WAITING FOR APPROVAL", a request "NEEDS YOU · WAITING FOR APPROVAL") with "6M" in the
+/// state's colour, plus "PROCESS ENDED" / "STALE DATA". When one line does not fit, the time and the tags go under
+/// the pill.
 struct DetailStateLine: View {
     let session: SessionSnapshot
     let now: Date
@@ -29,37 +30,32 @@ struct DetailStateLine: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Detail.headerGap * scale) {
-                state
+                pill
                 timeAndTags
             }
             VStack(alignment: .leading, spacing: Theme.Size.textLineGap * scale) {
-                state
-                // Under the state's text, past the diamond.
+                pill
                 HStack(spacing: Theme.Detail.headerGap * scale) { timeAndTags }
-                    .padding(.leading, (Theme.Row.diamond + Theme.Detail.headerGap) * scale)
             }
         }
     }
 
     private var kind: SessionStatusKind { session.state.statusKind }
 
-    private var state: some View {
-        HStack(spacing: Theme.Detail.headerGap * scale) {
-            StateDiamond(kind: kind, scale: scale)
-            StateText(
-                kind: kind, text: kind.isRequest ? Copy.detailRequestState(kind) : nil, size: Theme.Detail.stateFont,
-                tracking: Theme.Detail.stateTracking, scale: scale
-            )
-        }
+    private var pill: some View {
+        StatusPill(
+            text: kind.isRequest ? Copy.detailRequestState(kind) : Copy.sessionState(kind),
+            color: Theme.Palette.sessionState(kind), isProminent: kind.isRequest, scale: scale
+        )
     }
 
     @ViewBuilder
     private var timeAndTags: some View {
         Text(Copy.timeInState(session.timeInState(now: now)))
-            .hudMono(Theme.Detail.stateFont, tracking: Theme.Detail.stateTracking, scale: scale)
+            .hudMono(Theme.Detail.ageFont, tracking: Theme.Detail.ageTracking, scale: scale)
             .textCase(.uppercase)
             .monospacedDigit()
-            .foregroundStyle(kind.isRequest ? Theme.Palette.waiting : Theme.Palette.textMuted)
+            .foregroundStyle(Theme.Palette.sessionState(kind))
             .lineLimit(1)
             .fixedSize()
         if session.hasEndedProcess { OutlinedTag(text: Copy.processEnded, scale: scale) }
@@ -67,7 +63,8 @@ struct DetailStateLine: View {
     }
 }
 
-/// A labelled fact: "FOLDER" above "~/dev/worker.zero-parser". Long values keep their ends (middle truncation).
+/// A labelled fact: "FOLDER" in bold mono over its value. The convenience initialisers put a technical value in a
+/// `FieldBox` (long values keep their ends: middle truncation) and long text (a reason, a question) in Ubuntu.
 struct DetailFact<Value: View>: View {
     let label: String
     let scale: CGFloat
@@ -77,11 +74,55 @@ struct DetailFact<Value: View>: View {
         VStack(alignment: .leading, spacing: Theme.Detail.factLabelGap * scale) {
             DetailFactLabel(text: label, scale: scale)
             value
-                .hudMono(Theme.Detail.factValueFont, tracking: Theme.Detail.factValueTracking, scale: scale)
-                .foregroundStyle(Theme.Palette.textPrimary)
-                .lineLimit(Theme.Detail.factLines)
-                .truncationMode(.middle)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension DetailFact where Value == DetailField {
+    /// A technical value in a `FieldBox`, amber-bordered for a request's tool and command (`tint`).
+    init(label: String, text: String, tint: Color? = nil, lineLimit: Int = Theme.Detail.factLines, scale: CGFloat) {
+        self.init(label: label, scale: scale) {
+            DetailField(text: text, tint: tint, lineLimit: lineLimit, scale: scale)
+        }
+    }
+}
+
+extension DetailFact where Value == DetailProse {
+    /// Long text in Ubuntu: a reason, a question, a plan, a message.
+    init(label: String, prose: String, lineLimit: Int? = nil, scale: CGFloat) {
+        self.init(label: label, scale: scale) { DetailProse(text: prose, lineLimit: lineLimit, scale: scale) }
+    }
+}
+
+/// A fact's value in a `FieldBox`, at most `lineLimit` lines, cut in the middle.
+struct DetailField: View {
+    let text: String
+    var tint: Color?
+    var lineLimit = Theme.Detail.factLines
+    let scale: CGFloat
+
+    var body: some View {
+        FieldBox(text: text, tint: tint, scale: scale)
+            .lineLimit(lineLimit)
+            .truncationMode(.middle)
+    }
+}
+
+/// Long text of the detail in Ubuntu (reason, question, option, plan, message), cut at the tail past `lineLimit`.
+struct DetailProse: View {
+    let text: String
+    var lineLimit: Int?
+    var color = Theme.Palette.textPrimary
+    let scale: CGFloat
+
+    var body: some View {
+        Text(text)
+            .font(.consoleBody(size: Theme.Detail.bodyFont, scale: scale))
+            .foregroundStyle(color)
+            .lineLimit(lineLimit)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -94,20 +135,39 @@ struct DetailFactLabel: View {
 
     var body: some View {
         Text(text)
-            .hudMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale)
+            .hudMono(Theme.Detail.factLabelFont, tracking: Theme.Detail.factLabelTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
     }
 }
 
-extension DetailFact where Value == Text {
-    init(label: String, text: String, scale: CGFloat) {
-        self.init(label: label, scale: scale) { Text(text) }
+/// The hairline between the detail's head (title and state), its facts and its action.
+struct DetailDivider: View {
+    let scale: CGFloat
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.Palette.borderBase.opacity(Theme.Detail.dividerOpacity))
+            .frame(height: Theme.Component.cardBorderWidth * scale)
     }
 }
 
-/// "OPEN SESSION · Terminal" ("READ ANSWER" on a ready answer) when the session's process runs under a known app
-/// (`ProcessAncestry`): brings that app forward. Nothing otherwise.
+/// A section of the detail on its own console card ("TECHNICAL ▸", "RECENT ACTIVITY").
+struct DetailSectionCard<Content: View>: View {
+    let scale: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content
+            .padding(.horizontal, Theme.Detail.sectionPaddingH * scale)
+            .padding(.vertical, Theme.Detail.sectionPaddingV * scale)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .consoleCard(scale: scale)
+    }
+}
+
+/// "OPEN SESSION · Terminal" ("READ ANSWER" on a ready answer), full width under a divider, when the session's process
+/// runs under a known app (`ProcessAncestry`): brings that app forward. Nothing otherwise.
 struct OpenSessionButton: View {
     var title = Copy.openSession
     let pid: Int32?
@@ -116,39 +176,18 @@ struct OpenSessionButton: View {
 
     var body: some View {
         if let pid, let host = actions.hostApplication(pid) {
-            Button { host.activate() } label: {
-                HStack(spacing: Theme.HUDButton.iconGap * scale) {
-                    Image(systemName: Theme.Symbol.openInApp)
-                    Text(title)
-                    Text(Copy.middleDot)
-                    Text(host.name).textCase(nil)
+            VStack(spacing: Theme.Detail.sectionGap * scale) {
+                DetailDivider(scale: scale)
+                Button { host.activate() } label: {
+                    HStack(spacing: Theme.HUDButton.iconGap * scale) {
+                        Image(systemName: Theme.Symbol.openInApp)
+                        Text(title)
+                        Text(Copy.middleDot)
+                        Text(host.name).textCase(nil)
+                    }
                 }
+                .buttonStyle(.hudAction)
             }
-            .buttonStyle(.hud)
         }
-    }
-}
-
-/// A request's tool or command, in mono on a warm outlined strip (`lineLimit` lines at most, cut at the tail).
-struct CommandBox: View {
-    let text: String
-    var lineLimit: Int?
-    let scale: CGFloat
-
-    var body: some View {
-        Text(text)
-            .hudMono(Theme.Detail.commandFont, tracking: Theme.Detail.factValueTracking, scale: scale)
-            .foregroundStyle(Theme.Palette.hotTitle)
-            .lineLimit(lineLimit)
-            .truncationMode(.tail)
-            .padding(.horizontal, Theme.Detail.commandPaddingH * scale)
-            .padding(.vertical, Theme.Detail.commandPaddingV * scale)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.Palette.waiting.opacity(Theme.Detail.commandFillOpacity))
-            .overlay {
-                Rectangle().strokeBorder(
-                    Theme.Palette.waiting.opacity(Theme.Detail.commandBorderOpacity), lineWidth: Theme.Glass.borderWidth * scale
-                )
-            }
     }
 }

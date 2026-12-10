@@ -5,6 +5,8 @@ import DashboardCore
 enum Copy {
     static let statsTitle = "Tokens, last \(AppConstants.statsDays) days"
     static let today = "Today"
+    /// Under the token chart's first day: "-13D" for 14 days.
+    static func chartStart(days: Int) -> String { "-\(days - 1)d" }
     static let topProjects = "top"
     /// Marks an estimated value: "~42%" (spec §7b).
     static let approximatePrefix = "~"

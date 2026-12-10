@@ -1,7 +1,8 @@
 import SwiftUI
 import DashboardCore
 
-/// "TECHNICAL ▸" in a session's detail (design §4): the diagnostics, collapsed by default. Open, it shows the process
+/// "TECHNICAL ▸" in a session's detail (design §4), on its own console card: the diagnostics, collapsed by default.
+/// Open, it shows the process
 /// (pid and start) when known, the full folder path, the liveness and the session name when it differs from the
 /// title. A tap on the heading opens or closes it, saving the choice (`ConsolePreferencesKeys.technicalExpanded`)
 /// for every session and layout, like "Inactive and ended" and "Recent activity".
@@ -14,9 +15,11 @@ struct TechnicalSection: View {
     @Environment(\.stopsMotion) private var stopsMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
-            heading
-            if isExpanded { facts }
+        DetailSectionCard(scale: scale) {
+            VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
+                heading
+                if isExpanded { facts }
+            }
         }
     }
 

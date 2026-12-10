@@ -25,18 +25,12 @@ enum Theme {
         static let hotBracket = Color(hex: 0xFDE68A)
         /// Action text of a waiting row.
         static let hotText = Color(hex: 0xFEF3C7)
-        /// Project name of a waiting row.
-        static let hotTitle = Color.white
 
         // Text
         static let textPrimary = Color(hex: 0xDDE4E5)
         static let textMuted = Color(hex: 0xBBC9CD).opacity(Opacity.secondaryText)
         /// `textMuted` under "Aumenta contrasto".
         static let textMutedHighContrast = Color(hex: 0xDDE4E5).opacity(Opacity.secondaryTextHighContrast)
-        /// Section labels and the counts beside them.
-        static let label = cyan
-        static let labelGlow = cyan.opacity(Opacity.labelGlow)
-        static let ticker = cyan.opacity(Opacity.ticker)
 
         // HUD pieces
         static let gridLine = Color(hex: 0x3C494C).opacity(Opacity.gridLine)
@@ -46,8 +40,6 @@ enum Theme {
         /// Horizontal guides of the token chart: the background grid's line color, so they read as part of it.
         static let chartGuide = gridLine
         static let chartBaseline = cyan.opacity(Opacity.chartBaseline)
-        /// Top of today's Claude bar.
-        static let todayBarTop = Color.white
 
         // Meaning
         /// Provider colours (Mauro's choice): Claude's brand orange, Codex violet, Antigravity Google blue.
@@ -56,7 +48,7 @@ enum Theme {
         static let antigravity = Color(hex: 0x38BDF8)
         /// Opaque panel surface under "Riduci trasparenza" (design token "Superficie pannelli").
         static let panelSolid = Color(hex: 0x1A2122)
-        /// The top bar's discreet degraded-data note: cool, never warm (amber is for "waiting", coral for errors).
+        /// A session's STALE DATA tag: cool, never warm (amber is for "waiting", coral for errors).
         static let staleNote = ice
         static let working = cyan
         static let waiting = hot
@@ -87,9 +79,7 @@ enum Theme {
     enum Opacity {
         static let secondaryText = 1.0
         static let secondaryTextHighContrast = 1.0
-        static let labelGlow = 0.35
         static let hotGlow = 0.55
-        static let ticker = 0.45
         static let gridLine = 0.14
         static let cardSurface = 0.6
         static let cardFollowed = 0.78
@@ -103,13 +93,6 @@ enum Theme {
         static let secondaryHighContrast = 0.8
         static let weekTrack = 0.18
         static let chartBaseline = 0.35
-        static let barGlow = 0.35
-        /// Bar gradients, bottom to top.
-        static let claudeBarBottom = 0.25
-        static let claudeBarTop = 0.85
-        static let codexBarBottom = 0.35
-        static let codexBarTop = 0.9
-        static let todayBarBottom = 0.5
     }
 
     enum Weight {
@@ -137,41 +120,23 @@ enum Theme {
 
     enum FontSize {
         static let label: CGFloat = 15
-        static let ticker: CGFloat = 13
+        /// The ticker and the sync indicator: Space Mono at 11 × 1.3.
+        static let ticker: CGFloat = 14.3
         // Limit gauges
         /// Percentage in a regular ring; a compact ring shrinks it with the ring.
         static let ringValue: CGFloat = 54
         static let ringUnit: CGFloat = 13
-        // Top bar
-        static let macName: CGFloat = 24
-        static let topBarCount: CGFloat = 16
-        static let staleNote: CGFloat = 14
-        static let hudButton: CGFloat = 14
+        /// A notice in a zone ("No provider selected").
         static let action: CGFloat = 19
-        // Statistics
-        static let legend: CGFloat = 14
-        static let chartDay: CGFloat = 12
-        static let todayLabel: CGFloat = 15
-        static let todayValue: CGFloat = 48
-        static let topProject: CGFloat = 21
     }
 
     /// Letter spacing of uppercase mono text, as a fraction of its size (em).
     enum Tracking {
         static let label: CGFloat = 0.32
-        static let ticker: CGFloat = 0.3
+        static let ticker: CGFloat = 0.02
         static let ringValue: CGFloat = 0.02
         static let ringUnit: CGFloat = 0.3
-        static let macName: CGFloat = 0.14
-        static let topBarCount: CGFloat = 0.2
-        static let staleNote: CGFloat = 0.16
-        static let hudButton: CGFloat = 0.22
         static let action: CGFloat = 0.04
-        static let legend: CGFloat = 0.25
-        static let chartDay: CGFloat = 0.25
-        static let todayLabel: CGFloat = 0.2
-        static let todayValue: CGFloat = 0.04
-        static let topProject: CGFloat = 0.05
     }
 
     /// Column proportions of the layouts (fractions of the content width or height).

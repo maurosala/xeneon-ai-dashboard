@@ -1,32 +1,6 @@
 import SwiftUI
 import DashboardCore
 
-/// Session state as a diamond in its colour: filled and glowing while something happens (request, work, ready
-/// answer, error), an outline when idle or not updated.
-struct StateDiamond: View {
-    let kind: SessionStatusKind
-    let scale: CGFloat
-
-    var body: some View {
-        let color = Theme.Palette.sessionState(kind)
-        Group {
-            switch kind {
-            case .awaitingAnswer, .awaitingApproval:
-                Diamond().fill(color).shadow(color: color, radius: Theme.Row.waitingGlow * scale)
-            case .working:
-                Diamond().fill(color).shadow(color: color, radius: Theme.Row.workingGlow * scale)
-            case .ready:
-                Diamond().fill(color).shadow(color: color, radius: Theme.SessionLine.readyGlow * scale)
-            case .failed:
-                Diamond().fill(color).shadow(color: color, radius: Theme.SessionLine.errorGlow * scale)
-            case .idle, .unknown:
-                Diamond().strokeBorder(color, lineWidth: Theme.Row.idleDiamondBorder * scale)
-            }
-        }
-        .frame(width: Theme.Row.diamond * scale, height: Theme.Row.diamond * scale)
-    }
-}
-
 /// "WAITING FOR APPROVAL": the state, always written, in its colour; `text` replaces the state's name.
 struct StateText: View {
     let kind: SessionStatusKind

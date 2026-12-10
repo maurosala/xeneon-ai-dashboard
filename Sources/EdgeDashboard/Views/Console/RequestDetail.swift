@@ -1,10 +1,10 @@
 import SwiftUI
 import DashboardCore
 
-/// A session waiting for the user: project and agent, the state and how long it has waited, the reason, the request
-/// itself when the Claude relay sent it (`RequestTextFacts`), else the tool when the hook gave one, else where to find
-/// the content, then the folder and "OPEN SESSION". The facts scroll when they overflow. No approve or answer
-/// controls: the dashboard only observes.
+/// A session waiting for the user: the title with its provider tag, the state pill with how long it has waited, then
+/// under a divider the reason, the request itself when the Claude relay sent it (`RequestTextFacts`), else the tool
+/// when the hook gave one, else where to find the content, then the folder; "OPEN SESSION" at the bottom. The facts
+/// scroll when they overflow. No approve or answer controls: the dashboard only observes.
 struct RequestDetail: View {
     let session: SessionSnapshot
     /// The request text kept in memory (`DashboardState.requests`), if any.
@@ -17,10 +17,11 @@ struct RequestDetail: View {
         VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
             DetailTitle(session: session, scale: scale)
             DetailStateLine(session: session, now: now, scale: scale)
+            DetailDivider(scale: scale)
             ZoneScroll {
-                VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
+                VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
                     if case .waiting(let reason, _) = session.state {
-                        DetailFact(label: Copy.factReason, text: Copy.waitReason(reason), scale: scale)
+                        DetailFact(label: Copy.factReason, prose: Copy.waitReason(reason), scale: scale)
                     }
                     content
                     if let cwd = session.cwd { DetailFact(label: Copy.factFolder, text: cwd, scale: scale) }
@@ -36,12 +37,9 @@ struct RequestDetail: View {
         if let request {
             RequestTextFacts(text: request, fallbackTool: session.requestTool, scale: scale)
         } else if let tool = session.requestTool {
-            DetailFact(label: Copy.factTool, scale: scale) { CommandBox(text: tool, scale: scale) }
+            DetailFact(label: Copy.factTool, text: tool, tint: Theme.Palette.waiting, scale: scale)
         } else {
-            Text(Copy.contentInSourceApp)
-                .hudMono(Theme.Detail.factValueFont, tracking: Theme.Detail.factValueTracking, scale: scale)
-                .foregroundStyle(Theme.Palette.hotText)
-                .fixedSize(horizontal: false, vertical: true)
+            DetailProse(text: Copy.contentInSourceApp, color: Theme.Palette.hotText, scale: scale)
         }
     }
 }

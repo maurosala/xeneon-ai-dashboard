@@ -3,37 +3,50 @@ import SwiftUI
 /// Base sizes of the console top bar, HUD buttons and quota cards, for the 2560×720 strip at scale 1; views
 /// multiply them by `LayoutMetrics.scale`.
 extension Theme {
+    /// The strip along the top, edge to edge on the bar colour (the mockup's header, CSS px × 1.3).
     enum TopBar {
         static let height: CGFloat = 50
         /// Between the bar and the zones below it.
         static let gap: CGFloat = 18
-        static let itemGap: CGFloat = 32
-        static let buttonGap: CGFloat = 12
-        static let symbolGap: CGFloat = 8
-        static let dividerHeight: CGFloat = 1
-        static let dividerOpacity = 0.35
-        static let nameGlow: CGFloat = 6
-        static let countGlow: CGFloat = 5
-        /// The amber outline of NEEDS YOU while a request is unseen: just outside the count, layout unchanged.
-        static let alertOutlineInset: CGFloat = 6
+        /// Name ↔ pills ↔ controls.
+        static let itemGap: CGFloat = 26
+        /// Dot ↔ Mac name.
+        static let nameGap: CGFloat = 10.4
+        static let pillGap: CGFloat = 10.4
+        static let buttonGap: CGFloat = 10.4
+        /// The Mac's name: Space Grotesk at the mockup's 18 × 1.3.
+        static let nameFont: CGFloat = 23.4
+        static let nameTracking: CGFloat = -0.01
+        /// The amber capsule around NEEDS YOU while a request is unseen: just outside the pill, layout unchanged.
+        static let alertOutlineInset: CGFloat = 4
         static let alertOutlineWidth: CGFloat = 1.5
         static let alertGlow: CGFloat = 8
     }
 
+    /// The mockup's console buttons (top bar, detail header, OPEN SESSION): rounded surface and border, label in
+    /// Space Grotesk at 13 × 1.3.
     enum HUDButton {
-        static let paddingH: CGFloat = 16
-        static let paddingV: CGFloat = 8
-        /// `.hudCompact`: as tall as a section label.
+        static let paddingH: CGFloat = 20.8
+        static let paddingV: CGFloat = 7.8
+        /// `.hudCompact`: as tall as a section label, so the detail header keeps the zones' line.
         static let compactPaddingV: CGFloat = 1
-        static let iconGap: CGFloat = 8
-        static let fillOpacity = 0.08
-        static let pressedFillOpacity = 0.24
-        /// A button showing the current mode (STATISTICS while the statistics are shown).
-        static let activeFillOpacity = 0.2
-        static let activeGlow: CGFloat = 8
-        /// An alerting button (SHOW MOST URGENT while a request is unseen): amber border, text and glow.
+        static let compactFont: CGFloat = 14.3
+        static let radius: CGFloat = 10.4
+        static let font: CGFloat = 16.9
+        static let tracking: CGFloat = 0.03
+        static let iconGap: CGFloat = 6.5
+        static let iconSize: CGFloat = 18.2
+        /// The surface (`#242B2D`) of a button and of the detail's main action.
+        static let surfaceOpacity = 0.7
+        static let actionSurfaceOpacity = 0.85
+        static let borderOpacity = 0.6
+        /// STATISTICS pressed and OPEN SESSION: the working colour's border and fill.
+        static let accentBorderOpacity = 0.5
+        static let activeFillOpacity = 0.1
+        static let pressedFillOpacity = 0.2
+        /// An alerting button (SHOW MOST URGENT while a request is unseen): amber border, text, fill and glow.
+        static let alertFillOpacity = 0.15
         static let alertGlow: CGFloat = 8
-        static let borderOpacity = 0.5
         static let borderWidth: CGFloat = 1
     }
 
@@ -149,7 +162,7 @@ extension Theme {
         /// The time column fits "14:05", so the tags line up; "YESTERDAY 23:59" pushes its own row.
         static let timeMinWidth: CGFloat = 56
         /// The provider column fits the "ANTIGRAVITY" tag, so the titles line up.
-        static let providerMinWidth: CGFloat = 120
+        static let providerMinWidth: CGFloat = 136
         /// Longest a title may grow before truncating, as a share of the row.
         static let titleMaxShare: CGFloat = 0.32
     }

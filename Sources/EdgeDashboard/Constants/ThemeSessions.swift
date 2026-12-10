@@ -34,8 +34,6 @@ extension Theme {
         static let tagPaddingH: CGFloat = 8
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1
-        static let readyGlow: CGFloat = 6
-        static let errorGlow: CGFloat = 5
         /// Room around the list for the glows that reach outside the cards (followed card, waiting border): the scroll
         /// would clip them.
         static let glowInset: CGFloat = 26
@@ -55,31 +53,36 @@ extension Theme {
         static let newTagPaddingV: CGFloat = 3.9
     }
 
-    /// The detail zone: header, then one glass panel with the selected session, the statistics or the empty state.
+    /// The detail zone: header, then one console card with the selected session, the statistics or the empty state
+    /// (the mockup's detail card, CSS px × 1.3).
     enum Detail {
         static let paddingH: CGFloat = 26
-        static let paddingV: CGFloat = 22
-        static let sectionGap: CGFloat = 18
-        static let factGap: CGFloat = 12
-        static let factLabelGap: CGFloat = 4
-        static let headerGap: CGFloat = 16
-        static let titleFont: CGFloat = 34
-        static let titleTracking: CGFloat = 0.06
-        static let stateFont: CGFloat = 18
-        static let stateTracking: CGFloat = 0.14
-        static let factLabelFont: CGFloat = 12
-        static let factLabelTracking: CGFloat = 0.24
-        static let factValueFont: CGFloat = 18
-        static let factValueTracking: CGFloat = 0.02
-        static let commandFont: CGFloat = 20
-        static let commandPaddingH: CGFloat = 16
-        static let commandPaddingV: CGFloat = 12
-        static let commandBorderOpacity = 0.6
-        static let commandFillOpacity = 0.1
-        /// "AUTO · SUPERVISING".
-        static let supervisionFont: CGFloat = 13
-        static let supervisionTracking: CGFloat = 0.12
-        static let titleGlow: CGFloat = 6
+        static let paddingV: CGFloat = 26
+        static let sectionGap: CGFloat = 15.6
+        static let factGap: CGFloat = 10.4
+        static let factLabelGap: CGFloat = 5.2
+        static let headerGap: CGFloat = 10.4
+        /// Between the overview's count pills.
+        static let pillGap: CGFloat = 10.4
+        /// The title: Space Grotesk at the mockup's 18 × 1.3.
+        static let titleFont: CGFloat = 23.4
+        static let titleTracking: CGFloat = 0
+        /// "AUTO · SUPERVISING" in the header: Space Mono at 11 × 1.3.
+        static let supervisionFont: CGFloat = 14.3
+        static let supervisionTracking: CGFloat = 0.02
+        /// "6M" after the state pill.
+        static let ageFont: CGFloat = 14.3
+        static let ageTracking: CGFloat = 0.02
+        /// Fact labels ("REASON", "FOLDER") and section headings: bold Space Mono at 11 × 1.3.
+        static let factLabelFont: CGFloat = 14.3
+        static let factLabelTracking: CGFloat = 0.055
+        /// Long text (reason, question, plan): Ubuntu at 14 × 1.3.
+        static let bodyFont: CGFloat = 18.2
+        /// The hairlines between the head, the facts and the action.
+        static let dividerOpacity = 0.3
+        /// TECHNICAL and RECENT ACTIVITY on their own cards.
+        static let sectionPaddingH: CGFloat = 15.6
+        static let sectionPaddingV: CGFloat = 10.4
         static let factLines = 3
         /// The panel over the sessions (medium layout): its shadow on what it covers.
         static let overlayShadow: CGFloat = 24

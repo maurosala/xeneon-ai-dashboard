@@ -1,8 +1,9 @@
 import SwiftUI
 import DashboardCore
 
-/// STATISTICS (lit while the detail shows the statistics), ⚙ and the window-mode menu of the top bar. The menu holds the same items as the menu bar's
-/// "Window" section (`WindowModeItems`). Compact: symbols only.
+/// STATISTICS (pressed while the detail shows the statistics), ⚙ and the window-mode menu of the top bar, as the
+/// mockup's console buttons. The menu holds the same items as the menu bar's "Window" section (`WindowModeItems`).
+/// Compact: symbols only.
 struct TopBarControls: View {
     let actions: ConsoleActions
     let isCompact: Bool
@@ -19,12 +20,12 @@ struct TopBarControls: View {
             .buttonStyle(.hud(isActive: isStatisticsActive))
             .accessibilityAddTraits(isStatisticsActive ? .isSelected : [])
             Button { actions.showSettings { openSettings() } } label: {
-                Image(systemName: Theme.Symbol.settings)
+                HUDSymbol(name: Theme.Symbol.settings)
             }
+            .buttonStyle(.hudSquare)
             .accessibilityLabel(Copy.settingsButton)
             windowMenu
         }
-        .buttonStyle(.hud)
     }
 
     private var windowMenu: some View {
@@ -35,13 +36,14 @@ struct TopBarControls: View {
             HUDLabel(title: Copy.windowMode(current), symbol: Theme.Symbol.windowMode(current), showsTitle: !isCompact)
         }
         .menuStyle(.button)
+        .buttonStyle(.hud)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(Copy.windowSetting)
     }
 }
 
-/// Symbol and title of a HUD control, the title dropped when compact.
+/// Symbol and title of a console button, the title dropped when compact.
 private struct HUDLabel: View {
     let title: String
     let symbol: String
@@ -50,8 +52,19 @@ private struct HUDLabel: View {
 
     var body: some View {
         HStack(spacing: Theme.HUDButton.iconGap * scale) {
-            Image(systemName: symbol)
+            HUDSymbol(name: symbol)
             if showsTitle { Text(title) }
         }
+    }
+}
+
+/// A button's SF Symbol at the mockup's icon size.
+private struct HUDSymbol: View {
+    let name: String
+    @Environment(\.hudScale) private var scale
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: Theme.HUDButton.iconSize * scale))
     }
 }

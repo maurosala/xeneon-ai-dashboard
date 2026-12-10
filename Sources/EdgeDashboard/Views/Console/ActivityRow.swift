@@ -78,9 +78,9 @@ struct PinnableActivityRow: View {
     }
 }
 
-/// "RECENT ACTIVITY" in the detail (design §4): the latest `AppConstants.detailRecentEventCount` events, newest first,
-/// "No activity yet" without any. The overview's rows name their session and pin it on tap (`namesSessions`); a
-/// session's own rows are the time and the phrase.
+/// "RECENT ACTIVITY" in the detail (design §4), on its own console card: the latest
+/// `AppConstants.detailRecentEventCount` events, newest first, "No activity yet" without any. The overview's rows name
+/// their session and pin it on tap (`namesSessions`); a session's own rows are the time and the phrase.
 struct DetailRecentActivity: View {
     let events: [ActivityEvent]
     /// The projected sessions, for the rows' titles and taps.
@@ -90,14 +90,20 @@ struct DetailRecentActivity: View {
     let actions: ConsoleActions
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         let byID = Dictionary(sessions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        DetailSectionCard(scale: scale) { rows(byID) }
+    }
+
+    private func rows(_ byID: [SessionSnapshot.ID: SessionSnapshot]) -> some View {
         VStack(alignment: .leading, spacing: Theme.Detail.factLabelGap * scale) {
             DetailFactLabel(text: Copy.recentActivity, scale: scale)
             if events.isEmpty {
                 Text(Copy.noActivity)
                     .hudMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
-                    .foregroundStyle(Theme.Palette.textMuted)
+                    .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
             }
             VStack(alignment: .leading, spacing: Theme.Activity.rowSpacing * scale) {
                 ForEach(events) { event in

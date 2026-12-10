@@ -12,11 +12,15 @@ extension Copy {
     static let unknownMac = "Mac"
     /// Accessibility label of the ⚙ button.
     static let settingsButton = "Settings"
-    /// Between the names of the providers with degraded data: "CLAUDE · CODEX STALE DATA".
+    /// Between the names of the providers with degraded data: "● STALE · CLAUDE · CODEX".
     static let providerListSeparator = " · "
-    /// The top bar's degraded-data note.
-    static func staleProviders(_ providers: [Provider]) -> String {
-        "\(providers.map(providerName).joined(separator: providerListSeparator)) stale data"
+    /// Before the ticker's sync indicator.
+    static let syncMarker = "●"
+    /// The ticker's sync indicator while no visible provider's data is degraded ("● SYNCED").
+    static let synced = "\(syncMarker) Synced"
+    /// The sync indicator naming the providers with degraded data (`StaleDataIndicator`): "● STALE · CLAUDE · CODEX".
+    static func syncStale(_ providers: [Provider]) -> String {
+        (["\(syncMarker) Stale"] + providers.map(providerName)).joined(separator: providerListSeparator)
     }
 
     // Quota cards

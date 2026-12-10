@@ -5,7 +5,8 @@ import DashboardCore
 /// (P2) its completion time and "READ ANSWER" (no preview of the answer); an error (P1) its category
 /// (`StopFailureKind`, with the details when the Claude relay sent them) and its time. Then, for all of them, this
 /// session's tokens of today when it has some, its RECENT ACTIVITY and the collapsed TECHNICAL section (process,
-/// folder, liveness). The middle scrolls when it overflows; "OPEN SESSION" stays at the bottom.
+/// folder, liveness), each on its own card. Title and state pill on top, the facts under a divider; the middle
+/// scrolls when it overflows; "OPEN SESSION" stays at the bottom.
 struct SessionDetail: View {
     let session: SessionSnapshot
     /// Projected (`VisibleProjection`): the request texts, the tokens of today and the Activity Stream.
@@ -18,6 +19,7 @@ struct SessionDetail: View {
         VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
             DetailTitle(session: session, scale: scale)
             DetailStateLine(session: session, now: now, scale: scale)
+            DetailDivider(scale: scale)
             ZoneScroll {
                 VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
                     VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {

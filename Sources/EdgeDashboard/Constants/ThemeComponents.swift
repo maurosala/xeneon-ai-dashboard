@@ -45,10 +45,17 @@ extension Theme {
         // Field box
         static let fieldFont: CGFloat = 17
         static let fieldRadius: CGFloat = 10.4
-        static let fieldPaddingH: CGFloat = 15.6
-        static let fieldPaddingV: CGFloat = 10.4
+        static let fieldPaddingH: CGFloat = 10.4
+        static let fieldPaddingV: CGFloat = 7.8
         static let fieldFillOpacity = 0.75
-        static let fieldTintBorderOpacity = 0.5
+        /// A tinted field's border (a request's tool and command in amber), as a share of the tint.
+        static let fieldTintBorderOpacity = 0.35
+
+        // Top bar and ticker bar
+        static let topBarOpacity = 0.85
+        static let tickerBarOpacity = 0.9
+        /// The hairline between a bar and the zones.
+        static let barDividerOpacity = 0.5
 
         // Sparkline
         static let sparklineLineWidth: CGFloat = 2
