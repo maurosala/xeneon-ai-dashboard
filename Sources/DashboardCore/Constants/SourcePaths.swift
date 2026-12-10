@@ -7,16 +7,19 @@ public struct SourcePaths: Sendable {
     public let dataDir: URL
     public let claudeSettings: URL
     public let codexHooks: URL
+    public let antigravityHooks: URL
 
     public init(
         claudeProjects: URL, codexSessions: URL, dataDir: URL,
-        claudeSettings: URL = SourcePaths.defaultClaudeSettings, codexHooks: URL = SourcePaths.defaultCodexHooks
+        claudeSettings: URL = SourcePaths.defaultClaudeSettings, codexHooks: URL = SourcePaths.defaultCodexHooks,
+        antigravityHooks: URL = SourcePaths.defaultAntigravityHooks
     ) {
         self.claudeProjects = claudeProjects
         self.codexSessions = codexSessions
         self.dataDir = dataDir
         self.claudeSettings = claudeSettings
         self.codexHooks = codexHooks
+        self.antigravityHooks = antigravityHooks
     }
 
     public var database: URL { dataDir.appendingPathComponent(AppConstants.databaseFileName) }
@@ -32,10 +35,16 @@ public struct SourcePaths: Sendable {
     public var codexHooksBackup: URL {
         URL(fileURLWithPath: codexHooks.path + ClaudeIntegrationKeys.settingsBackupSuffix)
     }
+    public var antigravityHooksBackup: URL {
+        URL(fileURLWithPath: antigravityHooks.path + ClaudeIntegrationKeys.settingsBackupSuffix)
+    }
 
     private static let home = FileManager.default.homeDirectoryForCurrentUser
     public static let defaultClaudeSettings = home.appendingPathComponent(".claude/settings.json")
     public static let defaultCodexHooks = codexHooks(environment: ProcessInfo.processInfo.environment)
+    public static let defaultAntigravityHooks = home
+        .appendingPathComponent(AntigravityHooksKeys.hooksDirectory, isDirectory: true)
+        .appendingPathComponent(AntigravityHooksKeys.hooksFileName)
 
     public static let standard = SourcePaths(
         claudeProjects: home.appendingPathComponent(".claude/projects", isDirectory: true),
@@ -44,18 +53,20 @@ public struct SourcePaths: Sendable {
     )
 
     /// `standard`, with the test-only overrides `EDGE_DASHBOARD_DATA_DIR`, `EDGE_DASHBOARD_CLAUDE_SETTINGS` and
-    /// `EDGE_DASHBOARD_CODEX_HOOKS`, and Codex's own `CODEX_HOME`. The only place these environment variables are read.
+    /// `EDGE_DASHBOARD_CODEX_HOOKS` and `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, and Codex's own `CODEX_HOME`. The only place these environment variables are read.
     public static func resolved(environment: [String: String] = ProcessInfo.processInfo.environment) -> SourcePaths {
         let base = standard
         let dataDir = nonEmpty(environment[ClaudeIntegrationKeys.dataDirEnvironmentKey]).map { URL(fileURLWithPath: $0, isDirectory: true) }
         let settings = nonEmpty(environment[ClaudeIntegrationKeys.claudeSettingsEnvironmentKey]).map { URL(fileURLWithPath: $0) }
         let codexHooks = nonEmpty(environment[CodexHooksKeys.hooksEnvironmentKey]).map { URL(fileURLWithPath: $0) }
+        let antigravityHooks = nonEmpty(environment[AntigravityHooksKeys.hooksEnvironmentKey]).map { URL(fileURLWithPath: $0) }
         return SourcePaths(
             claudeProjects: base.claudeProjects,
             codexSessions: base.codexSessions,
             dataDir: dataDir ?? base.dataDir,
             claudeSettings: settings ?? base.claudeSettings,
-            codexHooks: codexHooks ?? Self.codexHooks(environment: environment)
+            codexHooks: codexHooks ?? Self.codexHooks(environment: environment),
+            antigravityHooks: antigravityHooks ?? base.antigravityHooks
         )
     }
 

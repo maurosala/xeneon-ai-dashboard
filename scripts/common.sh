@@ -17,7 +17,8 @@ ICON_FILE="$REPO_ROOT/resources/$ICON_NAME.icns"
 APPS_DIR="${EDGE_DASHBOARD_APPS_DIR:-$HOME/Applications}"
 LAUNCH_AGENTS_DIR="${EDGE_DASHBOARD_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
 LOG_FILE="${EDGE_DASHBOARD_LOG_FILE:-$HOME/Library/Logs/EdgeDashboard.log}"
-# Letti anche dal CLI edge-dashboard-hook.
+# Letti anche dal CLI edge-dashboard-hook, che legge da solo anche EDGE_DASHBOARD_CODEX_HOOKS ed
+# EDGE_DASHBOARD_ANTIGRAVITY_HOOKS (i file hooks.json di Codex e di Antigravity): ereditati da questi script.
 SETTINGS_FILE="${EDGE_DASHBOARD_CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
 DATA_DIR="${EDGE_DASHBOARD_DATA_DIR:-$HOME/Library/Application Support/EdgeDashboard}"
 export EDGE_DASHBOARD_CLAUDE_SETTINGS="$SETTINGS_FILE"

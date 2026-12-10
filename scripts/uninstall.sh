@@ -28,19 +28,23 @@ else
     echo "Esegui scripts/build-app.sh e riprova, oppure ripristina il backup $SETTINGS_FILE.edge-dashboard.bak." >&2
 fi
 
-# 2. Hook di Codex: prima di rimuovere il binario, che altrimenti Codex continuerebbe a lanciare a ogni evento.
-# teardown mostra il diff e chiede conferma; con --dry-run lo mostra soltanto. Un errore non ferma la disinstallazione.
-if [ -n "$HOOK" ]; then
-    info "Rimozione degli hook di Codex"
-    teardown_args=(teardown --only codex)
-    [ "$DRY_RUN" -eq 1 ] && teardown_args+=(--dry-run)
-    if ! "$HOOK" "${teardown_args[@]}"; then
-        echo "Attenzione: hook di Codex non rimossi. Togli a mano da hooks.json di Codex le voci di $HOOK_NAME," >&2
-        echo "oppure ripristina il suo backup hooks.json.edge-dashboard.bak." >&2
+# 2. Hook di Codex e di Antigravity: prima di rimuovere il binario, che altrimenti gli agenti continuerebbero a lanciare
+# a ogni evento. teardown mostra il diff e chiede conferma; con --dry-run lo mostra soltanto. Un errore non ferma la
+# disinstallazione.
+for agent in codex antigravity; do
+    if [ -n "$HOOK" ]; then
+        info "Rimozione degli hook di $agent"
+        teardown_args=(teardown --only "$agent")
+        [ "$DRY_RUN" -eq 1 ] && teardown_args+=(--dry-run)
+        if ! "$HOOK" "${teardown_args[@]}"; then
+            echo "Attenzione: hook di $agent non rimossi. Togli a mano da hooks.json le voci di $HOOK_NAME," >&2
+            echo "oppure ripristina il suo backup hooks.json.edge-dashboard.bak." >&2
+        fi
+    else
+        echo "Attenzione: nessun binario $HOOK_NAME trovato, gli hook di $agent non sono stati rimossi." >&2
+        echo "Rilancia dopo scripts/build-app.sh: $HOOK_NAME teardown --only $agent." >&2
     fi
-else
-    echo "Attenzione: nessun binario $HOOK_NAME trovato, gli hook di Codex non sono stati rimossi." >&2
-fi
+done
 
 # 3. LaunchAgent
 if [ "$USE_LAUNCHCTL" -eq 1 ]; then

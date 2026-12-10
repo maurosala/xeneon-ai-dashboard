@@ -65,11 +65,12 @@ cask "edge-dashboard" do
   ]
 
   caveats <<~EOS
-    Per collegare la dashboard a Claude Code e a Codex:
+    Per collegare la dashboard a Claude Code, a Codex e ad Antigravity:
       edge-dashboard-hook setup
 
-    Mostra le modifiche a ~/.claude/settings.json e ~/.codex/hooks.json e chiede conferma prima di scriverle.
-    Poi apri Codex ed esegui /hooks per approvare i suoi hook.
+    Mostra le modifiche a ~/.claude/settings.json, ~/.codex/hooks.json e ~/.gemini/config/hooks.json e chiede
+    conferma prima di scriverle. Poi apri Codex ed esegui /hooks per approvare i suoi hook; in Antigravity gli
+    hook valgono per le conversazioni nuove.
 
     Prima di disinstallare togli gli hook e ripristina la tua status line (senza teardown gli hook
     non fanno nulla, ma la status line di Claude Code resta vuota):

@@ -10,9 +10,12 @@ import Testing
         SourcePaths(
             claudeProjects: root.appendingPathComponent("projects"), codexSessions: root.appendingPathComponent("codex/sessions"),
             dataDir: root.appendingPathComponent("data"), claudeSettings: root.appendingPathComponent("claude/settings.json"),
-            codexHooks: root.appendingPathComponent("codex/hooks.json")
+            codexHooks: root.appendingPathComponent("codex/hooks.json"),
+            antigravityHooks: root.appendingPathComponent("gemini/config/hooks.json")
         )
     }
+    private var antigravity: AntigravityHooksInstaller { AntigravityHooksInstaller(paths: paths) }
+    private let foreignAntigravity = Data(#"{"my-lint":{"PreToolUse":[{"matcher":"run_command","hooks":[{"type":"command","command":"./lint.sh"}]}]}}"#.utf8)
     private var codex: CodexHooksInstaller { CodexHooksInstaller(paths: paths) }
     private var claude: ClaudeIntegrationInstaller { ClaudeIntegrationInstaller(paths: paths) }
     private let foreignHooks = Data(#"{"description":"mine","hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]}]}}"#.utf8)
@@ -217,5 +220,62 @@ import Testing
         #expect(try object(at: paths.claudeSettings) == original as NSDictionary)
         #expect(!FileManager.default.fileExists(atPath: paths.originalStatusLine.path))
         #expect(try claude.planTeardown() == nil)
+    }
+
+    // MARK: Antigravity
+
+    @Test func antigravitySetupRefusesNonObjectRootOrEntryUnchanged() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        for invalid in [Data("[1]".utf8), Data(#"{"edge-dashboard":[1]}"#.utf8), Data("{ nope".utf8)] {
+            try write(invalid, to: paths.antigravityHooks)
+            #expect(throws: IntegrationError.invalidSettings(path: paths.antigravityHooks.path)) {
+                try antigravity.planSetup(hookBinary: hookBinary)
+            }
+            #expect(throws: IntegrationError.invalidSettings(path: paths.antigravityHooks.path)) { try antigravity.planTeardown() }
+            #expect(try Data(contentsOf: paths.antigravityHooks) == invalid)
+        }
+    }
+
+    @Test func antigravityPlansNeverCreateTheConfigDirectory() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let setup = try #require(try antigravity.planSetup(hookBinary: hookBinary))
+        #expect(setup.before == nil && setup.target == .antigravity)
+        #expect(try antigravity.planTeardown() == nil)
+        #expect(!FileManager.default.fileExists(atPath: root.path))
+    }
+
+    @Test func antigravityApplyKeepsForeignEntriesAndTeardownRestoresThem() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write(foreignAntigravity, to: paths.antigravityHooks)
+        let setup = try #require(try antigravity.planSetup(hookBinary: hookBinary))
+        try antigravity.apply(setup)
+        let written = try object(at: paths.antigravityHooks)
+        #expect(written["my-lint"] != nil && written["edge-dashboard"] != nil)
+        #expect(try Data(contentsOf: paths.antigravityHooksBackup) == foreignAntigravity)
+        #expect(try antigravity.planSetup(hookBinary: hookBinary) == nil)
+
+        try antigravity.apply(try #require(try antigravity.planTeardown()))
+        #expect(try object(at: paths.antigravityHooks) == JSONSerialization.jsonObject(with: foreignAntigravity) as? NSDictionary)
+        #expect(try antigravity.planTeardown() == nil)
+    }
+
+    @Test func antigravityTeardownDeletesAFileHoldingOnlyOursButKeepsASymlink() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try antigravity.apply(try #require(try antigravity.planSetup(hookBinary: hookBinary)))
+        let deletion = try #require(try antigravity.planTeardown())
+        #expect(deletion.after == nil)
+        try antigravity.apply(deletion)
+        #expect(!FileManager.default.fileExists(atPath: paths.antigravityHooks.path))
+
+        let real = root.appendingPathComponent("dotfiles/hooks.json")
+        try write(Data("{}".utf8), to: real)
+        try FileManager.default.createDirectory(at: paths.antigravityHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: paths.antigravityHooks, withDestinationURL: real)
+        try antigravity.apply(try #require(try antigravity.planSetup(hookBinary: hookBinary)))
+        let teardown = try #require(try antigravity.planTeardown())
+        #expect(teardown.after != nil)
+        try antigravity.apply(teardown)
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.antigravityHooks.path) == real.path)
+        #expect(try object(at: real) == [:] as NSDictionary)
     }
 }

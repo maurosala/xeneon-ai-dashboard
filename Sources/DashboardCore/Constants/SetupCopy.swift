@@ -10,8 +10,9 @@ public enum SetupCopy {
     /// Answers that confirm a prompt, compared after trimming and lowercasing; anything else (or no input) skips.
     public static let acceptedAnswers: Set<String> = ["s", "si", "sì", "y", "yes"]
 
-    public static let usage = "uso: edge-dashboard-hook setup|teardown [--only claude|codex] [--dry-run] [--yes]"
+    public static let usage = "uso: edge-dashboard-hook setup|teardown [--only claude|codex|antigravity] [--dry-run] [--yes]"
     public static let codexFollowUp = "Codex: apri Codex ed esegui /hooks per approvare i nuovi hook."
+    public static let antigravityFollowUp = "Antigravity: gli hook valgono per le conversazioni nuove."
     /// Printed before the diff of a file whose formatting the write changes (spacing, indent, key order).
     public static let reformatNote = "Nota: il file verrà riformattato."
     public static let binaryUnknown = "impossibile determinare il percorso di edge-dashboard-hook"
@@ -21,6 +22,15 @@ public enum SetupCopy {
         case .claude: "Claude"
         case .codex: "Codex"
         case .antigravity: "Antigravity"
+        }
+    }
+
+    /// Printed after a successful setup write; nil when the agent needs none.
+    public static func followUp(after target: Provider) -> String? {
+        switch target {
+        case .claude: nil
+        case .codex: codexFollowUp
+        case .antigravity: antigravityFollowUp
         }
     }
 

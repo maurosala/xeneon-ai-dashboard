@@ -51,7 +51,9 @@ func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32
 
 /// `setup` / `teardown`: bad arguments print the usage and exit `EX_USAGE`.
 func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
-    let installers: [any AgentIntegrationInstaller] = [ClaudeIntegrationInstaller(paths: paths), CodexHooksInstaller(paths: paths)]
+    let installers: [any AgentIntegrationInstaller] = [
+        ClaudeIntegrationInstaller(paths: paths), CodexHooksInstaller(paths: paths), AntigravityHooksInstaller(paths: paths),
+    ]
     guard let options = SetupCommand.Options.parse(Array(arguments.dropFirst()), targets: installers.map(\.target)) else {
         warn(SetupCopy.usage)
         return EX_USAGE

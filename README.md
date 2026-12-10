@@ -2,7 +2,7 @@
 
 App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su qualsiasi schermo), la console degli agenti di questo Mac: quote residue degli abbonamenti, sessioni che aspettano te o sono al lavoro, dettaglio della richiesta piu' urgente e token degli ultimi 14 giorni.
 
-Provider: **Claude Code**, **Codex** e **Antigravity** (quest'ultimo per ora solo "Da configurare"). Ognuno si puo' nascondere dalle Impostazioni ("Mostra Claude", "Mostra Codex", "Mostra Antigravity"): nasconderlo filtra schede, righe, conteggi, ticker e dettaglio, ma non ferma la raccolta dei dati.
+Provider: **Claude Code**, **Codex** e **Antigravity**. Ognuno si puo' nascondere dalle Impostazioni ("Mostra Claude", "Mostra Codex", "Mostra Antigravity"): nasconderlo filtra schede, righe, conteggi, ticker e dettaglio, ma non ferma la raccolta dei dati.
 
 ![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
 
@@ -29,7 +29,7 @@ In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione proble
 |---|---|---|---|
 | Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "dati datati", mai "zero sessioni". Se gli hook sentono la sessione dopo l'ultima lettura riuscita prevale quello che sanno loro (una chiusura la mostra "processo terminato") e la riga non e' piu' segnata; senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano fonte e ora della lettura |
 | Codex | dagli hook di Codex (vedi [Configurare gli agenti](#configurare-gli-agenti)) piu' i rollout in `~/.codex/sessions`; le attese di permesso arrivano da `PermissionRequest` | dall'app server di Codex (`codex app-server`, bucket `codex`, finestre 5 h e 7 giorni), "letta dall'app server Codex" | parziale: gli altri bucket e le altre finestre non sono mostrati; le domande (`request_user_input`) non passano dagli hook e non sono rilevate; nessun controllo diretto delle sessioni |
-| Antigravity | nessuna | nessuna | "Da configurare: installa la CLI agy"; l'integrazione arriva in fase 3 |
+| Antigravity | dagli hook utente in `~/.gemini/config/hooks.json` (vedi [Configurare gli agenti](#configurare-gli-agenti)); le domande arrivano da `ask_question` | da `agy usage --json` (gruppi di modelli con finestre 5 h e settimanale), "Quota account Antigravity tramite CLI" | parziale: le richieste di permesso non sono rilevate; gli stati di accesso e di chiave API non sono distinti; i bucket con solo un conteggio e le finestre sconosciute non sono mostrati; non e' verificato se le quote di CLI e IDE siano lo stesso pool; nessun controllo diretto delle conversazioni |
 
 ## Requisiti
 
@@ -58,7 +58,7 @@ edge-dashboard-hook setup
 
 Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `edge-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
 
-`edge-dashboard-hook setup` collega la dashboard a Claude Code e a Codex: mostra le modifiche a `~/.claude/settings.json` e `~/.codex/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `edge-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
+`edge-dashboard-hook setup` collega la dashboard a Claude Code, a Codex e ad Antigravity: mostra le modifiche a `~/.claude/settings.json`, `~/.codex/hooks.json` e `~/.gemini/config/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `edge-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
 
 Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
 
@@ -79,10 +79,10 @@ Lo script, nell'ordine:
 3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Esci" no);
 4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
 
-Lo script collega solo Claude Code (con `edge-dashboard-hook install`). Per Codex esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` e approva gli hook con `/hooks` in Codex.
+Lo script collega solo Claude Code (con `edge-dashboard-hook install`). Per Codex e Antigravity esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) oppure `setup --only antigravity`.
 
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
-Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
+Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
 
 Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "Primo import dei log…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
 
@@ -103,28 +103,30 @@ Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag cor
 scripts/uninstall.sh
 ```
 
-Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex (con `edge-dashboard-hook teardown --only codex`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se il teardown di Codex non riesce lo script avvisa e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
+Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex e di Antigravity (con `edge-dashboard-hook teardown --only codex` e `--only antigravity`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se uno dei due teardown non riesce lo script avvisa, indica come rifarlo a mano, e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
 
-**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e `hooks.json` di Codex puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `edge-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
+**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e i `hooks.json` di Codex e di Antigravity puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `edge-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
 
 La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
 ## Configurare gli agenti
 
 ```sh
-edge-dashboard-hook setup [--only claude|codex] [--dry-run] [--yes]
-edge-dashboard-hook teardown [--only claude|codex] [--dry-run] [--yes]
+edge-dashboard-hook setup [--only claude|codex|antigravity] [--dry-run] [--yes]
+edge-dashboard-hook teardown [--only claude|codex|antigravity] [--dry-run] [--yes]
 ```
 
-`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude e poi Codex, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`) e chiede "Applicare a <percorso>? [s/N]": `s`, `si`, `sì`, `y` o `yes` applicano, qualsiasi altra risposta (o nessuna) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: già configurato". Il file viene riscritto nel formato della dashboard (chiavi ordinate, rientro di 2 spazi, `"chiave" : valore`): se quello attuale e' scritto in un altro formato, il diff parte dal file gia' riformattato, cosi' mostra solo le modifiche reali, ed e' preceduto da "Nota: il file verrà riformattato".
+`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude, Codex e Antigravity, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json`) e chiede "Applicare a <percorso>? [s/N]": `s`, `si`, `sì`, `y` o `yes` applicano, qualsiasi altra risposta (o nessuna) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: già configurato". Il file viene riscritto nel formato della dashboard (chiavi ordinate, rientro di 2 spazi, `"chiave" : valore`): se quello attuale e' scritto in un altro formato, il diff parte dal file gia' riformattato, cosi' mostra solo le modifiche reali, ed e' preceduto da "Nota: il file verrà riformattato".
 
-- `--only claude|codex`: un solo agente;
+- `--only claude|codex|antigravity`: un solo agente;
 - `--dry-run`: stampa i diff e non scrive nulla;
 - `--yes`: applica senza chiedere.
 
 Prima della prima modifica il file viene copiato una sola volta in `<file>.edge-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
 
 In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. Se l'app viene rimossa i comandi non fanno nulla (escono con codice 0, senza output). `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
+
+In Antigravity `setup` aggiunge a `~/.gemini/config/hooks.json` una sola voce, con chiave `edge-dashboard`, con un hook per `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, `PreToolUse` e `PostToolUse` (comando `edge-dashboard-hook hook antigravity <Evento>`, timeout 5 s; `PreToolUse` risponde sempre `{"decision":"allow"}`, non blocca mai uno strumento). Quel file globale serve l'App, la CLI e l'IDE di Antigravity. Gli hook valgono per le conversazioni nuove, non per quelle gia' aperte. `setup` sostituisce per intero la voce `edge-dashboard` (anche con un percorso vecchio) e non tocca nessun'altra chiave; se la voce non e' un oggetto, o il file non e' un oggetto JSON, rifiuta e non scrive. `teardown` toglie solo la chiave `edge-dashboard`; se non resta altro cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta).
 
 Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninstall` (descritte sotto), ma mostrando prima il diff.
 
@@ -209,7 +211,9 @@ Tutto resta sul Mac, con due eccezioni.
 
 **OpenAI (Codex).** Per leggere le quote di Codex l'app avvia un proprio `codex app-server`, che contatta OpenAI con l'accesso gia' fatto in Codex: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. L'app non legge ne' salva le credenziali di Codex, non chiede mai di rinnovarle e usa solo la lettura dell'account e dei limiti (mai sessioni o richieste al modello). Se Codex non e' installato non parte nulla.
 
-Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, e per Codex `turn_id`, `source` (come e' partita la sessione) e `agent_type`, piu' l'orario. **Mai il testo dei prompt, l'input o l'output degli strumenti** (comandi, file, contenuti), ne' le risposte del modello, il percorso del transcript o il motivo (`reason`) delle richieste di permesso. Viene ruotato a 5 MB (resta un solo file `.1`).
+**Google (Antigravity).** Per leggere le quote l'app esegue `agy usage --json`, che contatta Google con l'accesso gia' fatto in Antigravity per leggere la quota dell'account: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. Non invia mai un prompt ne' una richiesta al modello. Se `agy` non e' installata non parte nulla.
+
+Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche, `agent_id` dei subagent, e per Codex `turn_id`, `source` (come e' partita la sessione) e `agent_type`, piu' l'orario. **Mai il testo dei prompt, l'input o l'output degli strumenti** (comandi, file, contenuti), ne' le risposte del modello, il percorso del transcript o il motivo (`reason`) delle richieste di permesso. Per Antigravity una riga conserva solo `conversationId`, nome dell'evento, `cwd`, `workspacePaths`, `modelName`, `stepIdx`, `invocationNum`, `fullyIdle`, `terminationReason`, `continuationActive`, di uno strumento solo `id` e nome, e la superficie derivata (`app`, `cli` o `ide`): **mai** `lastUserInput`, gli argomenti degli strumenti (`toolCall.args`), `transcriptPath`, `artifactDirectoryPath` ne' `error`. Viene ruotato a 5 MB (resta un solo file `.1`).
 
 Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
 
@@ -227,7 +231,7 @@ Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal pro
 
 ## Limiti noti
 
-- Antigravity non e' ancora integrato: la scheda dice solo "Da configurare" (fase 3).
+- Antigravity: le richieste di permesso non sono rilevate (solo `ask_question` fa attendere una domanda); gli stati di accesso e di chiave API non sono distinti dagli errori temporanei; i bucket con solo un conteggio e le finestre diverse da 5 ore e settimana non compaiono; non e' verificato se CLI e IDE condividano la stessa quota. Gli hook valgono per le conversazioni nuove dopo `edge-dashboard-hook setup --only antigravity`.
 - Codex: le quote mostrano solo il bucket `codex` e le finestre di 5 ore e 7 giorni; gli altri bucket e finestre non compaiono.
 - Codex: senza gli hook (`edge-dashboard-hook setup --only codex`, poi `/hooks` in Codex) le sessioni vengono solo dai rollout e le richieste di permesso non sono rilevate. Le domande di Codex (`request_user_input`) non passano dagli hook in nessun caso.
 - Per le sessioni elencate da `claude agents` lo stato viene da li' e si aggiorna a ogni lettura. Per una sessione nota solo dagli hook, dopo che approvi un permesso la riga resta arancio ("Attende autorizzazione") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.

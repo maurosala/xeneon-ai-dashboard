@@ -15,12 +15,14 @@ final class HookCommandTests {
     private let dataDir: URL
     private let settings: URL
     private let codexHooks: URL
+    private let antigravityHooks: URL
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("hook-cli-\(UUID().uuidString)", isDirectory: true)
         dataDir = root.appendingPathComponent("data/nested", isDirectory: true)
         settings = root.appendingPathComponent("claude/settings.json")
         codexHooks = root.appendingPathComponent("codex/hooks.json")
+        antigravityHooks = root.appendingPathComponent("gemini/config/hooks.json")
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
 
@@ -43,6 +45,7 @@ final class HookCommandTests {
         environment["EDGE_DASHBOARD_DATA_DIR"] = (dataDir ?? self.dataDir).path
         environment["EDGE_DASHBOARD_CLAUDE_SETTINGS"] = settings.path
         environment["EDGE_DASHBOARD_CODEX_HOOKS"] = codexHooks.path
+        environment["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS"] = antigravityHooks.path
         process.environment = environment
         let input = Pipe(), output = Pipe()
         process.standardInput = input
@@ -385,6 +388,53 @@ final class HookCommandTests {
         let again = try run(["setup", "--only", "codex", "--yes"])
         #expect(again.status == 0)
         #expect(again.text.contains("Codex: già configurato"))
+    }
+
+    @Test func setupDryRunShowsAntigravityDiffAndWritesNothing() throws {
+        let result = try run(["setup", "--only", "antigravity", "--dry-run"])
+        #expect(result.status == 0)
+        #expect(result.text.contains("--- /dev/null\n+++ \(antigravityHooks.path)\n"))
+        for event in ["SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"] {
+            #expect(result.text.contains("hook antigravity \(event)"), "\(event)")
+        }
+        #expect(!result.text.contains("Applicare"))
+        #expect(!result.text.contains(settings.path) && !result.text.contains(codexHooks.path))
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("gemini").path))
+        #expect(!FileManager.default.fileExists(atPath: dataDir.path))
+    }
+
+    @Test func setupOnlyAntigravityWithYesWritesHooksJSON() throws {
+        let result = try run(["setup", "--only", "antigravity", "--yes"])
+        #expect(result.status == 0)
+        #expect(result.text.contains("Antigravity: gli hook valgono per le conversazioni nuove."))
+        #expect(!result.text.contains("Codex: apri"))
+        #expect(!FileManager.default.fileExists(atPath: settings.path))
+        #expect(!FileManager.default.fileExists(atPath: codexHooks.path))
+
+        let ours = try #require(try object(at: antigravityHooks)["edge-dashboard"] as? [String: Any])
+        #expect(Set(ours.keys) == ["enabled", "SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"])
+        let binary = try Self.binaryURL().resolvingSymlinksInPath().path
+        let stop = try #require(ours["Stop"] as? [[String: Any]])
+        #expect(stop.first?["command"] as? String == guarded(binary, "hook antigravity Stop"))
+        #expect(stop.first?["timeout"] as? Int == 5)
+
+        let again = try run(["setup", "--only", "antigravity", "--yes"])
+        #expect(again.text.contains("Antigravity: già configurato"))
+        #expect(!again.text.contains("conversazioni nuove"))
+    }
+
+    @Test func teardownOnlyAntigravityKeepsForeignEntries() throws {
+        let foreign = Data(#"{"my-lint":{"Stop":[{"type":"command","command":"say done"}]}}"#.utf8)
+        try FileManager.default.createDirectory(at: antigravityHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try foreign.write(to: antigravityHooks)
+        #expect(try run(["setup", "--only", "antigravity", "--yes"]).status == 0)
+        #expect(try object(at: antigravityHooks)["edge-dashboard"] != nil)
+
+        let result = try run(["teardown", "--only", "antigravity", "--yes"])
+        #expect(result.status == 0)
+        #expect(!result.text.contains("conversazioni nuove"))
+        #expect(try object(at: antigravityHooks) == JSONSerialization.jsonObject(with: foreign) as? NSDictionary)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: antigravityHooks.path + ".edge-dashboard.bak")) == foreign)
     }
 
     @Test func setupAnswerNoLeavesFiles() throws {

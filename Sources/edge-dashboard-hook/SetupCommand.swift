@@ -1,7 +1,7 @@
 import DashboardCore
 import Foundation
 
-/// `setup` / `teardown [--only claude|codex] [--dry-run] [--yes]`: per agent, in order, plans the change, prints its
+/// `setup` / `teardown [--only claude|codex|antigravity] [--dry-run] [--yes]`: per agent, in order, plans the change, prints its
 /// diff and writes it only after confirmation. A failing agent is reported and the next one still runs; agents
 /// already written stay written.
 struct SetupCommand {
@@ -65,7 +65,7 @@ struct SetupCommand {
         }
         try installer.apply(change)
         Self.say(change.after == nil ? SetupCopy.removed(target, path: change.path) : SetupCopy.applied(target, path: change.path))
-        if isSetup, target == .codex { Self.say(SetupCopy.codexFollowUp) }
+        if isSetup, let followUp = SetupCopy.followUp(after: target) { Self.say(followUp) }
     }
 
     private var isSetup: Bool {

@@ -49,5 +49,24 @@ enum AntigravityHooksKeys {
 
     // MARK: hooks.json entry
     static let hookEntryName = "edge-dashboard"
+    /// Handler timeout key and value, in seconds.
+    static let timeout = "timeout"
     static let timeoutSeconds = 5
+    static let enabled = "enabled"
+    static let matcher = "matcher"
+    static let hooks = "hooks"
+    static let type = "type"
+    static let command = "command"
+    static let commandType = "command"
+    /// Matches every tool; the only matcher we write.
+    static let matchAll = "*"
+    /// Events that take `[{"matcher", "hooks": [handler]}]`; the others take handlers directly (docs [AG7]; the
+    /// docs' example is inconsistent, to be verified live). The one place this shape choice is made.
+    static let matcherEvents: Set<AntigravityHookEvent> = [.preToolUse, .postToolUse]
+
+    // MARK: Location: `~/.gemini/config/hooks.json`, shared by App, CLI and IDE
+    static let hooksDirectory = ".gemini/config"
+    static let hooksFileName = "hooks.json"
+    /// Test-only override, read by `SourcePaths.resolved(environment:)`.
+    static let hooksEnvironmentKey = "EDGE_DASHBOARD_ANTIGRAVITY_HOOKS"
 }
