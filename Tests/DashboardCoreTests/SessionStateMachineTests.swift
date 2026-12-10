@@ -283,6 +283,26 @@ struct SessionStateMachineTests {
         }
     }
 
+    /// A real `PermissionRequest(Bash)` names its tool: it is a new permission wait, unlike the tool-less reminder.
+    @Test func toolPermissionRequestReplacesAQuestionPlanOrDialogWait() {
+        for reason in [WaitReason.question, .plan, .dialog] {
+            var machine = machine(event(.notification(reason)))
+            machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(30),
+                                       kind: .notification(.permission), action: "Bash"))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state
+                == .waiting(.permission, since: t0.addingTimeInterval(30)))
+        }
+    }
+
+    @Test func samePermissionRequestDuringAPermissionWaitKeepsSince() {
+        var machine = machine()
+        for offset in [0.0, 30] {
+            machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(offset),
+                                       kind: .notification(.permission), action: "Bash"))
+        }
+        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
+    }
+
     @Test func permissionFromIdleOrReadyStartsAPermissionWait() {
         for first in [SessionEvent.Kind.started, .stopped] {
             let machine = machine(event(first), event(permission(), at: 30))

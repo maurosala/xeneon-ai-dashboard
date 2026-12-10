@@ -134,7 +134,7 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
             if case .idle = state { return state }
             return .idle(since: event.timestamp)
         case .notification(let reason):
-            return waiting(reason, from: state, at: event.timestamp)
+            return waiting(reason, isReminder: event.action == nil, from: state, at: event.timestamp)
         case .stopped:
             if case .ready = state { return state }
             return .ready(since: event.timestamp)
@@ -151,9 +151,10 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
     /// A question never replaces a wait or a ready answer already shown: after `Stop` it is Claude's "waiting for your
     /// input" reminder, during a permission wait the permission (and its `since`) is what still blocks the session.
     /// A permission notification during any wait is a reminder too (Claude Code repeats a generic "needs your
-    /// permission" ~6 s after a question or plan request): the wait keeps its reason and `since`.
-    private static func waiting(_ reason: WaitReason, from state: SessionState, at timestamp: Date) -> SessionState {
-        if case .waiting(let current, let since) = state, current == reason || reason == .question || reason == .permission {
+    /// permission" ~6 s after a question or plan request, with no tool as its action): the wait keeps its reason and
+    /// `since`. A permission request that names its tool is a real new wait.
+    private static func waiting(_ reason: WaitReason, isReminder: Bool, from state: SessionState, at timestamp: Date) -> SessionState {
+        if case .waiting(let current, let since) = state, current == reason || reason == .question || (reason == .permission && isReminder) {
             return .waiting(current, since: since)
         }
         if case .ready = state, reason == .question { return state }
