@@ -232,3 +232,15 @@ private func codexLine(_ event: String, _ id: String, at offset: TimeInterval) -
     state = try await engine.applyCodexThreadNames([CodexThreadName(threadId: "00000000-0000-4000-8000-000000000045", name: nil)], now: now)
     #expect(state.sessions.first { $0.provider == .codex }?.title == "fai-x20")
 }
+
+/// The ids the Codex service already asked: bounded, the oldest forgotten first.
+@Test func boundedIDSetForgetsTheOldest() {
+    var asked = BoundedIDSet(limit: 3)
+    for id in ["a", "b", "c", "b"] { asked.insert(id) }
+    #expect(asked.contains("a") && asked.contains("b") && asked.contains("c"))
+    asked.insert("d")
+    #expect(!asked.contains("a"))
+    #expect(asked.contains("b") && asked.contains("c") && asked.contains("d"))
+    #expect(asked.count == 3)
+    #expect(AppConstants.codexThreadNameAskLimit > 0)
+}

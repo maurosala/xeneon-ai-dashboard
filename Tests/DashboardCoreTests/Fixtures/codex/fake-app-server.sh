@@ -33,6 +33,9 @@
 #   nullWindows    a ChatGPT account whose `codex` bucket has both windows null
 #   otherWindows   like ok for the first rate-limits read; afterwards a 300 min window without `resetsAt` and a
 #                  1440 min one (decodable, nothing the dashboard shows)
+#   threads        like ok, then after the first rate-limits reply `thread/name/updated` for "other" (a name) and
+#                  "cleared" (null); `thread/read` answers threadId "named" with a name (and a `preview` that must
+#                  never be read), "unnamed" with a null name, any other id with a JSON-RPC error
 #
 # At stdin's end the script logs "END" and exits.
 
@@ -47,6 +50,10 @@ send() {
 
 request_id() {
     printf '%s' "$1" | sed -n 's/^{"id":\([0-9][0-9]*\),.*/\1/p'
+}
+
+request_thread_id() {
+    printf '%s' "$1" | sed -n 's/.*"threadId":"\([^"]*\)".*/\1/p'
 }
 
 request_method() {
@@ -111,6 +118,10 @@ on_limits_read() {
                 send "{\"method\":\"account/rateLimits/updated\",\"params\":{\"rateLimits\":$foreign_bucket}}"
             fi
             case "$FAKE_MODE" in sparseUpdate|foreignUpdate) send "$(fixture_line rate-limits-updated-sparse.json)" ;; esac
+            if [ "$FAKE_MODE" = threads ] && [ "$limits_reads" -eq 1 ]; then
+                send '{"method":"thread/name/updated","params":{"threadId":"other","threadName":"Rinominata"}}'
+                send '{"method":"thread/name/updated","params":{"threadId":"cleared","threadName":null}}'
+            fi
             if [ "$FAKE_MODE" = exitWhenIdle ]; then exit 3; fi
             ;;
     esac
@@ -118,7 +129,7 @@ on_limits_read() {
 
 is_quota_mode() {
     case "$FAKE_MODE" in
-        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows) return 0 ;;
+        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows|threads) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -154,8 +165,17 @@ on_initialized() {
 held_id=""
 held_method=""
 
+on_thread_read() {
+    case "$2" in
+        named) send "{\"id\":$1,\"result\":{\"thread\":{\"id\":\"named\",\"name\":\"Elenca i file in Downloads\",\"preview\":\"SECRET prompt\"}}}" ;;
+        unnamed) send "{\"id\":$1,\"result\":{\"thread\":{\"id\":\"unnamed\",\"name\":null,\"preview\":\"SECRET prompt\"}}}" ;;
+        *) send "{\"id\":$1,\"error\":{\"code\":-32600,\"message\":\"thread not found\"}}" ;;
+    esac
+}
+
 on_request() {
     if [ "$FAKE_MODE" = exitAfterInit ] && [ "$limits_reads" -ge 1 ]; then exit 3; fi
+    if [ "$FAKE_MODE" = threads ] && [ "$2" = thread/read ]; then on_thread_read "$1" "$3"; return; fi
     if is_quota_mode; then
         case "$2" in
             account/read) on_account_read "$1"; return ;;
@@ -186,7 +206,7 @@ while IFS= read -r line; do
     case "$method" in
         initialize) on_initialize "$id" ;;
         initialized) on_initialized ;;
-        *) if [ -n "$id" ]; then on_request "$id" "$method"; fi ;;
+        *) if [ -n "$id" ]; then on_request "$id" "$method" "$(request_thread_id "$line")"; fi ;;
     esac
 done
 log "END"

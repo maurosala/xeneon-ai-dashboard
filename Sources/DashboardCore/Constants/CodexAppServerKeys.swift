@@ -21,6 +21,9 @@ enum CodexAppServerKeys {
     static let rateLimitsReadMethod = "account/rateLimits/read"
     static let rateLimitsUpdatedMethod = "account/rateLimits/updated"
     static let accountUpdatedMethod = "account/updated"
+    /// Asked once per untitled Codex session (the hook `session_id` is the thread id), only on a live connection.
+    static let threadReadMethod = "thread/read"
+    static let threadNameUpdatedMethod = "thread/name/updated"
 
     // MARK: Client info sent with `initialize`
     static let clientName = "edge_dashboard"
@@ -46,6 +49,15 @@ enum CodexAppServerKeys {
     static let refreshToken = "refreshToken"
     /// `account/rateLimits/read`: always `true`, the dashboard shows no reset credits.
     static let excludeResetCreditDetails = "excludeResetCreditDetails"
+
+    // MARK: Thread keys. Only `name` is read: never `preview` or `first_user_message`, they hold prompt text.
+    static let threadId = "threadId"
+    /// `thread/read`: always `false`, the dashboard reads no turn.
+    static let includeTurns = "includeTurns"
+    static let thread = "thread"
+    static let threadName = "name"
+    /// `thread/name/updated`: the new name, or null.
+    static let updatedThreadName = "threadName"
 
     // MARK: Account keys
     static let account = "account"

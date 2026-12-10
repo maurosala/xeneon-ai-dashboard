@@ -24,6 +24,11 @@ import Foundation
 /// - `failures` counts consecutive `.failure`s, for the backoff; any other outcome resets it, `.binaryMissing`
 ///   included (a definite answer, cheap to ask again).
 /// - A failure never applies `.limits`: the engine keeps the last reading, which ages under the stale rules.
+/// - Thread names (session titles): after each read, while the connection is live, every Codex session the app has no
+///   name for (`untitledThreads`) is asked once with `thread/read` `{"threadId":…,"includeTurns":false}`; a name goes
+///   to `applyThreadNames`, a null name or an RPC error falls back (nothing applied). `thread/name/updated` applies at
+///   once. No server is ever started for names, and only `name` is read (never `preview`). The asked ids are bounded
+///   (`AppConstants.codexThreadNameAskLimit`).
 /// - The server is never asked to refresh the sign-in token, and nothing it sends is logged.
 public actor CodexQuotaService: ProviderQuotaService {
     public typealias Apply = @Sendable (CodexQuotaOutcome) async -> Void
@@ -35,7 +40,11 @@ public actor CodexQuotaService: ProviderQuotaService {
     private let locate: @Sendable () -> URL?
     private let connect: @Sendable (URL) -> CodexAppServerConnection
     private let now: @Sendable () -> Date
+    private let untitledThreads: @Sendable () async -> Set<String>
+    private let applyThreadNames: @Sendable ([CodexThreadName]) async -> Void
     private let apply: Apply
+    /// Threads already asked for their name (answered), oldest forgotten first.
+    private var askedThreads = BoundedIDSet(limit: AppConstants.codexThreadNameAskLimit)
 
     /// Consecutive failed reads.
     public private(set) var failures = 0
@@ -56,11 +65,15 @@ public actor CodexQuotaService: ProviderQuotaService {
         locate: @escaping @Sendable () -> URL? = { CodexBinaryLocator.locate() },
         connect: @escaping @Sendable (URL) -> CodexAppServerConnection = { CodexAppServerConnection(executable: $0) },
         now: @escaping @Sendable () -> Date = { Date() },
+        untitledThreads: @escaping @Sendable () async -> Set<String> = { [] },
+        applyThreadNames: @escaping @Sendable ([CodexThreadName]) async -> Void = { _ in },
         apply: @escaping Apply
     ) {
         self.locate = locate
         self.connect = connect
         self.now = now
+        self.untitledThreads = untitledThreads
+        self.applyThreadNames = applyThreadNames
         self.apply = apply
     }
 
@@ -108,6 +121,7 @@ public actor CodexQuotaService: ProviderQuotaService {
     private func read() async {
         guard !isShutDown else { return }
         await report(await fetch())
+        await askThreadNames()
     }
 
     private func fetch() async -> CodexQuotaOutcome {
@@ -219,6 +233,7 @@ public actor CodexQuotaService: ProviderQuotaService {
         switch method {
         case Keys.rateLimitsUpdatedMethod: _ = enqueue { await $0.merge(params, from: server) }
         case Keys.accountUpdatedMethod: _ = enqueue { await $0.accountChanged(on: server) }
+        case Keys.threadNameUpdatedMethod: _ = enqueue { await $0.threadRenamed(params, from: server) }
         default: break
         }
     }
@@ -240,5 +255,44 @@ public actor CodexQuotaService: ProviderQuotaService {
         guard server === connection else { return }
         account = nil
         await read()
+    }
+
+    // MARK: Thread names
+
+    /// Asks the live connection, once per thread, for the name of each untitled session. A broken exchange stops the
+    /// round (the connection is dropped, as for a read): the threads not answered are asked on the next connection.
+    private func askThreadNames() async {
+        guard !isShutDown, let server = connection, await server.isRunning else { return }
+        let pending = await untitledThreads().filter { !askedThreads.contains($0) }.sorted()
+        var names: [CodexThreadName] = []
+        for threadId in pending {
+            guard !isShutDown, server === connection else { break }
+            let result: Data
+            do throws(CodexAppServerError) {
+                result = try await call(Keys.threadReadMethod, params: Self.threadReadParams(threadId), on: server)
+            } catch {
+                guard case .rpc = error else { break }
+                askedThreads.insert(threadId)
+                continue
+            }
+            askedThreads.insert(threadId)
+            if let name = try? CodexAppServerDecoder.threadName(from: result) {
+                names.append(CodexThreadName(threadId: threadId, name: name))
+            }
+        }
+        guard !names.isEmpty, !isShutDown else { return }
+        await applyThreadNames(names)
+    }
+
+    private func threadRenamed(_ params: Data, from server: CodexAppServerConnection) async {
+        guard server === connection, !isShutDown,
+              let renamed = try? CodexAppServerDecoder.threadNameUpdate(from: params) else { return }
+        askedThreads.insert(renamed.threadId)
+        await applyThreadNames([renamed])
+    }
+
+    private static func threadReadParams(_ threadId: String) -> Data {
+        let params: [String: Any] = [Keys.threadId: threadId, Keys.includeTurns: false]
+        return (try? JSONSerialization.data(withJSONObject: params, options: .sortedKeys)) ?? Data()
     }
 }

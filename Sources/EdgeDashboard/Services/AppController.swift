@@ -30,9 +30,11 @@ final class AppController {
         let model = viewModel
         usagePoller = AnthropicUsagePoller { [weak model] limits in await model?.applyLimits(limits) ?? false }
         agentsPoller = ClaudeAgentsPoller { [weak model] outcome in await model?.applyClaudeAgents(outcome) }
-        codexPoller = ProviderQuotaPoller(service: CodexQuotaService { [weak model] outcome in
-            await model?.applyCodexQuota(outcome)
-        })
+        codexPoller = ProviderQuotaPoller(service: CodexQuotaService(
+            untitledThreads: { [weak model] in await model?.untitledSessionIds(of: .codex) ?? [] },
+            applyThreadNames: { [weak model] names in await model?.applyCodexThreadNames(names) },
+            apply: { [weak model] outcome in await model?.applyCodexQuota(outcome) }
+        ))
         antigravityPoller = ProviderQuotaPoller(service: AntigravityQuotaService { [weak model] outcome in
             await model?.applyAntigravityQuota(outcome)
         })

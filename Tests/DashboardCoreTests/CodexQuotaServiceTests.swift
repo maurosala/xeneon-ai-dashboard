@@ -20,12 +20,15 @@ private final class ServiceHarness: Sendable {
     let service: CodexQuotaService
     private let outcomes = Recorder<CodexQuotaOutcome>()
     private let connections = Recorder<CodexAppServerConnection>()
+    private let threadNames = Recorder<[CodexThreadName]>()
 
-    init(_ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex")) throws {
+    /// `untitled`: the Codex session ids the dashboard has no name for (what the app hands the service).
+    init(_ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"), untitled: Set<String> = []) throws {
         let fake = try FakeAppServer(mode)
         self.fake = fake
         let outcomes = outcomes
         let connections = connections
+        let threadNames = threadNames
         service = CodexQuotaService(
             locate: { binary },
             connect: { _ in
@@ -34,11 +37,23 @@ private final class ServiceHarness: Sendable {
                 return connection
             },
             now: { Self.now },
+            untitledThreads: { untitled },
+            applyThreadNames: { names in threadNames.append(names) },
             apply: { outcome in outcomes.append(outcome) }
         )
     }
 
     var applied: [CodexQuotaOutcome] { outcomes.all }
+    var appliedThreadNames: [CodexThreadName] { threadNames.all.flatMap { $0 } }
+
+    /// Polls until `count` thread names were applied; bounded so a missing one fails instead of hanging.
+    func waitForThreadNames(_ count: Int, within seconds: TimeInterval = 5) async -> [CodexThreadName] {
+        let deadline = Date().addingTimeInterval(seconds)
+        while appliedThreadNames.count < count, Date() < deadline {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        return appliedThreadNames
+    }
     var opened: [CodexAppServerConnection] { connections.all }
 
     /// The methods the fake received, in order.
@@ -82,10 +97,10 @@ struct CodexQuotaServiceTests {
     private let fixtureLimits = limits(fiveHourUsed: 0, weeklyUsed: 17)
 
     private func withHarness(
-        _ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"),
+        _ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"), untitled: Set<String> = [],
         _ body: (ServiceHarness) async throws -> Void
     ) async throws {
-        let harness = try ServiceHarness(mode, binary: binary)
+        let harness = try ServiceHarness(mode, binary: binary, untitled: untitled)
         do {
             try await body(harness)
         } catch {
@@ -263,6 +278,7 @@ struct CodexQuotaServiceTests {
         }
     }
 
+    /// No turn method ever; no thread method while the dashboard wants no thread name.
     @Test func neverSendsTurnOrThreadMethods() async throws {
         try await withHarness("sparseUpdate") { harness in
             await harness.service.readNow()
@@ -278,6 +294,52 @@ struct CodexQuotaServiceTests {
             let limitsRead = lines.filter { $0.contains(#""method":"account/rateLimits/read""#) }
             #expect(limitsRead.count == 2)
             #expect(limitsRead.allSatisfy { $0.contains(#""params":{"excludeResetCreditDetails":true}"#) })
+        }
+    }
+
+    // MARK: Thread names (L2)
+
+    /// After a quota read, on the live connection, each untitled session is asked once with `thread/read`
+    /// (`includeTurns: false`): a name is applied, a null name or an error falls back (nothing applied), and a later
+    /// read asks nothing again. Only `name` is read: never `preview`.
+    @Test func untitledThreadsAreAskedOnceAfterAQuotaRead() async throws {
+        try await withHarness("threads", untitled: ["named", "unnamed", "missing"]) { harness in
+            await harness.service.readNow()
+            // The fake also renames two other threads by notification (`threadNameUpdatedNotificationIsApplied`).
+            let asked: Set = ["named", "unnamed", "missing"]
+            let names = await harness.waitForThreadNames(3).filter { asked.contains($0.threadId) }
+            #expect(names == [CodexThreadName(threadId: "named", name: "Elenca i file in Downloads")])
+            await harness.service.readNow()
+
+            let reads = harness.fake.lines.filter { $0.hasPrefix("IN ") && $0.contains(#""method":"thread/read""#) }
+            #expect(reads.count == 3)
+            for id in ["missing", "named", "unnamed"] {
+                #expect(reads.contains { $0.contains(#""params":{"includeTurns":false,"threadId":"\#(id)"}"#) }, "\(id)")
+            }
+            #expect(harness.receivedMethods.filter { $0 == "account/rateLimits/read" }.count == 2)
+            #expect(harness.opened.count == 1)
+            #expect(!harness.appliedThreadNames.contains { $0.name?.contains("SECRET") == true })
+            #expect(harness.applied == [.limits(fixtureLimits), .limits(fixtureLimits)])
+        }
+    }
+
+    /// `thread/name/updated` names (or un-names) a thread at once.
+    @Test func threadNameUpdatedNotificationIsApplied() async throws {
+        try await withHarness("threads") { harness in
+            await harness.service.readNow()
+            let names = await harness.waitForThreadNames(2)
+            #expect(names == [CodexThreadName(threadId: "other", name: "Rinominata"), CodexThreadName(threadId: "cleared", name: nil)])
+            #expect(!harness.receivedMethods.contains("thread/read"))
+        }
+    }
+
+    /// Never a server started for titles: without a binary (no connection) nothing is asked.
+    @Test func noConnectionAsksNoThreadName() async throws {
+        try await withHarness("threads", binary: nil, untitled: ["named"]) { harness in
+            await harness.service.readNow()
+            #expect(harness.applied == [.binaryMissing])
+            #expect(harness.opened.isEmpty)
+            #expect(harness.appliedThreadNames.isEmpty)
         }
     }
 

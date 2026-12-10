@@ -99,6 +99,16 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.applyCodexQuota(outcome, now: now) }
     }
 
+    /// Folds Codex thread names (`CodexQuotaService`) into the session titles, in order with refreshes.
+    func applyCodexThreadNames(_ names: [CodexThreadName]) async {
+        await update { engine, now in try await engine.applyCodexThreadNames(names, now: now) }
+    }
+
+    /// The ids of `provider`'s sessions shown without a name: what the Codex service asks the app-server about.
+    func untitledSessionIds(of provider: Provider) -> Set<String> {
+        SessionTitling.untitledSessionIds(of: provider, in: state.sessions)
+    }
+
     /// Folds an `agy usage --json` read (reading and integration status) into the state, in order with refreshes.
     func applyAntigravityQuota(_ outcome: AntigravityQuotaOutcome) async {
         await update { engine, now in try await engine.applyAntigravityQuota(outcome, now: now) }

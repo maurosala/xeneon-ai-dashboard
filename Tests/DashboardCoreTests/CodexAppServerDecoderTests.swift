@@ -165,4 +165,27 @@ private let readFixture = "rate-limits-read-0.174.0-alpha.17"
         let account = Data(#"{"account":{"type":"chatgpt","planType":"pro","newField":1},"more":true}"#.utf8)
         #expect(try CodexAppServerDecoder.account(from: account) == .chatgpt(plan: "pro"))
     }
+
+    // MARK: Thread names (L2)
+
+    @Test func threadReadGivesOnlyTheName() throws {
+        let named = Data(#"{"thread":{"id":"t","name":"Elenca i file in Downloads","preview":"SECRET","first_user_message":"SECRET"}}"#.utf8)
+        #expect(try CodexAppServerDecoder.threadName(from: named) == "Elenca i file in Downloads")
+        for unnamed in [#"{"thread":{"id":"t","name":null,"preview":"SECRET"}}"#, #"{"thread":{"id":"t"}}"#, #"{"thread":{"name":7}}"#] {
+            #expect(try CodexAppServerDecoder.threadName(from: Data(unnamed.utf8)) == nil, "\(unnamed)")
+        }
+        for bad in [#"{}"#, #"{"thread":null}"#, #"[1]"#] {
+            #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.threadName(from: Data(bad.utf8)) }
+        }
+    }
+
+    @Test func threadNameUpdatedNotification() throws {
+        let renamed = Data(#"{"threadId":"t","threadName":"Rinominata"}"#.utf8)
+        #expect(try CodexAppServerDecoder.threadNameUpdate(from: renamed) == CodexThreadName(threadId: "t", name: "Rinominata"))
+        let cleared = Data(#"{"threadId":"t","threadName":null}"#.utf8)
+        #expect(try CodexAppServerDecoder.threadNameUpdate(from: cleared) == CodexThreadName(threadId: "t", name: nil))
+        #expect(throws: CodexAppServerError.self) {
+            try CodexAppServerDecoder.threadNameUpdate(from: Data(#"{"threadName":"x"}"#.utf8))
+        }
+    }
 }

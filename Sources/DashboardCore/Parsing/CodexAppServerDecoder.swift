@@ -109,6 +109,22 @@ enum CodexAppServerDecoder {
         )
     }
 
+    // MARK: Threads
+
+    /// A `thread/read` result's `thread.name`: a string, else `nil` (null, absent or another type). Nothing else of
+    /// the thread is read. No `thread` object is a shape we do not know.
+    static func threadName(from result: Data) throws(CodexAppServerError) -> String? {
+        guard let thread = try root(result)[Keys.thread] as? Object else { throw .unsupportedFormat("no thread") }
+        return thread[Keys.threadName] as? String
+    }
+
+    /// A `thread/name/updated` notification: the thread id and its new name (`nil` when null).
+    static func threadNameUpdate(from params: Data) throws(CodexAppServerError) -> CodexThreadName {
+        let object = try root(params)
+        guard let threadId = object[Keys.threadId] as? String else { throw .unsupportedFormat("no threadId") }
+        return CodexThreadName(threadId: threadId, name: object[Keys.updatedThreadName] as? String)
+    }
+
     // MARK: Helpers
 
     private static func root(_ data: Data) throws(CodexAppServerError) -> Object {
