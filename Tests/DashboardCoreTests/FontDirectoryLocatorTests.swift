@@ -3,7 +3,7 @@ import Testing
 @testable import DashboardCore
 
 struct FontDirectoryLocatorTests {
-    private let executable = URL(fileURLWithPath: "/r/.build/arm64/debug/EdgeDashboard")
+    private let executable = URL(fileURLWithPath: "/r/.build/arm64/debug/XeneonAIDashboard")
 
     @Test func candidatesPreferBundleThenRepo() {
         let bundle = URL(fileURLWithPath: "/A.app/Contents/Resources")
@@ -25,13 +25,13 @@ struct FontDirectoryLocatorTests {
     }
 
     @Test func walkIsBounded() {
-        let deep = URL(fileURLWithPath: "/a/b/c/d/e/f/g/h/i/EdgeDashboard")
+        let deep = URL(fileURLWithPath: "/a/b/c/d/e/f/g/h/i/XeneonAIDashboard")
         let paths = FontDirectoryLocator.candidates(bundleResources: URL(fileURLWithPath: "/B"), executable: deep)
         #expect(paths.count == 7)
     }
 
     @Test func insideAnAppBundleOnlyTheBundleFontsAreCandidates() {
-        let app = URL(fileURLWithPath: "/Users/u/Applications/A.app/Contents/MacOS/EdgeDashboard")
+        let app = URL(fileURLWithPath: "/Users/u/Applications/A.app/Contents/MacOS/XeneonAIDashboard")
         let bundle = URL(fileURLWithPath: "/Users/u/Applications/A.app/Contents/Resources")
         #expect(FontDirectoryLocator.candidates(bundleResources: bundle, executable: app).map(\.path)
             == ["/Users/u/Applications/A.app/Contents/Resources/Fonts"])

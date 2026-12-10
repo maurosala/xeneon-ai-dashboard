@@ -7,7 +7,7 @@ enum CodexHooksKeys {
     static let defaultCodexHome = ".codex"
     static let hooksFileName = "hooks.json"
     /// Test-only override, read by `SourcePaths.resolved(environment:)`.
-    static let hooksEnvironmentKey = "EDGE_DASHBOARD_CODEX_HOOKS"
+    static let hooksEnvironmentKey = "XENEON_AI_DASHBOARD_CODEX_HOOKS"
 
     // hooks.json: `{"hooks": {"<Event>": [{"hooks": [<handler>]}]}}`
     static let hooks = "hooks"

@@ -11,7 +11,7 @@ public enum AnthropicUsageKeys {
     public static let betaHeader = "anthropic-beta"
     public static let betaValue = "oauth-2025-04-20"
     public static let userAgentHeader = "User-Agent"
-    public static let userAgentValue = "edge-dashboard"
+    public static let userAgentValue = "xeneon-ai-dashboard"
 
     // HTTP status codes the usage endpoint is mapped on
     public static let statusOK = 200

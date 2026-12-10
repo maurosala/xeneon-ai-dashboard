@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "EdgeDashboard",
+    name: "xeneon-ai-dashboard",
     platforms: [.macOS("27.0")],
     targets: [
         .target(
@@ -10,11 +10,11 @@ let package = Package(
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .executableTarget(
-            name: "EdgeDashboard",
+            name: "XeneonAIDashboard",
             dependencies: ["DashboardCore"]
         ),
         .executableTarget(
-            name: "edge-dashboard-hook",
+            name: "xeneon-ai-dashboard-hook",
             dependencies: ["DashboardCore"]
         ),
         .testTarget(

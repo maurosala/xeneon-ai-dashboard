@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import DashboardCore
 
-/// `EdgeDashboard --render-preview <dir>`: writes JPEG snapshots of the dashboard and exits.
+/// `XeneonAIDashboard --render-preview <dir>`: writes JPEG snapshots of the dashboard and exits.
 @MainActor
 enum PreviewRenderer {
     enum RenderError: Error {

@@ -50,7 +50,7 @@ enum AntigravityHooksKeys {
     static let responseLineEnd = "\n"
 
     // MARK: hooks.json entry
-    static let hookEntryName = "edge-dashboard"
+    static let hookEntryName = "xeneon-ai-dashboard"
     /// Handler timeout key and value, in seconds.
     static let timeout = "timeout"
     static let timeoutSeconds = 5
@@ -70,5 +70,5 @@ enum AntigravityHooksKeys {
     static let hooksDirectory = ".gemini/config"
     static let hooksFileName = "hooks.json"
     /// Test-only override, read by `SourcePaths.resolved(environment:)`.
-    static let hooksEnvironmentKey = "EDGE_DASHBOARD_ANTIGRAVITY_HOOKS"
+    static let hooksEnvironmentKey = "XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS"
 }

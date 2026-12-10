@@ -57,7 +57,7 @@ public enum ClaudeSettingsPatcher {
         return isDashboardCommand(command)
     }
 
-    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, guarded or in the legacy unguarded form, quoted
+    /// True for `<any path>/xeneon-ai-dashboard-hook hook|statusline …`, guarded or in the legacy unguarded form, quoted
     /// or not: `hook <Event>`, `hook claude <Event>` and `hook codex <Event>` alike (`DashboardCommandLine`).
     public static func isDashboardCommand(_ command: String) -> Bool {
         DashboardCommandLine.isDashboardCommand(command)

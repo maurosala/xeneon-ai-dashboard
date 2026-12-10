@@ -1,4 +1,4 @@
-/// Pure edits of an Antigravity `hooks.json` object. Our entry is only the top-level key `edge-dashboard`
+/// Pure edits of an Antigravity `hooks.json` object. Our entry is only the top-level key `xeneon-ai-dashboard`
 /// (`AntigravityHooksKeys.hookEntryName`): install replaces its whole value with a freshly built one (so stale
 /// binary paths and shapes go), teardown removes the key, every other key is foreign and never touched, even when
 /// its commands mention our binary. File I/O lives in `AntigravityHooksInstaller`.

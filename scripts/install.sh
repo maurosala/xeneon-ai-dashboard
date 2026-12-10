@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installa Edge Dashboard: app, LaunchAgent (avvio al login) e integrazione con Claude Code.
+# Installa Xeneon AI Dashboard: app, LaunchAgent (avvio al login) e integrazione con Claude Code.
 # Opzioni: --dry-run (stampa tutto, non cambia nulla), --no-build, --skip-launchctl.
-# Override: EDGE_DASHBOARD_APPS_DIR, EDGE_DASHBOARD_LAUNCH_AGENTS_DIR, EDGE_DASHBOARD_LOG_FILE,
-#           EDGE_DASHBOARD_CLAUDE_SETTINGS, EDGE_DASHBOARD_DATA_DIR.
+# Override: XENEON_AI_DASHBOARD_APPS_DIR, XENEON_AI_DASHBOARD_LAUNCH_AGENTS_DIR, XENEON_AI_DASHBOARD_LOG_FILE,
+#           XENEON_AI_DASHBOARD_CLAUDE_SETTINGS, XENEON_AI_DASHBOARD_DATA_DIR.
 set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -106,7 +106,7 @@ trap 'rm -rf "$PREVIEW_DIR"' EXIT
 PREVIEW_SETTINGS="$PREVIEW_DIR/settings.json"
 [ ! -f "$SETTINGS_FILE" ] || cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
 # `setup --dry-run` stampa solo il diff minimo (o "already configured") e non riscrive il file.
-PREVIEW_OUTPUT="$(EDGE_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" EDGE_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
+PREVIEW_OUTPUT="$(XENEON_AI_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" XENEON_AI_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
     "$PREVIEW_HOOK" setup --only claude --dry-run)" || die "could not compute the changes to $SETTINGS_FILE"
 if [[ "$PREVIEW_OUTPUT" == *"already configured"* ]]; then
     info "Claude Code integration already up to date"
@@ -123,7 +123,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 if confirm "Apply these changes to ~/.claude/settings.json?"; then
     "$INSTALLED_HOOK" setup --only claude --yes
-    info "Claude Code integration installed (one-time backup of the original: $SETTINGS_FILE.edge-dashboard.bak)"
+    info "Claude Code integration installed (one-time backup of the original: $SETTINGS_FILE.xeneon-ai-dashboard.bak)"
 else
     echo
     info "Changes NOT applied. $APPLY_HINT"

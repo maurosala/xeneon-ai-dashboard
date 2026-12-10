@@ -1,7 +1,7 @@
 import AppKit
 import DashboardCore
 
-/// Debug command `EdgeDashboard --render-preview <dir>`: JPEG snapshots of the dashboard (the docs screenshots).
+/// Debug command `XeneonAIDashboard --render-preview <dir>`: JPEG snapshots of the dashboard (the docs screenshots).
 enum PreviewSettings {
     static let argument = "--render-preview"
     static let filePrefix = "dashboard-"
@@ -15,7 +15,7 @@ enum PreviewSettings {
     static let displayScale: CGFloat = 1
     /// In-memory defaults of the snapshots (`register` only, never written): the views' `@AppStorage` reads the
     /// variant's group state from here, not from the app's preferences.
-    static let appStorageSuite = "EdgeDashboardPreview"
+    static let appStorageSuite = "XeneonAIDashboardPreview"
 
     static let wide = CGSize(width: 2560, height: 720)
     /// The Edge at half size.

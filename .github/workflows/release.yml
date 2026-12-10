@@ -19,7 +19,7 @@ jobs:
     runs-on: xcode-27
     env:
       VERSION: ${{ github.ref_name }}
-      ZIP: EdgeDashboard-${{ github.ref_name }}.zip
+      ZIP: XeneonAIDashboard-${{ github.ref_name }}.zip
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
@@ -57,7 +57,7 @@ jobs:
       - name: Pacchetto zip
         id: package
         run: |
-          ditto -c -k --keepParent dist/EdgeDashboard.app "$ZIP"
+          ditto -c -k --keepParent dist/XeneonAIDashboard.app "$ZIP"
           sha="$(shasum -a 256 "$ZIP" | cut -d ' ' -f 1)"
           echo "sha256=$sha" >> "$GITHUB_OUTPUT"
           echo "$ZIP sha256 $sha"
@@ -77,12 +77,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B main origin/main
           scripts/update-cask.sh "$VERSION" "$SHA256"
-          if git diff --quiet -- Casks/edge-dashboard.rb; then
+          if git diff --quiet -- Casks/xeneon-ai-dashboard.rb; then
             echo "Cask gia' aggiornato"
             exit 0
           fi
-          git add Casks/edge-dashboard.rb
-          git commit -m "chore(cask): edge-dashboard $VERSION"
+          git add Casks/xeneon-ai-dashboard.rb
+          git commit -m "chore(cask): xeneon-ai-dashboard $VERSION"
           for attempt in 1 2 3; do
             git push origin main && exit 0
             git pull --rebase origin main

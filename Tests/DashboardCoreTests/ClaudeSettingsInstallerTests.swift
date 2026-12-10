@@ -11,7 +11,7 @@ import Testing
             dataDir: root.appendingPathComponent("data"), claudeSettings: root.appendingPathComponent("settings.json")
         )
     }
-    private let hookBinary = "/opt/edge/edge-dashboard-hook"
+    private let hookBinary = "/opt/edge/xeneon-ai-dashboard-hook"
     private let original: [String: Any] = ["type": "command", "command": "~/.claude/statusline.sh"]
 
     private func installOver(_ settings: [String: Any]) throws {
@@ -82,7 +82,7 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         try installOver(["statusLine": original])
         var current = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: paths.claudeSettings)) as? [String: Any])
-        current["statusLine"] = ["type": "command", "command": "'/old place/edge-dashboard-hook' statusline"]
+        current["statusLine"] = ["type": "command", "command": "'/old place/xeneon-ai-dashboard-hook' statusline"]
         try JSONSerialization.data(withJSONObject: current).write(to: paths.claudeSettings)
         try ClaudeSettingsInstaller.install(paths: paths, hookBinary: hookBinary)
 

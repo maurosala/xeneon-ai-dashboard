@@ -204,7 +204,7 @@ private let rows: [(id: String, title: String, depth: Int, parent: String)] = [
 @Test func summariesPathHasATestOverride() {
     let standard = SourcePaths.resolved(environment: [:])
     #expect(standard.antigravitySummaries?.path.hasSuffix(".gemini/antigravity/conversation_summaries.db") == true)
-    let overridden = SourcePaths.resolved(environment: ["EDGE_DASHBOARD_ANTIGRAVITY_SUMMARIES": "/tmp/x/s.db"])
+    let overridden = SourcePaths.resolved(environment: ["XENEON_AI_DASHBOARD_ANTIGRAVITY_SUMMARIES": "/tmp/x/s.db"])
     #expect(overridden.antigravitySummaries?.path == "/tmp/x/s.db")
     // Paths built for tests read no summaries unless they name a DB.
     let bare = SourcePaths(claudeProjects: URL(fileURLWithPath: "/a"), codexSessions: URL(fileURLWithPath: "/b"), dataDir: URL(fileURLWithPath: "/c"))

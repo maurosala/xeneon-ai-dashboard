@@ -3,31 +3,31 @@
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-APP_NAME="EdgeDashboard"
+APP_NAME="XeneonAIDashboard"
 APP_BUNDLE="${APP_NAME}.app"
 APP_EXECUTABLE="$APP_NAME"
-HOOK_NAME="edge-dashboard-hook"
-LAUNCH_AGENT_LABEL="com.maurosala.edge-dashboard"
+HOOK_NAME="xeneon-ai-dashboard-hook"
+LAUNCH_AGENT_LABEL="com.maurosala.xeneon-ai-dashboard"
 DIST_DIR="$REPO_ROOT/dist"
 DIST_APP="$DIST_DIR/$APP_BUNDLE"
 ICON_NAME="AppIcon"
 ICON_FILE="$REPO_ROOT/resources/$ICON_NAME.icns"
 
 # Destinazioni, sovrascrivibili (per provare gli script senza toccare il sistema reale).
-APPS_DIR="${EDGE_DASHBOARD_APPS_DIR:-$HOME/Applications}"
-LAUNCH_AGENTS_DIR="${EDGE_DASHBOARD_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
-LOG_FILE="${EDGE_DASHBOARD_LOG_FILE:-$HOME/Library/Logs/EdgeDashboard.log}"
-# Letti anche dal CLI edge-dashboard-hook, che legge da solo anche EDGE_DASHBOARD_CODEX_HOOKS ed
-# EDGE_DASHBOARD_ANTIGRAVITY_HOOKS (i file hooks.json di Codex e di Antigravity): ereditati da questi script.
-SETTINGS_FILE="${EDGE_DASHBOARD_CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
-DATA_DIR="${EDGE_DASHBOARD_DATA_DIR:-$HOME/Library/Application Support/EdgeDashboard}"
-export EDGE_DASHBOARD_CLAUDE_SETTINGS="$SETTINGS_FILE"
-export EDGE_DASHBOARD_DATA_DIR="$DATA_DIR"
+APPS_DIR="${XENEON_AI_DASHBOARD_APPS_DIR:-$HOME/Applications}"
+LAUNCH_AGENTS_DIR="${XENEON_AI_DASHBOARD_LAUNCH_AGENTS_DIR:-$HOME/Library/LaunchAgents}"
+LOG_FILE="${XENEON_AI_DASHBOARD_LOG_FILE:-$HOME/Library/Logs/XeneonAIDashboard.log}"
+# Letti anche dal CLI xeneon-ai-dashboard-hook, che legge da solo anche XENEON_AI_DASHBOARD_CODEX_HOOKS ed
+# XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS (i file hooks.json di Codex e di Antigravity): ereditati da questi script.
+SETTINGS_FILE="${XENEON_AI_DASHBOARD_CLAUDE_SETTINGS:-$HOME/.claude/settings.json}"
+DATA_DIR="${XENEON_AI_DASHBOARD_DATA_DIR:-$HOME/Library/Application Support/XeneonAIDashboard}"
+export XENEON_AI_DASHBOARD_CLAUDE_SETTINGS="$SETTINGS_FILE"
+export XENEON_AI_DASHBOARD_DATA_DIR="$DATA_DIR"
 # Solo per i messaggi: gli stessi percorsi che il CLI risolve da solo (non esportati, il CLI legge le variabili originali).
-CODEX_HOOKS_FILE="${EDGE_DASHBOARD_CODEX_HOOKS:-$HOME/.codex/hooks.json}"
-ANTIGRAVITY_HOOKS_FILE="${EDGE_DASHBOARD_ANTIGRAVITY_HOOKS:-$HOME/.gemini/config/hooks.json}"
+CODEX_HOOKS_FILE="${XENEON_AI_DASHBOARD_CODEX_HOOKS:-$HOME/.codex/hooks.json}"
+ANTIGRAVITY_HOOKS_FILE="${XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS:-$HOME/.gemini/config/hooks.json}"
 # Solo per provare gli script: un launchctl finto al posto di quello di sistema.
-LAUNCHCTL="${EDGE_DASHBOARD_LAUNCHCTL:-launchctl}"
+LAUNCHCTL="${XENEON_AI_DASHBOARD_LAUNCHCTL:-launchctl}"
 
 INSTALLED_APP="$APPS_DIR/$APP_BUNDLE"
 INSTALLED_HOOK="$INSTALLED_APP/Contents/Resources/bin/$HOOK_NAME"

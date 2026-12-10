@@ -26,8 +26,8 @@ enum CodexAppServerKeys {
     static let threadNameUpdatedMethod = "thread/name/updated"
 
     // MARK: Client info sent with `initialize`
-    static let clientName = "edge_dashboard"
-    static let clientTitle = "Edge Dashboard"
+    static let clientName = "xeneon_ai_dashboard"
+    static let clientTitle = "Xeneon AI Dashboard"
     /// Keep in step with the repository's `VERSION` file.
     static let clientVersion = "1.0.0"
     static let clientInfo = "clientInfo"

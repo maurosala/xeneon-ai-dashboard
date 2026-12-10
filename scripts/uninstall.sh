@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disinstalla Edge Dashboard. Opzioni: --dry-run, --skip-launchctl. Stessi override di install.sh.
+# Disinstalla Xeneon AI Dashboard. Opzioni: --dry-run, --skip-launchctl. Stessi override di install.sh.
 set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -26,7 +26,7 @@ if [ -n "$HOOK" ]; then
     act "$HOOK" uninstall
 else
     echo "Warning: no $HOOK_NAME binary found, $SETTINGS_FILE was not restored." >&2
-    echo "Run scripts/build-app.sh and try again, or restore the backup $SETTINGS_FILE.edge-dashboard.bak." >&2
+    echo "Run scripts/build-app.sh and try again, or restore the backup $SETTINGS_FILE.xeneon-ai-dashboard.bak." >&2
 fi
 
 # 2. Hook di Codex e di Antigravity: prima di rimuovere il binario, che altrimenti gli agenti continuerebbero a lanciare
@@ -42,7 +42,7 @@ for agent in codex antigravity; do
         antigravity)
             agent_name="Antigravity"
             hooks_file="$ANTIGRAVITY_HOOKS_FILE"
-            manual_step="the \"edge-dashboard\" key"
+            manual_step="the \"xeneon-ai-dashboard\" key"
             ;;
     esac
     if [ -n "$HOOK" ]; then
@@ -51,7 +51,7 @@ for agent in codex antigravity; do
         [ "$DRY_RUN" -eq 1 ] && teardown_args+=(--dry-run)
         if ! "$HOOK" "${teardown_args[@]}"; then
             echo "Warning: $agent_name hooks not removed. Remove $manual_step from $hooks_file by hand," >&2
-            echo "or restore the backup $hooks_file.edge-dashboard.bak." >&2
+            echo "or restore the backup $hooks_file.xeneon-ai-dashboard.bak." >&2
         fi
     else
         echo "Warning: no $HOOK_NAME binary found, the $agent_name hooks were not removed from $hooks_file." >&2

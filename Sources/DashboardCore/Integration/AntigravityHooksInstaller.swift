@@ -1,6 +1,6 @@
 /// `setup` / `teardown` of Antigravity's global `hooks.json` (`SourcePaths.antigravityHooks`, shared by App, CLI and
 /// IDE). The edits come from the pure `AntigravityHooksPatcher`; a file left empty by teardown is deleted (a
-/// symlinked one is emptied through the link instead). A key `edge-dashboard` that is not an object is refused.
+/// symlinked one is emptied through the link instead). A key `xeneon-ai-dashboard` that is not an object is refused.
 public struct AntigravityHooksInstaller: AgentIntegrationInstaller {
     public let target = Provider.antigravity
     private let file: JSONConfigFile

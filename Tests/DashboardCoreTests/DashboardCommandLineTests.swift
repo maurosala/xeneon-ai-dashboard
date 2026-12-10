@@ -19,7 +19,7 @@ final class DashboardCommandLineTests {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("guard-\(UUID().uuidString)", isDirectory: true)
         let folder = root.appendingPathComponent("it's an app/bin", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        stubBinary = folder.appendingPathComponent("edge-dashboard-hook")
+        stubBinary = folder.appendingPathComponent("xeneon-ai-dashboard-hook")
     }
 
     deinit { try? FileManager.default.removeItem(at: root) }
@@ -125,11 +125,11 @@ final class DashboardCommandLineTests {
     }
 
     @Test func antigravityCommandsPrintTheirBodyWhenTheBinaryIsMissing() {
-        let bin = "/opt/edge/edge-dashboard-hook"
+        let bin = "/opt/edge/xeneon-ai-dashboard-hook"
         #expect(AntigravityHooksPatcher.hookCommand(hookBinary: bin, event: .preToolUse)
-            == #"[ -x '/opt/edge/edge-dashboard-hook' ] || { printf '%s\n' '{"decision":"allow"}'; exit 0; }; exec '/opt/edge/edge-dashboard-hook' hook antigravity PreToolUse"#)
+            == #"[ -x '/opt/edge/xeneon-ai-dashboard-hook' ] || { printf '%s\n' '{"decision":"allow"}'; exit 0; }; exec '/opt/edge/xeneon-ai-dashboard-hook' hook antigravity PreToolUse"#)
         #expect(AntigravityHooksPatcher.hookCommand(hookBinary: bin, event: .stop)
-            == #"[ -x '/opt/edge/edge-dashboard-hook' ] || { printf '%s\n' '{}'; exit 0; }; exec '/opt/edge/edge-dashboard-hook' hook antigravity Stop"#)
+            == #"[ -x '/opt/edge/xeneon-ai-dashboard-hook' ] || { printf '%s\n' '{}'; exit 0; }; exec '/opt/edge/xeneon-ai-dashboard-hook' hook antigravity Stop"#)
     }
 
     @Test func everyWrittenFormIsRecognisedAndForeignOnesAreNot() {
@@ -139,7 +139,7 @@ final class DashboardCommandLineTests {
             #expect(DashboardCommandLine.isDashboardCommand(command), "\(command)")
         }
         let quoted = ShellSyntax.quoted(bin)
-        let other = ShellSyntax.quoted("/opt/other/edge-dashboard-hook")
+        let other = ShellSyntax.quoted("/opt/other/xeneon-ai-dashboard-hook")
         let foreign = [
             // a fallback that runs something else, or prints a body we never write
             "[ -x \(quoted) ] || { rm -rf ~; exit 0; }; exec \(quoted) hook antigravity Stop",
@@ -154,7 +154,7 @@ final class DashboardCommandLineTests {
     }
 
     @Test func commandsAreGuardedExecs() {
-        let command = ClaudeSettingsPatcher.hookCommand(hookBinary: "/opt/edge/edge-dashboard-hook", event: .stop)
-        #expect(command == "[ -x '/opt/edge/edge-dashboard-hook' ] || exit 0; exec '/opt/edge/edge-dashboard-hook' hook Stop")
+        let command = ClaudeSettingsPatcher.hookCommand(hookBinary: "/opt/edge/xeneon-ai-dashboard-hook", event: .stop)
+        #expect(command == "[ -x '/opt/edge/xeneon-ai-dashboard-hook' ] || exit 0; exec '/opt/edge/xeneon-ai-dashboard-hook' hook Stop")
     }
 }

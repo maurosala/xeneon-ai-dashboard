@@ -3,7 +3,7 @@ import Synchronization
 import Testing
 @testable import DashboardCore
 
-/// Runs the built `edge-dashboard-hook` binary. Every run gets temp-dir overrides for the data dir, the Claude
+/// Runs the built `xeneon-ai-dashboard-hook` binary. Every run gets temp-dir overrides for the data dir, the Claude
 /// settings file and the Codex hooks file, so the real `~/.claude/settings.json` and `~/.codex/hooks.json` are never touched.
 final class HookCommandTests {
     private struct Run {
@@ -33,7 +33,7 @@ final class HookCommandTests {
     deinit { try? FileManager.default.removeItem(at: root) }
 
     private static func binaryURL() throws -> URL {
-        let name = "edge-dashboard-hook"
+        let name = "xeneon-ai-dashboard-hook"
         let besideTests = Bundle.module.bundleURL.deletingLastPathComponent().appendingPathComponent(name)
         let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let candidates = [besideTests, packageRoot.appendingPathComponent(".build/debug/\(name)")]
@@ -54,10 +54,10 @@ final class HookCommandTests {
         process.executableURL = try executable ?? Self.binaryURL()
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
-        environment["EDGE_DASHBOARD_DATA_DIR"] = (dataDir ?? self.dataDir).path
-        environment["EDGE_DASHBOARD_CLAUDE_SETTINGS"] = settings.path
-        environment["EDGE_DASHBOARD_CODEX_HOOKS"] = codexHooks.path
-        environment["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS"] = antigravityHooks.path
+        environment["XENEON_AI_DASHBOARD_DATA_DIR"] = (dataDir ?? self.dataDir).path
+        environment["XENEON_AI_DASHBOARD_CLAUDE_SETTINGS"] = settings.path
+        environment["XENEON_AI_DASHBOARD_CODEX_HOOKS"] = codexHooks.path
+        environment["XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS"] = antigravityHooks.path
         process.environment = environment
         let input = Pipe(), output = Pipe()
         let errorFile = root.appendingPathComponent("stderr-\(UUID().uuidString)")
@@ -105,7 +105,7 @@ final class HookCommandTests {
     private func binaryCopy(in folder: String) throws -> URL {
         let directory = root.appendingPathComponent(folder, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let copy = directory.appendingPathComponent("edge-dashboard-hook")
+        let copy = directory.appendingPathComponent("xeneon-ai-dashboard-hook")
         try FileManager.default.copyItem(at: try Self.binaryURL(), to: copy)
         return copy.resolvingSymlinksInPath()
     }
@@ -490,7 +490,7 @@ final class HookCommandTests {
         ]
         let originalBytes = try JSONSerialization.data(withJSONObject: original, options: [.prettyPrinted])
         try originalBytes.write(to: settings)
-        let backup = URL(fileURLWithPath: settings.path + ".edge-dashboard.bak")
+        let backup = URL(fileURLWithPath: settings.path + ".xeneon-ai-dashboard.bak")
         let savedStatusLine = dataDir.appendingPathComponent("original-statusline.json")
 
         #expect(try run(["install"]).status == 0)
@@ -619,7 +619,7 @@ final class HookCommandTests {
         #expect(!FileManager.default.fileExists(atPath: settings.path))
         #expect(!FileManager.default.fileExists(atPath: codexHooks.path))
 
-        let ours = try #require(try object(at: antigravityHooks)["edge-dashboard"] as? [String: Any])
+        let ours = try #require(try object(at: antigravityHooks)["xeneon-ai-dashboard"] as? [String: Any])
         #expect(Set(ours.keys) == ["enabled", "SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"])
         let binary = try Self.binaryURL().resolvingSymlinksInPath().path
         let stop = try #require(ours["Stop"] as? [[String: Any]])
@@ -636,13 +636,13 @@ final class HookCommandTests {
         try FileManager.default.createDirectory(at: antigravityHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
         try foreign.write(to: antigravityHooks)
         #expect(try run(["setup", "--only", "antigravity", "--yes"]).status == 0)
-        #expect(try object(at: antigravityHooks)["edge-dashboard"] != nil)
+        #expect(try object(at: antigravityHooks)["xeneon-ai-dashboard"] != nil)
 
         let result = try run(["teardown", "--only", "antigravity", "--yes"])
         #expect(result.status == 0)
         #expect(!result.text.contains("new conversations"))
         #expect(try object(at: antigravityHooks) == JSONSerialization.jsonObject(with: foreign) as? NSDictionary)
-        #expect(try Data(contentsOf: URL(fileURLWithPath: antigravityHooks.path + ".edge-dashboard.bak")) == foreign)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: antigravityHooks.path + ".xeneon-ai-dashboard.bak")) == foreign)
     }
 
     @Test func setupAnswerNoLeavesFiles() throws {
@@ -687,7 +687,7 @@ final class HookCommandTests {
         #expect(result.status == 0)
         #expect(!result.text.contains("/hooks to approve"))
         #expect(try object(at: codexHooks) == JSONSerialization.jsonObject(with: foreignCodexHooks) as? NSDictionary)
-        #expect(try Data(contentsOf: URL(fileURLWithPath: codexHooks.path + ".edge-dashboard.bak")) == foreignCodexHooks)
+        #expect(try Data(contentsOf: URL(fileURLWithPath: codexHooks.path + ".xeneon-ai-dashboard.bak")) == foreignCodexHooks)
     }
 
     @Test func setupFailureOnOneTargetStillAppliesTheOther() throws {

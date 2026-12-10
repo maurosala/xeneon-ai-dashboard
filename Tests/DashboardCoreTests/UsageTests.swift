@@ -14,20 +14,20 @@ import Testing
     #expect(paths.claudeLimits.lastPathComponent == AppConstants.claudeLimitsFileName)
     #expect(paths.claudeProjects.path.hasSuffix("/.claude/projects"))
     #expect(paths.codexSessions.path.hasSuffix("/.codex/sessions"))
-    #expect(paths.dataDir.path.hasSuffix("/Library/Application Support/EdgeDashboard"))
+    #expect(paths.dataDir.path.hasSuffix("/Library/Application Support/XeneonAIDashboard"))
     #expect(paths.claudeSettings.path.hasSuffix("/.claude/settings.json"))
-    #expect(paths.claudeSettingsBackup.path == paths.claudeSettings.path + ".edge-dashboard.bak")
+    #expect(paths.claudeSettingsBackup.path == paths.claudeSettings.path + ".xeneon-ai-dashboard.bak")
     #expect(paths.originalStatusLine.deletingLastPathComponent() == paths.dataDir)
-    #expect(paths.codexHooksBackup.path == paths.codexHooks.path + ".edge-dashboard.bak")
+    #expect(paths.codexHooksBackup.path == paths.codexHooks.path + ".xeneon-ai-dashboard.bak")
 }
 
 @Test func antigravityHooksDefaultsToTheGlobalFileThenTheOverride() {
     let home = FileManager.default.homeDirectoryForCurrentUser
     #expect(SourcePaths.resolved(environment: [:]).antigravityHooks == home.appendingPathComponent(".gemini/config/hooks.json"))
-    #expect(SourcePaths.resolved(environment: ["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS": ""]).antigravityHooks.path.hasSuffix("/.gemini/config/hooks.json"))
-    let overridden = SourcePaths.resolved(environment: ["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS": "/tmp/agy-hooks.json"])
+    #expect(SourcePaths.resolved(environment: ["XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS": ""]).antigravityHooks.path.hasSuffix("/.gemini/config/hooks.json"))
+    let overridden = SourcePaths.resolved(environment: ["XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS": "/tmp/agy-hooks.json"])
     #expect(overridden.antigravityHooks.path == "/tmp/agy-hooks.json")
-    #expect(overridden.antigravityHooksBackup.path == "/tmp/agy-hooks.json.edge-dashboard.bak")
+    #expect(overridden.antigravityHooksBackup.path == "/tmp/agy-hooks.json.xeneon-ai-dashboard.bak")
 }
 
 @Test func codexHooksFollowsCodexHomeThenTheOverride() {
@@ -35,20 +35,20 @@ import Testing
     #expect(SourcePaths.resolved(environment: [:]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
     #expect(SourcePaths.resolved(environment: ["CODEX_HOME": ""]).codexHooks == home.appendingPathComponent(".codex/hooks.json"))
     #expect(SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home"]).codexHooks.path == "/tmp/codex-home/hooks.json")
-    let overridden = SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home", "EDGE_DASHBOARD_CODEX_HOOKS": "/tmp/edge-hooks.json"])
+    let overridden = SourcePaths.resolved(environment: ["CODEX_HOME": "/tmp/codex-home", "XENEON_AI_DASHBOARD_CODEX_HOOKS": "/tmp/edge-hooks.json"])
     #expect(overridden.codexHooks.path == "/tmp/edge-hooks.json")
 }
 
 @Test func resolvedPathsApplyEnvironmentOverrides() {
     let overridden = SourcePaths.resolved(environment: [
-        "EDGE_DASHBOARD_DATA_DIR": "/tmp/edge-data",
-        "EDGE_DASHBOARD_CLAUDE_SETTINGS": "/tmp/edge-settings.json",
+        "XENEON_AI_DASHBOARD_DATA_DIR": "/tmp/edge-data",
+        "XENEON_AI_DASHBOARD_CLAUDE_SETTINGS": "/tmp/edge-settings.json",
     ])
     #expect(overridden.dataDir.path == "/tmp/edge-data")
     #expect(overridden.claudeSettings.path == "/tmp/edge-settings.json")
     #expect(overridden.claudeProjects == SourcePaths.standard.claudeProjects)
 
-    let blank = SourcePaths.resolved(environment: ["EDGE_DASHBOARD_DATA_DIR": "", "EDGE_DASHBOARD_CLAUDE_SETTINGS": ""])
+    let blank = SourcePaths.resolved(environment: ["XENEON_AI_DASHBOARD_DATA_DIR": "", "XENEON_AI_DASHBOARD_CLAUDE_SETTINGS": ""])
     #expect(blank.dataDir == SourcePaths.standard.dataDir)
     #expect(blank.claudeSettings == SourcePaths.standard.claudeSettings)
 }

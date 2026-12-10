@@ -69,7 +69,7 @@ struct CodexAppServerConnectionTests {
             let notification = try #require(lines.firstIndex(of: initialized))
             #expect(request < response)
             #expect(response < notification)
-            let clientInfo = #""clientInfo":{"name":"edge_dashboard","title":"Edge Dashboard","version":""#
+            let clientInfo = #""clientInfo":{"name":"xeneon_ai_dashboard","title":"Xeneon AI Dashboard","version":""#
             #expect(lines[request].contains(clientInfo))
         }
     }

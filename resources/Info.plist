@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>com.maurosala.edge-dashboard</string>
+    <string>com.maurosala.xeneon-ai-dashboard</string>
     <key>CFBundleName</key>
-    <string>Edge Dashboard</string>
+    <string>Xeneon AI Dashboard</string>
     <key>CFBundleDisplayName</key>
-    <string>Edge Dashboard</string>
+    <string>Xeneon AI Dashboard</string>
     <key>CFBundleExecutable</key>
-    <string>EdgeDashboard</string>
+    <string>XeneonAIDashboard</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundlePackageType</key>

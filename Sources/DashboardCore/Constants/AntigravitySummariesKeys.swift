@@ -7,7 +7,7 @@ enum AntigravitySummariesKeys {
     /// Relative to the home directory.
     static let databasePath = ".gemini/antigravity/conversation_summaries.db"
     /// Test-only override, read by `SourcePaths.resolved(environment:)`.
-    static let databaseEnvironmentKey = "EDGE_DASHBOARD_ANTIGRAVITY_SUMMARIES"
+    static let databaseEnvironmentKey = "XENEON_AI_DASHBOARD_ANTIGRAVITY_SUMMARIES"
 
     /// Read-only URI query first. `readonly_shm=1` maps the `-shm` wal-index read-only: `mode=ro` alone still writes
     /// its read mark there (byte-compared, SQLite 3.54), this writes no byte of any file and still reads the titles

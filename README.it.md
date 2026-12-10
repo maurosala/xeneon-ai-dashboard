@@ -1,4 +1,4 @@
-# Edge Agent Dashboard
+# Xeneon AI Dashboard
 
 🇬🇧 [Read this README in English](README.md)
 
@@ -6,7 +6,7 @@ App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su
 
 Provider: **Claude Code**, **Codex** e **Antigravity**. Ognuno si puo' nascondere dalle Impostazioni ("Show Claude", "Show Codex", "Show Antigravity"): nasconderlo filtra schede, righe, conteggi, ticker e dettaglio, ma non ferma la raccolta dei dati.
 
-La finestra si chiama "Xeneon AI Dashboard"; il pacchetto resta `EdgeDashboard.app` (il percorso installato e il LaunchAgent dipendono dal nome).
+L'app si chiama "Xeneon AI Dashboard": pacchetto `XeneonAIDashboard.app`, riga di comando `xeneon-ai-dashboard-hook`, LaunchAgent `com.maurosala.xeneon-ai-dashboard`.
 
 ![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
 
@@ -81,28 +81,28 @@ Tutte le schermate:
 scripts/build-app.sh
 ```
 
-Crea `dist/EdgeDashboard.app` (firma ad-hoc, cartella ignorata da git). La versione si cambia nel file `VERSION`.
+Crea `dist/XeneonAIDashboard.app` (firma ad-hoc, cartella ignorata da git). La versione si cambia nel file `VERSION`.
 
 L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-icon.swift`; per rigenerarla dopo una modifica: `scripts/make-icon.sh`.
 
 ## Installare con Homebrew
 
 ```sh
-brew tap maurosala/edge-dashboard https://github.com/maurosala/xeneon-ai-dashboard
-brew trust maurosala/edge-dashboard
-brew install --cask edge-dashboard
-edge-dashboard-hook setup
+brew tap maurosala/xeneon-ai-dashboard https://github.com/maurosala/xeneon-ai-dashboard
+brew trust maurosala/xeneon-ai-dashboard
+brew install --cask xeneon-ai-dashboard
+xeneon-ai-dashboard-hook setup
 ```
 
-Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `edge-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
+Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `xeneon-ai-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
 
-`edge-dashboard-hook setup` collega la dashboard a Claude Code, a Codex e ad Antigravity: mostra le modifiche a `~/.claude/settings.json`, `~/.codex/hooks.json` e `~/.gemini/config/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `edge-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
+`xeneon-ai-dashboard-hook setup` collega la dashboard a Claude Code, a Codex e ad Antigravity: mostra le modifiche a `~/.claude/settings.json`, `~/.codex/hooks.json` e `~/.gemini/config/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `xeneon-ai-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
 
-Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
+Aggiornare: `brew upgrade --cask xeneon-ai-dashboard` (chiude l'app, la sostituisce e la riavvia).
 
-Disinstallare: **prima** `edge-dashboard-hook teardown`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code, Codex e Antigravity continuano a funzionare: gli hook non fanno nulla (quelli di Antigravity rispondono solo `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi), ma la status line resta vuota invece di tornare alla tua.
+Disinstallare: **prima** `xeneon-ai-dashboard-hook teardown`, poi `brew uninstall --cask xeneon-ai-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code, Codex e Antigravity continuano a funzionare: gli hook non fanno nulla (quelli di Antigravity rispondono solo `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi), ma la status line resta vuota invece di tornare alla tua.
 
-Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.edge-dashboard`) e si contenderebbero l'avvio.
+Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.xeneon-ai-dashboard`) e si contenderebbero l'avvio.
 
 ## Installare dal sorgente
 
@@ -113,14 +113,14 @@ scripts/install.sh
 Lo script, nell'ordine:
 
 1. compila (salta con `--no-build`);
-2. copia l'app in `~/Applications/EdgeDashboard.app`;
-3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Quit" no);
+2. copia l'app in `~/Applications/XeneonAIDashboard.app`;
+3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.xeneon-ai-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Quit" no);
 4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
 
-Lo script collega solo Claude Code (con `edge-dashboard-hook setup --only claude`). Per Codex e Antigravity esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) e `setup --only antigravity`.
+Lo script collega solo Claude Code (con `xeneon-ai-dashboard-hook setup --only claude`). Per Codex e Antigravity esegui poi `~/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) e `setup --only antigravity`.
 
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
-Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
+Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `XENEON_AI_DASHBOARD_APPS_DIR`, `XENEON_AI_DASHBOARD_LAUNCH_AGENTS_DIR`, `XENEON_AI_DASHBOARD_LOG_FILE`, `XENEON_AI_DASHBOARD_CLAUDE_SETTINGS`, `XENEON_AI_DASHBOARD_CODEX_HOOKS`, `XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS`, `XENEON_AI_DASHBOARD_DATA_DIR` (e `XENEON_AI_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
 
 Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "First import of the logs…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
 
@@ -137,7 +137,7 @@ I font stanno in `resources/fonts/` e `scripts/build-app.sh` li copia in `Conten
    git tag 1.2.3 && git push origin 1.2.3
    ```
 
-Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag corrisponda a `VERSION` e che sia su `main`, esegue i test, compila l'app, pubblica la release GitHub con `EdgeDashboard-<versione>.zip` e aggiorna versione e sha256 in `Casks/edge-dashboard.rb` con un commit su `main`. Il workflow `CI` compila e testa ogni push su `main` e ogni pull request.
+Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag corrisponda a `VERSION` e che sia su `main`, esegue i test, compila l'app, pubblica la release GitHub con `XeneonAIDashboard-<versione>.zip` e aggiorna versione e sha256 in `Casks/xeneon-ai-dashboard.rb` con un commit su `main`. Il workflow `CI` compila e testa ogni push su `main` e ogni pull request.
 
 ## Disinstallare
 
@@ -145,17 +145,17 @@ Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag cor
 scripts/uninstall.sh
 ```
 
-Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex e di Antigravity (con `edge-dashboard-hook teardown --only codex` e `--only antigravity`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se uno dei due teardown non riesce lo script avvisa, indica come rifarlo a mano, e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
+Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex e di Antigravity (con `xeneon-ai-dashboard-hook teardown --only codex` e `--only antigravity`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se uno dei due teardown non riesce lo script avvisa, indica come rifarlo a mano, e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.xeneon-ai-dashboard.bak` e `hooks.json.xeneon-ai-dashboard.bak` restano dove sono.
 
-**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e i `hooks.json` di Codex e di Antigravity puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output; quelli di Antigravity stampano solo la risposta neutra, `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `edge-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
+**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e i `hooks.json` di Codex e di Antigravity puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output; quelli di Antigravity stampano solo la risposta neutra, `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `xeneon-ai-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `xeneon-ai-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
 
-La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
+La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.xeneon-ai-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
 ## Configurare gli agenti
 
 ```sh
-edge-dashboard-hook setup [--only claude|codex|antigravity] [--dry-run] [--yes]
-edge-dashboard-hook teardown [--only claude|codex|antigravity] [--dry-run] [--yes]
+xeneon-ai-dashboard-hook setup [--only claude|codex|antigravity] [--dry-run] [--yes]
+xeneon-ai-dashboard-hook teardown [--only claude|codex|antigravity] [--dry-run] [--yes]
 ```
 
 `setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude, Codex e Antigravity, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json`) e chiede "Apply to <percorso>? [y/N]": `y` o `yes`, maiuscole o minuscole, applicano; qualsiasi altra risposta (o nessuna, e anche `s` o `si`, accettati dalle versioni precedenti) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: already configured". Il file viene riscritto nel formato della dashboard (chiavi ordinate, rientro di 2 spazi, `"chiave" : valore`): se quello attuale e' scritto in un altro formato, il diff parte dal file gia' riformattato, cosi' mostra solo le modifiche reali, ed e' preceduto da "Note: the file will be reformatted."
@@ -164,22 +164,22 @@ edge-dashboard-hook teardown [--only claude|codex|antigravity] [--dry-run] [--ye
 - `--dry-run`: stampa i diff e non scrive nulla;
 - `--yes`: applica senza chiedere.
 
-Prima della prima modifica il file viene copiato una sola volta in `<file>.edge-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
+Prima della prima modifica il file viene copiato una sola volta in `<file>.xeneon-ai-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
 
-In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. Se l'app viene rimossa i comandi non fanno nulla (escono con codice 0, senza output). `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
+In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `xeneon-ai-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. Se l'app viene rimossa i comandi non fanno nulla (escono con codice 0, senza output). `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
 
-In Antigravity `setup` aggiunge a `~/.gemini/config/hooks.json` una sola voce, con chiave `edge-dashboard`, con un hook per `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, `PreToolUse` e `PostToolUse` (comando `edge-dashboard-hook hook antigravity <Evento>`, timeout 5 s; `PreToolUse` risponde sempre `{"decision":"allow"}`, non blocca mai uno strumento, gli altri eventi `{}`). Se l'app viene rimossa i comandi escono con codice 0 e danno la stessa risposta, senza registrare nulla. Quel file globale serve l'App, la CLI e l'IDE di Antigravity. Gli hook valgono per le conversazioni nuove, non per quelle gia' aperte. `setup` sostituisce per intero la voce `edge-dashboard` (anche con un percorso vecchio) e non tocca nessun'altra chiave; se la voce non e' un oggetto, o il file non e' un oggetto JSON, rifiuta e non scrive. `teardown` toglie solo la chiave `edge-dashboard`; se non resta altro cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta).
+In Antigravity `setup` aggiunge a `~/.gemini/config/hooks.json` una sola voce, con chiave `xeneon-ai-dashboard`, con un hook per `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, `PreToolUse` e `PostToolUse` (comando `xeneon-ai-dashboard-hook hook antigravity <Evento>`, timeout 5 s; `PreToolUse` risponde sempre `{"decision":"allow"}`, non blocca mai uno strumento, gli altri eventi `{}`). Se l'app viene rimossa i comandi escono con codice 0 e danno la stessa risposta, senza registrare nulla. Quel file globale serve l'App, la CLI e l'IDE di Antigravity. Gli hook valgono per le conversazioni nuove, non per quelle gia' aperte. `setup` sostituisce per intero la voce `xeneon-ai-dashboard` (anche con un percorso vecchio) e non tocca nessun'altra chiave; se la voce non e' un oggetto, o il file non e' un oggetto JSON, rifiuta e non scrive. `teardown` toglie solo la chiave `xeneon-ai-dashboard`; se non resta altro cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta).
 
 Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninstall` (descritte sotto), ma mostrando prima il diff.
 
 ## Cosa modifica in Claude Code
 
-In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashboard.bak`):
+In `~/.claude/settings.json` (backup una sola volta in `settings.json.xeneon-ai-dashboard.bak`):
 
-- aggiunge un hook per ciascuno di questi 10 eventi: `UserPromptSubmit`, `Stop`, `SessionStart`, `SessionEnd` (sincroni, come prima), `PreToolUse`, `Notification`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure` (asincroni). Comando `edge-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0;
+- aggiunge un hook per ciascuno di questi 10 eventi: `UserPromptSubmit`, `Stop`, `SessionStart`, `SessionEnd` (sincroni, come prima), `PreToolUse`, `Notification`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure` (asincroni). Comando `xeneon-ai-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0;
 - gli hook asincroni (`"async": true`) non rallentano mai Claude Code e non possono decidere nulla: niente permessi, blocchi o riscritture. `PostToolUse` e `PostToolUseFailure` usano il matcher `AskUserQuestion|ExitPlanMode` (solo domande e piani); gli altri non hanno matcher. Poiche' Claude Code non applica il timeout agli hook asincroni, il relay si ferma da solo dopo 2 s;
 - chi aveva gia' installato la versione precedente viene aggiornato sul posto: `PreToolUse` e `Notification` diventano asincroni, i 4 eventi nuovi si aggiungono, nessun duplicato e le voci di altri non vengono toccate;
-- incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
+- incapsula la status line: `xeneon-ai-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
 - i comandi sono protetti: se l'app viene rimossa senza disinstallare non fanno nulla (escono con codice 0, senza output) e Claude Code continua a funzionare, con la status line vuota;
 - non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.
 
@@ -187,7 +187,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 
 ## Dove stanno i dati
 
-`~/Library/Application Support/EdgeDashboard/`:
+`~/Library/Application Support/XeneonAIDashboard/`:
 
 - `dashboard.sqlite` storico dei token, piu' 24 ore di campioni di quota (solo provider, finestra, percentuale e ora) per il BURN
 - `hook-events.jsonl` eventi ricevuti dagli hook (ruotato a 5 MB in `.1`)
@@ -196,7 +196,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 - `original-statusline.json` status line originale (solo mentre l'integrazione e' attiva): **serve alla disinstallazione**
 - `requests.sock` socket locale da cui l'app riceve il testo delle richieste di Claude (solo mentre l'app e' aperta, nessun dato su disco)
 
-Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
+Log dell'app: `~/Library/Logs/XeneonAIDashboard.log`.
 
 ## Modalita'
 
@@ -308,9 +308,9 @@ Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal pro
 
 ## Risoluzione problemi
 
-- L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
-- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime JPEG elencate in Schermate (animazioni ferme su una fase fissa, quindi riproducibili). Non scrive nelle preferenze dell'app.
-- Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (dopo aver spostato l'app rilancia `edge-dashboard-hook setup` dalla nuova posizione: aggiorna il percorso in `settings.json`, in `~/.codex/hooks.json` di Codex e in `~/.gemini/config/hooks.json` di Antigravity).
+- L'app non parte al login: controlla `~/Library/Logs/XeneonAIDashboard.log` e `launchctl print gui/$UID/com.maurosala.xeneon-ai-dashboard`.
+- Verificare l'aspetto senza schermo: `dist/XeneonAIDashboard.app/Contents/MacOS/XeneonAIDashboard --render-preview <cartella>` salva le anteprime JPEG elencate in Schermate (animazioni ferme su una fase fissa, quindi riproducibili). Non scrive nelle preferenze dell'app.
+- Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `xeneon-ai-dashboard-hook` e che il percorso esista ancora (dopo aver spostato l'app rilancia `xeneon-ai-dashboard-hook setup` dalla nuova posizione: aggiorna il percorso in `settings.json`, in `~/.codex/hooks.json` di Codex e in `~/.gemini/config/hooks.json` di Antigravity).
 
 ## Verifica manuale
 
@@ -336,9 +336,9 @@ In ciascuna delle tre modalita' (Edge, Standard, Floating):
 
 ## Limiti noti
 
-- Antigravity: le richieste di permesso non sono rilevate (solo `ask_question` fa attendere una domanda); gli stati di accesso e di chiave API non sono distinti dagli errori temporanei; i bucket con solo un conteggio e le finestre diverse da 5 ore e settimana non compaiono; non e' verificato se CLI e IDE condividano la stessa quota. Gli hook valgono per le conversazioni nuove dopo `edge-dashboard-hook setup --only antigravity`.
+- Antigravity: le richieste di permesso non sono rilevate (solo `ask_question` fa attendere una domanda); gli stati di accesso e di chiave API non sono distinti dagli errori temporanei; i bucket con solo un conteggio e le finestre diverse da 5 ore e settimana non compaiono; non e' verificato se CLI e IDE condividano la stessa quota. Gli hook valgono per le conversazioni nuove dopo `xeneon-ai-dashboard-hook setup --only antigravity`.
 - Codex: le quote mostrano solo il bucket `codex` e le finestre di 5 ore e 7 giorni; gli altri bucket e finestre non compaiono.
-- Codex: senza gli hook (`edge-dashboard-hook setup --only codex`, poi `/hooks` in Codex) le sessioni vengono solo dai rollout e le richieste di permesso non sono rilevate. Le domande di Codex (`request_user_input`) non passano dagli hook in nessun caso.
+- Codex: senza gli hook (`xeneon-ai-dashboard-hook setup --only codex`, poi `/hooks` in Codex) le sessioni vengono solo dai rollout e le richieste di permesso non sono rilevate. Le domande di Codex (`request_user_input`) non passano dagli hook in nessun caso.
 - Per le sessioni elencate da `claude agents` lo stato viene da li' e si aggiorna a ogni lettura. Per una sessione nota solo dagli hook, dopo che approvi un permesso la riga resta gialla ("Waiting for approval") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
 - Il testo delle richieste di Claude (domande, piani, comandi, messaggi, dettagli degli errori) arriva solo mentre l'app e' aperta e resta solo in memoria: con l'app chiusa, o dopo un riavvio, il dettaglio di una richiesta vista prima mostra solo lo strumento ("Tool: Bash"), o "The content is available in the source app". Le richieste di accesso di rete della sandbox mostrano solo il messaggio della notifica.
 - Se un'altra copia dell'app sta gia' ricevendo il testo delle richieste, o il percorso della cartella dati e' troppo lungo per un socket (oltre 103 byte), questa copia funziona senza testo delle richieste e il dettaglio mostra solo lo strumento.

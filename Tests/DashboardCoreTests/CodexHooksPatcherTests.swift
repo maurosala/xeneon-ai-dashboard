@@ -3,7 +3,7 @@ import Testing
 @testable import DashboardCore
 
 struct CodexHooksPatcherTests {
-    private let bin = "/Users/example/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook"
+    private let bin = "/Users/example/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook"
     private let events = [
         "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",
         "PermissionRequest", "Stop", "Interrupt", "SubagentStart", "SubagentStop",
@@ -64,7 +64,7 @@ struct CodexHooksPatcherTests {
     }
 
     @Test func staleBinaryPathIsReplaced() {
-        let old = CodexHooksPatcher.install(into: foreign, hookBinary: "/old place/edge-dashboard-hook")
+        let old = CodexHooksPatcher.install(into: foreign, hookBinary: "/old place/xeneon-ai-dashboard-hook")
         let patched = CodexHooksPatcher.install(into: old, hookBinary: bin)
         for event in events {
             let commands = handlers(patched, event).compactMap { $0["command"] as? String }
@@ -120,7 +120,7 @@ struct CodexHooksPatcherTests {
     }
 
     @Test func uninstallRemovesLegacyAndGuardedEntries() {
-        let legacy = legacyInstall(into: foreign, hookBinary: "/old place/edge-dashboard-hook")
+        let legacy = legacyInstall(into: foreign, hookBinary: "/old place/xeneon-ai-dashboard-hook")
         let both = CodexHooksPatcher.install(into: legacy, hookBinary: bin)
         #expect(equal(CodexHooksPatcher.uninstall(from: legacy), foreign))
         #expect(equal(CodexHooksPatcher.uninstall(from: both), foreign))

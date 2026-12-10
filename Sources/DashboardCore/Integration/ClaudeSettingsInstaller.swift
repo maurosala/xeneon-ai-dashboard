@@ -21,7 +21,7 @@ public enum ClaudeSettingsInstaller {
 
     /// Removes our hooks (from any path), restores the original status line and deletes the saved copy.
     /// The original comes from `original-statusline.json`; when that is missing or unreadable, from the `statusLine`
-    /// of the settings backup (`settings.json.edge-dashboard.bak`, which may legitimately have none). When neither
+    /// of the settings backup (`settings.json.xeneon-ai-dashboard.bak`, which may legitimately have none). When neither
     /// can be read, the wrapper is removed without a replacement and a warning is returned. No settings file: no-op.
     /// - Returns: warnings for the user (printed by the CLI).
     @discardableResult

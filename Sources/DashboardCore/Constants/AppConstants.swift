@@ -83,7 +83,7 @@ public enum AppConstants {
     // Timing (seconds)
     public static let ingestDebounce: TimeInterval = 0.5
     /// The serial queue ingestion passes run on (`IngestionWorker`).
-    static let ingestionQueueLabel = "com.maurosala.edge-dashboard.ingestion"
+    static let ingestionQueueLabel = "com.maurosala.xeneon-ai-dashboard.ingestion"
     public static let clockTick: TimeInterval = 5
 
     // Anthropic usage polling (seconds)
@@ -107,7 +107,7 @@ public enum AppConstants {
     /// Time `security` gets to exit after SIGTERM before SIGKILL, when the credential read times out.
     public static let credentialReadKillGrace: TimeInterval = 0.2
     /// The name of the threads that run a subprocess's blocking work (`DedicatedThread`).
-    static let subprocessThreadName = "com.maurosala.edge-dashboard.subprocess-io"
+    static let subprocessThreadName = "com.maurosala.xeneon-ai-dashboard.subprocess-io"
     public static let millisecondsPerSecond: Double = 1000
 
     // `claude agents --json --all` polling (seconds, bytes)
@@ -158,9 +158,9 @@ public enum AppConstants {
     /// Bytes read from a client at a time.
     static let requestSocketReadChunk = 16 * 1024
     /// The serial queue the listener accepts and reads on, off the main actor.
-    static let requestSocketQueueLabel = "com.maurosala.edge-dashboard.request-socket"
+    static let requestSocketQueueLabel = "com.maurosala.xeneon-ai-dashboard.request-socket"
     /// The queue the relay's deadline fires on (the main thread may be blocked reading stdin).
-    static let hookRelayDeadlineQueueLabel = "com.maurosala.edge-dashboard.hook-deadline"
+    static let hookRelayDeadlineQueueLabel = "com.maurosala.xeneon-ai-dashboard.hook-deadline"
 
     // `codex app-server` connection (seconds, bytes)
     public static let codexRequestTimeout: TimeInterval = 15
@@ -171,7 +171,7 @@ public enum AppConstants {
     /// The server's stderr is drained (never shown); at most this much of it is kept.
     static let codexStderrLimit = 64 * 1024
     /// The serial queue that writes to the server's stdin, off the connection actor.
-    static let codexStdinQueueLabel = "com.maurosala.edge-dashboard.codex-stdin"
+    static let codexStdinQueueLabel = "com.maurosala.xeneon-ai-dashboard.codex-stdin"
 
     // Provider quota polling, Codex app-server and agy (seconds); failures back off by `usagePollBackoffFactor` up to
     // `usagePollMaxBackoff`

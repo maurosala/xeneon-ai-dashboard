@@ -3,7 +3,7 @@ import Testing
 @testable import DashboardCore
 
 struct AntigravityHooksPatcherTests {
-    private let bin = "/Users/example/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook"
+    private let bin = "/Users/example/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook"
     private let events = ["SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"]
     private let foreign: [String: Any] = [
         "my-lint": ["PreToolUse": [["matcher": "run_command", "hooks": [["type": "command", "command": "./lint.sh"]]]]],
@@ -24,11 +24,11 @@ struct AntigravityHooksPatcherTests {
         return a.isEqual(b)
     }
 
-    private func entry(_ config: [String: Any]) -> [String: Any]? { config["edge-dashboard"] as? [String: Any] }
+    private func entry(_ config: [String: Any]) -> [String: Any]? { config["xeneon-ai-dashboard"] as? [String: Any] }
 
     @Test func installAddsOurEntryWithSixEvents() throws {
         let patched = AntigravityHooksPatcher.install(into: [:], hookBinary: bin)
-        #expect(Set(patched.keys) == ["edge-dashboard"])
+        #expect(Set(patched.keys) == ["xeneon-ai-dashboard"])
         let ours = try #require(entry(patched))
         #expect(Set(ours.keys) == Set(events + ["enabled"]))
         #expect(ours["enabled"] as? Bool == true)
@@ -47,7 +47,7 @@ struct AntigravityHooksPatcherTests {
     }
 
     @Test func staleBinaryPathIsReplaced() throws {
-        let old = "/old/place/edge-dashboard-hook"
+        let old = "/old/place/xeneon-ai-dashboard-hook"
         let stale = AntigravityHooksPatcher.install(into: foreign, hookBinary: old)
         let patched = AntigravityHooksPatcher.install(into: stale, hookBinary: bin)
         #expect(equal(patched, AntigravityHooksPatcher.install(into: foreign, hookBinary: bin)))
@@ -55,15 +55,15 @@ struct AntigravityHooksPatcherTests {
     }
 
     @Test func staleShapeIsReplacedWhole() {
-        let stale: [String: Any] = ["edge-dashboard": ["enabled": false, "Stop": "junk", "Extra": [1]]]
+        let stale: [String: Any] = ["xeneon-ai-dashboard": ["enabled": false, "Stop": "junk", "Extra": [1]]]
         let patched = AntigravityHooksPatcher.install(into: stale, hookBinary: bin)
         #expect(equal(patched, AntigravityHooksPatcher.install(into: [:], hookBinary: bin)))
     }
 
     @Test func foreignEntriesAreUntouched() {
-        // A foreign key is never ours, even when its commands mention edge-dashboard-hook.
+        // A foreign key is never ours, even when its commands mention xeneon-ai-dashboard-hook.
         var config = foreign
-        config["other"] = ["Stop": [["type": "command", "command": guarded("/x/edge-dashboard-hook", "Stop")]]]
+        config["other"] = ["Stop": [["type": "command", "command": guarded("/x/xeneon-ai-dashboard-hook", "Stop")]]]
         let installed = AntigravityHooksPatcher.install(into: config, hookBinary: bin)
         #expect(equal(installed["my-lint"], config["my-lint"]))
         #expect(equal(installed["other"], config["other"]))
@@ -81,9 +81,9 @@ struct AntigravityHooksPatcherTests {
     }
 
     @Test func nonObjectEntryIsInvalid() {
-        #expect(AntigravityHooksPatcher.hasInvalidEntry(["edge-dashboard": [1, 2]]))
-        #expect(AntigravityHooksPatcher.hasInvalidEntry(["edge-dashboard": "x"]))
-        #expect(!AntigravityHooksPatcher.hasInvalidEntry(["edge-dashboard": [String: Any]()]))
+        #expect(AntigravityHooksPatcher.hasInvalidEntry(["xeneon-ai-dashboard": [1, 2]]))
+        #expect(AntigravityHooksPatcher.hasInvalidEntry(["xeneon-ai-dashboard": "x"]))
+        #expect(!AntigravityHooksPatcher.hasInvalidEntry(["xeneon-ai-dashboard": [String: Any]()]))
         #expect(!AntigravityHooksPatcher.hasInvalidEntry(foreign))
     }
 }

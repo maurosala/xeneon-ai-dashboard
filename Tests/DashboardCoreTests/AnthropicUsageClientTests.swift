@@ -80,7 +80,7 @@ private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         #expect(request.url?.absoluteString == AnthropicUsageKeys.usageURL)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(Self.token)")
         #expect(request.value(forHTTPHeaderField: "anthropic-beta") == "oauth-2025-04-20")
-        #expect(request.value(forHTTPHeaderField: "User-Agent") == "edge-dashboard")
+        #expect(request.value(forHTTPHeaderField: "User-Agent") == "xeneon-ai-dashboard")
         #expect(request.timeoutInterval == AppConstants.usageRequestTimeout)
     }
 

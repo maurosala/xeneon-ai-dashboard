@@ -3,7 +3,7 @@ import Foundation
 /// Where to look for the bundled `.ttf` files, in order of preference. Pure path logic: it touches no disk.
 public enum FontDirectoryLocator {
     /// 1. `bundleResources/Fonts`; 2. `<parent>/resources/fonts` for up to `maxParents` parents of `executable`,
-    /// nearest first (covers `swift run` and `.build/…/EdgeDashboard --render-preview`). Inside an installed `.app`
+    /// nearest first (covers `swift run` and `.build/…/XeneonAIDashboard --render-preview`). Inside an installed `.app`
     /// only the bundle's own `Fonts` is a candidate: the walk would reach `~/Applications` and beyond.
     public static func candidates(bundleResources: URL?, executable: URL) -> [URL] {
         var result: [URL] = []

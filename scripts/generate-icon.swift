@@ -1,4 +1,4 @@
-// Generates the EdgeDashboard app icon: silky flowing waves (pearl, coral,
+// Generates the XeneonAIDashboard app icon: silky flowing waves (pearl, coral,
 // violet, blue) inside a macOS rounded-square. Usage:
 //   swift scripts/generate-icon.swift <output-1024.png>   (usato da scripts/make-icon.sh)
 import AppKit

@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 @main
-struct EdgeDashboardApp: App {
+struct XeneonAIDashboardApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {

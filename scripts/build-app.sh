@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila in release e assembla dist/EdgeDashboard.app (firma ad-hoc).
+# Compila in release e assembla dist/XeneonAIDashboard.app (firma ad-hoc).
 set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"

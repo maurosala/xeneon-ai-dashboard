@@ -57,12 +57,12 @@ public struct SourcePaths: Sendable {
     public static let standard = SourcePaths(
         claudeProjects: home.appendingPathComponent(".claude/projects", isDirectory: true),
         codexSessions: home.appendingPathComponent(".codex/sessions", isDirectory: true),
-        dataDir: home.appendingPathComponent("Library/Application Support/EdgeDashboard", isDirectory: true),
+        dataDir: home.appendingPathComponent("Library/Application Support/XeneonAIDashboard", isDirectory: true),
         antigravitySummaries: defaultAntigravitySummaries
     )
 
-    /// `standard`, with the test-only overrides `EDGE_DASHBOARD_DATA_DIR`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`,
-    /// `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS` and `EDGE_DASHBOARD_ANTIGRAVITY_SUMMARIES`, and
+    /// `standard`, with the test-only overrides `XENEON_AI_DASHBOARD_DATA_DIR`, `XENEON_AI_DASHBOARD_CLAUDE_SETTINGS`,
+    /// `XENEON_AI_DASHBOARD_CODEX_HOOKS`, `XENEON_AI_DASHBOARD_ANTIGRAVITY_HOOKS` and `XENEON_AI_DASHBOARD_ANTIGRAVITY_SUMMARIES`, and
     /// Codex's own `CODEX_HOME`. The only place these environment variables are read.
     public static func resolved(environment: [String: String] = ProcessInfo.processInfo.environment) -> SourcePaths {
         let base = standard

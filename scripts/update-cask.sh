@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Scrive versione e sha256 della release in Casks/edge-dashboard.rb. Uso: scripts/update-cask.sh 1.2.3 <sha256>
+# Scrive versione e sha256 della release in Casks/xeneon-ai-dashboard.rb. Uso: scripts/update-cask.sh 1.2.3 <sha256>
 set -euo pipefail
 # shellcheck source=scripts/common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -10,7 +10,7 @@ NEW_SHA="$2"
 [[ "$NEW_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version is not SemVer MAJOR.MINOR.PATCH: $NEW_VERSION"
 [[ "$NEW_SHA" =~ ^[0-9a-f]{64}$ ]] || die "invalid sha256: $NEW_SHA"
 
-CASK="$REPO_ROOT/Casks/edge-dashboard.rb"
+CASK="$REPO_ROOT/Casks/xeneon-ai-dashboard.rb"
 [ -f "$CASK" ] || die "$CASK is missing"
 
 sed -i '' -E \

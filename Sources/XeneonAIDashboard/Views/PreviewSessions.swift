@@ -72,7 +72,7 @@ extension PreviewData {
                         title: "Search the Downloads files"),
             codex("radews.com", .idle(since: ago(hour + 5 * minute)), "apply_patch"),
             antigravity("9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d", .idle(since: ago(50 * minute)), "read_file", title: nil),
-            claude("edge-dashboard", .idle(since: ago(40 * minute)), "Edit",
+            claude("xeneon-ai-dashboard", .idle(since: ago(40 * minute)), "Edit",
                    liveness: .noProcess(since: ago(40 * minute))),
             claude("nightly-report", .failed(since: ago(25 * minute)), nil, name: "nightly report"),
         ]
@@ -100,7 +100,7 @@ extension PreviewData {
         event(.claude, "worker.zero-parser", .toolChanged("Read"), ago(6 * minute + 30)),
         event(.claude, "tacticalwasp.com", .answerReady, ago(9 * minute)),
         event(.claude, "nightly-report", .failed(.rateLimit), ago(25 * minute)),
-        event(.claude, "edge-dashboard", .ended, ago(40 * minute)),
+        event(.claude, "xeneon-ai-dashboard", .ended, ago(40 * minute)),
         event(.codex, "invoice-cleanup", .ended, ago(52 * minute)),
     ]
 

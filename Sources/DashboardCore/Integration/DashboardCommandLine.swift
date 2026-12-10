@@ -36,7 +36,7 @@ enum DashboardCommandLine {
         return K.commandGuardLineOpening + " " + ShellSyntax.quoted(line) + K.commandGuardLineClosing
     }
 
-    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, guarded (with or without one of our
+    /// True for `<any path>/xeneon-ai-dashboard-hook hook|statusline …`, guarded (with or without one of our
     /// missing-binary lines) or not, quoted or not. A guard must test the very binary it runs; a command for any other
     /// binary, guarded alike, is never ours, nor is a guard that runs or prints anything else.
     static func isDashboardCommand(_ command: String) -> Bool {

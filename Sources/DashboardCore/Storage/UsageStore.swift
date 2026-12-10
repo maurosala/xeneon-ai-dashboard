@@ -3,7 +3,7 @@ import Foundation
 /// SQLite archive of token usage, file offsets and quota readings (one per provider and source).
 /// All database access runs synchronously on one private serial queue.
 public final class UsageStore: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.maurosala.edge-dashboard.usage-store")
+    private let queue = DispatchQueue(label: "com.maurosala.xeneon-ai-dashboard.usage-store")
     private let connection: SQLiteConnection
 
     public init(databaseURL: URL) throws {

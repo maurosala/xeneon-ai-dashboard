@@ -4,7 +4,7 @@ import SwiftUI
 /// Window, menu bar, power and refresh settings of the app shell.
 enum ShellSettings {
     // Window
-    static let windowAutosaveName = "EdgeDashboardWindow"
+    static let windowAutosaveName = "XeneonAIDashboardWindow"
     /// Smallest content in window mode: the single-column layout (quota cards, then the sessions, which scroll; the
     /// detail full height). Checked with `--render-preview`, which also renders this size.
     static let windowMinContentSize = CGSize(width: 500, height: 720)

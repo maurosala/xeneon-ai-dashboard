@@ -4,8 +4,8 @@ import Testing
 
 /// Manual timing of a steady-state refresh on the real logs (final review A4). Sources are only read; the database,
 /// the hook log and sessions.json live in a temporary directory. Run with:
-/// `EDGE_DASHBOARD_PERF=1 swift test -c release -Xswiftc -enable-testing --filter steadyStateRefreshTiming`
-@Test(.enabled(if: ProcessInfo.processInfo.environment["EDGE_DASHBOARD_PERF"] != nil))
+/// `XENEON_AI_DASHBOARD_PERF=1 swift test -c release -Xswiftc -enable-testing --filter steadyStateRefreshTiming`
+@Test(.enabled(if: ProcessInfo.processInfo.environment["XENEON_AI_DASHBOARD_PERF"] != nil))
 func steadyStateRefreshTiming() async throws {
     let temp = FileManager.default.temporaryDirectory.appendingPathComponent("perf-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: temp) }

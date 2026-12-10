@@ -5,7 +5,7 @@ import Testing
 /// File side of `setup` / `teardown`, in a temp dir: plans never write, `apply` checks, backs up once and writes atomically.
 @Suite struct AgentIntegrationInstallerTests {
     private let root = FileManager.default.temporaryDirectory.appendingPathComponent("agent-installer-\(UUID().uuidString)")
-    private let hookBinary = "/opt/edge/edge-dashboard-hook"
+    private let hookBinary = "/opt/edge/xeneon-ai-dashboard-hook"
     private var paths: SourcePaths {
         SourcePaths(
             claudeProjects: root.appendingPathComponent("projects"), codexSessions: root.appendingPathComponent("codex/sessions"),
@@ -174,7 +174,7 @@ import Testing
 
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: paths.codexHooks.path) == real.path)
         #expect(try object(at: real) == [:] as NSDictionary)
-        #expect(!(try String(contentsOf: real, encoding: .utf8)).contains("edge-dashboard-hook"))
+        #expect(!(try String(contentsOf: real, encoding: .utf8)).contains("xeneon-ai-dashboard-hook"))
         let permissions = try FileManager.default.attributesOfItem(atPath: real.path)[.posixPermissions] as? Int
         #expect(permissions == 0o600)
         #expect(try codex.planTeardown() == nil)
@@ -226,7 +226,7 @@ import Testing
 
     @Test func antigravitySetupRefusesNonObjectRootOrEntryUnchanged() throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        for invalid in [Data("[1]".utf8), Data(#"{"edge-dashboard":[1]}"#.utf8), Data("{ nope".utf8)] {
+        for invalid in [Data("[1]".utf8), Data(#"{"xeneon-ai-dashboard":[1]}"#.utf8), Data("{ nope".utf8)] {
             try write(invalid, to: paths.antigravityHooks)
             #expect(throws: IntegrationError.invalidSettings(path: paths.antigravityHooks.path)) {
                 try antigravity.planSetup(hookBinary: hookBinary)
@@ -250,7 +250,7 @@ import Testing
         let setup = try #require(try antigravity.planSetup(hookBinary: hookBinary))
         try antigravity.apply(setup)
         let written = try object(at: paths.antigravityHooks)
-        #expect(written["my-lint"] != nil && written["edge-dashboard"] != nil)
+        #expect(written["my-lint"] != nil && written["xeneon-ai-dashboard"] != nil)
         #expect(try Data(contentsOf: paths.antigravityHooksBackup) == foreignAntigravity)
         #expect(try antigravity.planSetup(hookBinary: hookBinary) == nil)
 

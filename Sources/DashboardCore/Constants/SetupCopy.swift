@@ -1,4 +1,4 @@
-/// Arguments and texts of `edge-dashboard-hook setup` / `teardown` (English).
+/// Arguments and texts of `xeneon-ai-dashboard-hook setup` / `teardown` (English).
 public enum SetupCopy {
     // Subcommands and options
     public static let setupSubcommand = "setup"
@@ -10,12 +10,12 @@ public enum SetupCopy {
     /// Answers that confirm a prompt, compared after trimming and lowercasing; anything else (or no input) skips.
     public static let acceptedAnswers: Set<String> = ["y", "yes"]
 
-    public static let usage = "usage: edge-dashboard-hook setup|teardown [--only claude|codex|antigravity] [--dry-run] [--yes]"
+    public static let usage = "usage: xeneon-ai-dashboard-hook setup|teardown [--only claude|codex|antigravity] [--dry-run] [--yes]"
     public static let codexFollowUp = "Codex: open Codex and run /hooks to approve the new hooks."
     public static let antigravityFollowUp = "Antigravity: the hooks apply to new conversations."
     /// Printed before the diff of a file whose formatting the write changes (spacing, indent, key order).
     public static let reformatNote = "Note: the file will be reformatted."
-    public static let binaryUnknown = "cannot determine the edge-dashboard-hook path"
+    public static let binaryUnknown = "cannot determine the xeneon-ai-dashboard-hook path"
 
     public static func name(of target: Provider) -> String {
         switch target {

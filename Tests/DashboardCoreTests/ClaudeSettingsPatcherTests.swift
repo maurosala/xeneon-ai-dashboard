@@ -3,7 +3,7 @@ import Testing
 @testable import DashboardCore
 
 struct ClaudeSettingsPatcherTests {
-    private let bin = "/Users/example/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook"
+    private let bin = "/Users/example/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook"
     private let phaseOneEvents = ["UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd"]
     private let events = [
         "UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd",
@@ -106,9 +106,9 @@ struct ClaudeSettingsPatcherTests {
     }
 
     @Test func quotesBinaryPathForTheShell() {
-        let odd = "/tmp/it's here/edge-dashboard-hook"
+        let odd = "/tmp/it's here/xeneon-ai-dashboard-hook"
         let patched = ClaudeSettingsPatcher.install(into: [:], hookBinary: odd)
-        let quoted = #"'/tmp/it'\''s here/edge-dashboard-hook'"#
+        let quoted = #"'/tmp/it'\''s here/xeneon-ai-dashboard-hook'"#
         #expect(commands(patched, "Stop") == ["[ -x \(quoted) ] || exit 0; exec \(quoted) hook Stop"])
     }
 
@@ -236,21 +236,21 @@ struct ClaudeSettingsPatcherTests {
 
     // MARK: path-independent recognition (fix C1)
 
-    private let otherBin = "/Users/example/old place/edge-dashboard-hook"
+    private let otherBin = "/Users/example/old place/xeneon-ai-dashboard-hook"
 
     @Test func recognisesDashboardCommandsRegardlessOfPath() {
         #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' statusline"))
         #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(otherBin)' hook Stop"))
-        #expect(ClaudeSettingsPatcher.isDashboardCommand("/opt/bin/edge-dashboard-hook statusline"))
-        #expect(ClaudeSettingsPatcher.isDashboardCommand(#""/a b/edge-dashboard-hook" hook PreToolUse"#))
-        #expect(ClaudeSettingsPatcher.isDashboardCommand(#"/a\ b/edge-dashboard-hook  statusline"#))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand("/opt/bin/xeneon-ai-dashboard-hook statusline"))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(#""/a b/xeneon-ai-dashboard-hook" hook PreToolUse"#))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(#"/a\ b/xeneon-ai-dashboard-hook  statusline"#))
         #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' hook claude Stop"))
         #expect(ClaudeSettingsPatcher.isDashboardCommand("'\(otherBin)' hook codex PermissionRequest"))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' install"))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand("'\(bin)' setup --only codex"))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand("'\(bin)'"))
-        #expect(!ClaudeSettingsPatcher.isDashboardCommand("/usr/local/bin/my-edge-dashboard-hook statusline"))
-        #expect(!ClaudeSettingsPatcher.isDashboardCommand("echo edge-dashboard-hook statusline"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("/usr/local/bin/my-xeneon-ai-dashboard-hook statusline"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("echo xeneon-ai-dashboard-hook statusline"))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand("~/.claude/statusline.sh"))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand(""))
     }
@@ -300,14 +300,14 @@ struct ClaudeSettingsPatcherTests {
     @Test func recognisesGuardedCommandsRegardlessOfPath() {
         #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "statusline")))
         #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded(otherBin, "hook Stop")))
-        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/tmp/it's here/edge-dashboard-hook", "hook codex Stop")))
-        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/opt/bin/edge-dashboard-hook", "hook claude PreToolUse")))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/tmp/it's here/xeneon-ai-dashboard-hook", "hook codex Stop")))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/opt/bin/xeneon-ai-dashboard-hook", "hook claude PreToolUse")))
     }
 
     @Test func neverMistakesAForeignGuardedCommandForOurs() {
         let foreign = "/usr/local/bin/other-tool"
         #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(foreign, "hook Stop")))
-        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded("/usr/local/bin/my-edge-dashboard-hook", "statusline")))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded("/usr/local/bin/my-xeneon-ai-dashboard-hook", "statusline")))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "install")))
         #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "")))
         // The guard checks one binary and runs another: not a command we ever write.
