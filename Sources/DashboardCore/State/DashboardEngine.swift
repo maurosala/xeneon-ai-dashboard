@@ -218,8 +218,6 @@ public actor DashboardEngine {
             .withActivity(activity.events)
     }
 
-    static let quotaSamplesLoadFailedMessage = "quota samples: store read failed"
-    static let quotaSamplesWriteFailedMessage = "quota samples: store write failed"
 
     /// Keeps and stores the samples of the official readings in `limits`, and returns the burn of the last 24 h.
     /// A store error is logged (fixed line, no data) and never stops the state.
@@ -229,11 +227,11 @@ public actor DashboardEngine {
         let cutoff = now.addingTimeInterval(-AppConstants.quotaSampleRetention)
         if !hasLoadedQuotaSamples {
             hasLoadedQuotaSamples = true
-            do { quotaSamples.load(try store.quotaSamples(since: cutoff)) } catch { log(Self.quotaSamplesLoadFailedMessage) }
+            do { quotaSamples.load(try store.quotaSamples(since: cutoff)) } catch { log(EngineLogCopy.quotaSamplesReadFailed) }
         }
         quotaSamples.prune(before: cutoff)
         for sample in quotaSamples.record(limits) {
-            do { try store.insertQuotaSample(sample, pruningBefore: cutoff) } catch { log(Self.quotaSamplesWriteFailedMessage) }
+            do { try store.insertQuotaSample(sample, pruningBefore: cutoff) } catch { log(EngineLogCopy.quotaSamplesWriteFailed) }
         }
         return quotaSamples.burn(now: now)
     }
@@ -314,11 +312,10 @@ public actor DashboardEngine {
         )
     }
 
-    static let activityReplayUnreadableMessage = "activity replay: hook log unreadable"
 
     /// Seeds the log with the launch replay; a hook log it could not read is logged, with no text from it.
     private func seedActivity(with outcome: ActivityReplay.Outcome) {
-        if outcome.isHookLogUnreadable { log(Self.activityReplayUnreadableMessage) }
+        if outcome.isHookLogUnreadable { log(EngineLogCopy.activityReplayUnreadable) }
         activity.seed(with: outcome.events)
     }
 

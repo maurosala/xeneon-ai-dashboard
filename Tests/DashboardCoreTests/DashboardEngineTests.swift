@@ -1128,7 +1128,7 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         _ = try await engine.refresh(now: now)
         _ = try await engine.refresh(now: now.addingTimeInterval(1))
 
-        #expect(logged.withLock { $0 }.filter { $0 == DashboardEngine.activityReplayUnreadableMessage }.count == 1)
+        #expect(logged.withLock { $0 }.filter { $0 == EngineLogCopy.activityReplayUnreadable }.count == 1)
     }
 
     /// Review Focus 3: a hidden provider's events stay in memory but are not shown.
