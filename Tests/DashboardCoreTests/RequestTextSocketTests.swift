@@ -130,24 +130,24 @@ import Testing
     }
 
     /// A second instance that has bound but not yet called `listen` refuses connections for a moment: the probe
-    /// retries, so that file is never taken for stale.
+    /// retries, so that file is never taken for stale. The peer starts listening during the first pause between
+    /// probes, so probe 2 is sure to find it listening.
     @Test func socketBoundButNotYetListeningIsNotStolen() throws {
         let peer = try TestUnixSocket.bound(at: socket)
+        defer { Darwin.close(peer) }
         let before = try TestUnixSocket.identity(of: socket)
-        let listening = DispatchSemaphore(value: 0)
-        Thread {
-            Thread.sleep(forTimeInterval: 0.03)
-            listen(peer, 8)
-            listening.signal()
-        }.start()
-        defer {
-            listening.wait()
-            Darwin.close(peer)
-        }
+        let pauses = Mutex(0)
+        let late = RequestTextListener(socket: socket, probePause: { _ in
+            let isFirst = pauses.withLock { count in
+                count += 1
+                return count == 1
+            }
+            if isFirst { listen(peer, 8) }
+        }, onRequest: { _ in })
 
-        let late = listener(into: Inbox())
         #expect(throws: RequestTextSocketError.inUse) { try late.start() }
         late.stop()
+        #expect(pauses.withLock { $0 } == 1)
         #expect(try TestUnixSocket.identity(of: socket) == before)
     }
 

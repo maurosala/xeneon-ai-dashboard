@@ -26,11 +26,21 @@ public final class RequestTextListener: Sendable {
 
     private let socket: URL
     private let onRequest: @Sendable (RequestText) -> Void
+    private let probePause: @Sendable (TimeInterval) -> Void
     private let queue = DispatchQueue(label: AppConstants.requestSocketQueueLabel)
     private let state = Mutex(State())
 
-    public init(socket: URL, onRequest: @escaping @Sendable (RequestText) -> Void) {
+    public convenience init(socket: URL, onRequest: @escaping @Sendable (RequestText) -> Void) {
+        self.init(socket: socket, probePause: { Thread.sleep(forTimeInterval: $0) }, onRequest: onRequest)
+    }
+
+    /// `probePause` waits between two stale probes (`AppConstants.requestSocketProbeInterval`); tests inject it.
+    init(
+        socket: URL, probePause: @escaping @Sendable (TimeInterval) -> Void,
+        onRequest: @escaping @Sendable (RequestText) -> Void
+    ) {
         self.socket = socket
+        self.probePause = probePause
         self.onRequest = onRequest
     }
 
@@ -124,7 +134,7 @@ public final class RequestTextListener: Sendable {
     /// `AppConstants.requestSocketProbeAttempts` probes (stale). Blocks up to the pauses between probes.
     private func requireStale(_ address: sockaddr_un) throws(RequestTextSocketError) {
         for attempt in 1...AppConstants.requestSocketProbeAttempts {
-            if attempt > 1 { Thread.sleep(forTimeInterval: AppConstants.requestSocketProbeInterval) }
+            if attempt > 1 { probePause(AppConstants.requestSocketProbeInterval) }
             try probe(address)
         }
     }
