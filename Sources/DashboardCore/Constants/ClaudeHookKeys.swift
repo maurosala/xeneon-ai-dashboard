@@ -13,6 +13,8 @@ public enum ClaudeHookKeys {
 
     // Notification types (`notification_type`) that change a session; every other type is ignored
     public static let permissionPromptNotification = "permission_prompt"
+    /// The `permission_prompt` message of a plan approval: it names no tool, so the text decides (Claude Code 2.1.339).
+    public static let planApprovalMessage = "approval for the plan"
     public static let agentNeedsInputNotification = "agent_needs_input"
     public static let questionNotifications: Set<String> = ["idle_prompt", agentNeedsInputNotification]
     public static let dialogNotifications: Set<String> = ["elicitation_dialog", "elicitation_url_dialog"]

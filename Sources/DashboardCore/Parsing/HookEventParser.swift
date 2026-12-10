@@ -98,11 +98,12 @@ public enum HookEventParser {
         return nil
     }
 
-    /// "Claude needs your permission to use AskUserQuestion" is a question, not a permission wait.
+    /// "Claude needs your permission to use AskUserQuestion" is a question and "Claude Code needs your approval for the
+    /// plan" a plan, not permission waits.
     private static func tools(named message: String?) -> WaitReason? {
         guard let message else { return nil }
         if message.contains(ClaudeHookKeys.askUserQuestion) { return .question }
-        if message.contains(ClaudeHookKeys.exitPlanMode) { return .plan }
+        if message.contains(ClaudeHookKeys.exitPlanMode) || message.contains(ClaudeHookKeys.planApprovalMessage) { return .plan }
         return nil
     }
 

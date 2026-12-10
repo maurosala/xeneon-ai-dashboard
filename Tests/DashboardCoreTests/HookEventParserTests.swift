@@ -80,6 +80,13 @@ struct HookEventParserTests {
         #expect(kind("Notification", #""notification_type":"permission_prompt","message":"needs permission to use Bash""#)
             == .notification(.permission))
         #expect(kind("Notification", #""notification_type":"permission_prompt""#) == .notification(.permission))
+        // Claude Code 2.1.339 live: the plan approval prompt names no tool, the generic prompt names none either.
+        #expect(kind("Notification", #""notification_type":"permission_prompt","message":"Claude Code needs your approval for the plan""#)
+            == .notification(.plan))
+        #expect(kind("Notification", #""notification_type":"permission_prompt","message":"Claude needs your permission""#)
+            == .notification(.permission))
+        #expect(kind("Notification", #""notification_type":"idle_prompt","message":"Claude Code needs your approval for the plan""#)
+            == .notification(.question))
         #expect(kind("Notification", #""notification_type":"agent_needs_input""#) == .notification(.question))
         #expect(kind("Notification", #""notification_type":"elicitation_url_dialog""#) == .notification(.dialog))
         for ignored in ["auth_storage_failure", "elicitation_complete", "quota_auto_resume_fired", "plugin_notification", "brand_new_type"] {

@@ -247,9 +247,54 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
     }
 
-    @Test func permissionAfterQuestionResetsSince() {
-        let machine = machine(event(.notification(.question)), event(permission(), at: 30))
-        #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(30)))
+    /// Claude Code 2.1.339: `PreToolUse` + `PermissionRequest` for AskUserQuestion, then ~6 s later the generic
+    /// `permission_prompt` ("Claude needs your permission"). It is a reminder, not a new wait.
+    @Test func genericPermissionPromptKeepsAQuestionWait() throws {
+        let machine = try liveMachine(.notification(.question), prompt: #"Claude needs your permission"#)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state == .waiting(.question, since: t0))
+    }
+
+    @Test func planApprovalPromptKeepsAPlanWait() throws {
+        let machine = try liveMachine(.notification(.plan), prompt: #"Claude Code needs your approval for the plan"#)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state == .waiting(.plan, since: t0))
+    }
+
+    @Test func genericPermissionPromptKeepsABashPermissionWaitAndItsSince() {
+        var machine = SessionStateMachine()
+        machine.apply(event(.toolStarted("Bash")))
+        machine.apply(SessionEvent(provider: .claude, sessionId: "s1", project: "proj", timestamp: t0.addingTimeInterval(0.2),
+                                   kind: .notification(.permission), action: "Bash"))
+        machine.apply(event(permission(), at: 6))
+        #expect(machine.snapshots(at: t0.addingTimeInterval(7)).first?.state
+            == .waiting(.permission, since: t0.addingTimeInterval(0.2)))
+    }
+
+    @Test func genericPermissionPromptFromWorkingStillWaitsForPermission() throws {
+        let line = #"{"ts":1796000001,"event":"Notification","payload":{"session_id":"s1","notification_type":"permission_prompt","message":"Claude needs your permission"}}"#
+        let prompt = try #require(HookEventParser.parse(line: line))
+        let machine = machine(event(.toolStarted("Read")), prompt)
+        #expect(machine.snapshots(at: t0.addingTimeInterval(2)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(1)))
+    }
+
+    @Test func permissionKeepsAnyWaitReasonAndItsSince() {
+        for reason in [WaitReason.question, .plan, .dialog] {
+            let machine = machine(event(.notification(reason)), event(permission(), at: 30))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(reason, since: t0))
+        }
+    }
+
+    @Test func permissionFromIdleOrReadyStartsAPermissionWait() {
+        for first in [SessionEvent.Kind.started, .stopped] {
+            let machine = machine(event(first), event(permission(), at: 30))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0.addingTimeInterval(30)))
+        }
+    }
+
+    /// The live pair (`PreToolUse` and `PermissionRequest` 0.2 ms apart), then the parsed generic prompt 6 s later.
+    private func liveMachine(_ wait: SessionEvent.Kind, prompt message: String) throws -> SessionStateMachine {
+        let line = #"{"ts":1796000006,"event":"Notification","payload":{"session_id":"s1","notification_type":"permission_prompt","message":"\#(message)"}}"#
+        let prompt = try #require(HookEventParser.parse(line: line))
+        return machine(event(wait), event(wait, at: 0.0002), prompt)
     }
 
     @Test func repeatedWorkingEventsKeepOriginalSince() {

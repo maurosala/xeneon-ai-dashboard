@@ -150,8 +150,10 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
 
     /// A question never replaces a wait or a ready answer already shown: after `Stop` it is Claude's "waiting for your
     /// input" reminder, during a permission wait the permission (and its `since`) is what still blocks the session.
+    /// A permission notification during any wait is a reminder too (Claude Code repeats a generic "needs your
+    /// permission" ~6 s after a question or plan request): the wait keeps its reason and `since`.
     private static func waiting(_ reason: WaitReason, from state: SessionState, at timestamp: Date) -> SessionState {
-        if case .waiting(let current, let since) = state, current == reason || reason == .question {
+        if case .waiting(let current, let since) = state, current == reason || reason == .question || reason == .permission {
             return .waiting(current, since: since)
         }
         if case .ready = state, reason == .question { return state }

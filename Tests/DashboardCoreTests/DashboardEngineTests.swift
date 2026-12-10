@@ -107,6 +107,28 @@ private func codexHookLine(_ event: String, at date: Date, extra: String = "") -
         #expect(state.sessions.first?.lastAction == "Bash")
     }
 
+    /// Claude Code 2.1.339 live: the generic `permission_prompt` ~6 s after the request must not turn a question or
+    /// a plan into "asks permission" in the Detail.
+    @Test func genericPermissionPromptKeepsTheQuestionAndPlanReasons() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let generic = #","notification_type":"permission_prompt","message":"Claude needs your permission""#
+        let planPrompt = #","notification_type":"permission_prompt","message":"Claude Code needs your approval for the plan""#
+        let tool = { (name: String) in #","tool_name":"\#(name)""# }
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "q", at: now, extra: tool("AskUserQuestion")),
+            hookLine("PermissionRequest", session: "q", at: now.addingTimeInterval(0.0002), extra: tool("AskUserQuestion")),
+            hookLine("Notification", session: "q", at: now.addingTimeInterval(6), extra: generic),
+            hookLine("PreToolUse", session: "p", at: now, extra: tool("ExitPlanMode")),
+            hookLine("PermissionRequest", session: "p", at: now.addingTimeInterval(0.0002), extra: tool("ExitPlanMode")),
+            hookLine("Notification", session: "p", at: now.addingTimeInterval(6), extra: planPrompt),
+        ])
+        let state = try await box.makeEngine().refresh(now: now.addingTimeInterval(8))
+        let byId = Dictionary(uniqueKeysWithValues: state.sessions.map { ($0.id, $0.state) })
+        #expect(byId["claude:q"] == .waiting(.question, since: now))
+        #expect(byId["claude:p"] == .waiting(.plan, since: now))
+    }
+
     @Test func rolloutHeartbeatsDoNotEndACodexPermissionWait() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }
