@@ -52,6 +52,8 @@ public struct SessionEvent: Equatable, Sendable {
         case stopped
         /// The user cancelled the turn (Codex `Interrupt`): the session is idle, not ready.
         case interrupted
+        /// The turn ended on an error (Antigravity `Stop` with `terminationReason: ERROR`): the session failed.
+        case failed
         case started
         case ended
     }

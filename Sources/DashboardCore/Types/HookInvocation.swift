@@ -21,7 +21,7 @@ public enum CodexHookEvent: String, CaseIterable, Sendable {
 }
 
 /// What the `hook` subcommand was asked to relay: `hook <Event>` (Claude, legacy form),
-/// `hook claude <Event>` or `hook codex <Event>`.
+/// `hook claude <Event>`, `hook codex <Event>` or `hook antigravity <Event>`.
 public struct HookInvocation: Equatable, Sendable {
     public let provider: Provider
     public let event: String
@@ -42,9 +42,28 @@ public struct HookInvocation: Equatable, Sendable {
         return HookInvocation(provider: .claude, event: first)
     }
 
-    /// The bytes the hook prints on stdout: `{}` only for Codex `Stop` and `SubagentStop`.
+    /// What to print when `arguments` do not parse: Antigravity still gets its empty object (`hook antigravity`
+    /// without an event name), every other caller gets nothing.
+    public static func fallbackResponseBody(for arguments: [String]) -> Data {
+        guard arguments.dropFirst().first == HookRelayKeys.antigravityArgument else { return Data() }
+        return Data(AntigravityHooksKeys.emptyResponse.utf8)
+    }
+
+    /// The bytes the hook prints on stdout:
+    /// - Antigravity: `{"decision":"allow"}` for `PreToolUse` (the relay never blocks a tool), `{}` for every other
+    ///   event name, known or not;
+    /// - Codex: `{}` only for `Stop` and `SubagentStop`;
+    /// - Claude: nothing.
     public var responseBody: Data {
-        guard provider == .codex, CodexHookEvent(rawValue: event)?.printsEmptyJSON == true else { return Data() }
-        return Data(HookRelayKeys.emptyResponse.utf8)
+        switch provider {
+        case .antigravity:
+            let isPreToolUse = AntigravityHookEvent(rawValue: event) == .preToolUse
+            return Data((isPreToolUse ? AntigravityHooksKeys.allowResponse : AntigravityHooksKeys.emptyResponse).utf8)
+        case .codex:
+            guard CodexHookEvent(rawValue: event)?.printsEmptyJSON == true else { return Data() }
+            return Data(HookRelayKeys.emptyResponse.utf8)
+        case .claude:
+            return Data()
+        }
     }
 }

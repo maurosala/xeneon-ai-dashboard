@@ -4,7 +4,10 @@ import Foundation
 enum HookRelayKeys {
     static let claudeArgument = "claude"
     static let codexArgument = "codex"
-    static let providerArguments: [String: Provider] = [claudeArgument: .claude, codexArgument: .codex]
+    static let antigravityArgument = "antigravity"
+    static let providerArguments: [String: Provider] = [
+        claudeArgument: .claude, codexArgument: .codex, antigravityArgument: .antigravity,
+    ]
     static let lineProvider = "provider"
     static let emptyResponse = "{}\n"
 }

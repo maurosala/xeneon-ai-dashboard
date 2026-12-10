@@ -1,7 +1,7 @@
 import DashboardCore
 import Foundation
 
-// Called by Claude Code and Codex hooks and by Claude's status line. `hook` and `statusline` always exit 0 and
+// Called by Claude Code, Codex and Antigravity hooks and by Claude's status line. `hook` and `statusline` always exit 0 and
 // never write anything to stdout but the relayed status line or the hook response: a broken dashboard must not
 // break the agent. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install scripts.
 
@@ -71,14 +71,17 @@ func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
 
 switch arguments.first {
 case ClaudeIntegrationKeys.hookSubcommand:
+    // The response goes out before recording: whatever the stdin or the data dir, Antigravity always gets its
+    // answer (`PreToolUse` is never blocked), and Codex its `{}`.
     if let invocation = HookInvocation.parse(arguments) {
         let input = readHookInput()
+        try? FileHandle.standardOutput.write(contentsOf: invocation.responseBody)
         do {
             try HookEventRecorder.record(provider: invocation.provider, event: invocation.event, stdin: input, paths: paths)
         } catch { warn("\(error)") }
-        try? FileHandle.standardOutput.write(contentsOf: invocation.responseBody)
     } else {
         warn(usage)
+        try? FileHandle.standardOutput.write(contentsOf: HookInvocation.fallbackResponseBody(for: arguments))
     }
     exit(EXIT_SUCCESS)
 

@@ -3,28 +3,43 @@ import Foundation
 /// Parses one line of `hook-events.jsonl`: `{"ts":<epoch s>,"event":"<HookEventName>","provider":"codex"?,"payload":<kept fields>}`.
 /// Never throws: malformed lines, untracked events and payloads without a session id yield nil.
 /// A non-empty `agent_id` marks the event as coming from a subagent (Ruling R11); its absence is the main session.
+/// Antigravity lines (`"provider":"antigravity"`) are keyed by `conversationId` and mapped by `AntigravityHookMapping`.
 public enum HookEventParser {
+    private struct Mapped {
+        let sessionId: String
+        let project: String
+        let kind: SessionEvent.Kind
+        let isFromSubagent: Bool
+    }
+
     public static func parse(line: String) -> SessionEvent? {
         guard let data = line.data(using: .utf8),
               let raw = try? JSONDecoder().decode(RawLine.self, from: data),
               let ts = raw.ts,
               let name = raw.event,
-              let payload = raw.payload,
-              let sessionId = payload.session_id,
-              let provider = provider(of: raw)
+              let provider = provider(of: raw),
+              let mapped = mapped(provider: provider, name: name, raw: raw)
         else { return nil }
-
-        let project = payload.cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
-        let mapped: (kind: SessionEvent.Kind, isFromSubagent: Bool)?
-        switch provider {
-        case .claude: mapped = claude(name, payload)
-        case .codex: mapped = codex(name, payload)
-        case .antigravity: mapped = nil
-        }
-        guard let mapped else { return nil }
         return SessionEvent(
-            provider: provider, sessionId: sessionId, project: project,
+            provider: provider, sessionId: mapped.sessionId, project: mapped.project,
             timestamp: Date(timeIntervalSince1970: ts), kind: mapped.kind, isFromSubagent: mapped.isFromSubagent)
+    }
+
+    private static func mapped(provider: Provider, name: String, raw: RawLine) -> Mapped? {
+        switch provider {
+        case .claude, .codex:
+            guard let payload = raw.payload, let sessionId = payload.session_id,
+                  let (kind, isFromSubagent) = provider == .claude ? claude(name, payload) : codex(name, payload)
+            else { return nil }
+            let project = payload.cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
+            return Mapped(sessionId: sessionId, project: project, kind: kind, isFromSubagent: isFromSubagent)
+        case .antigravity:
+            guard let payload = raw.antigravityPayload,
+                  let sessionId = AntigravityHookMapping.sessionId(payload),
+                  let kind = AntigravityHookMapping.kind(event: name, payload: payload)
+            else { return nil }
+            return Mapped(sessionId: sessionId, project: AntigravityHookMapping.project(payload), kind: kind, isFromSubagent: false)
+        }
     }
 
     /// A line without `provider` was written by the Claude relay; an unknown provider is not ours to read.
@@ -79,6 +94,8 @@ private struct RawLine: Decodable {
     let event: String?
     let provider: String?
     let payload: RawPayload?
+    /// `payload` of an Antigravity line, read with its camelCase keys and nested `toolCall` (`payload` is then nil).
+    let antigravityPayload: AntigravityHookPayload?
 
     // Payload is a string when the hook stdin was not JSON; tolerate it.
     init(from decoder: Decoder) throws {
@@ -86,7 +103,9 @@ private struct RawLine: Decodable {
         ts = try? c.decode(Double.self, forKey: .ts)
         event = try? c.decode(String.self, forKey: .event)
         provider = try? c.decode(String.self, forKey: .provider)
-        payload = try? c.decode(RawPayload.self, forKey: .payload)
+        let isAntigravity = provider == HookRelayKeys.antigravityArgument
+        payload = isAntigravity ? nil : try? c.decode(RawPayload.self, forKey: .payload)
+        antigravityPayload = isAntigravity ? try? c.decode(AntigravityHookPayload.self, forKey: .payload) : nil
     }
     enum CodingKeys: String, CodingKey { case ts, event, provider, payload }
 }

@@ -185,6 +185,60 @@ final class HookCommandTests {
         #expect(result.stdout.isEmpty)
     }
 
+    // MARK: hook antigravity
+
+    private static let antigravityAllow = "{\"decision\":\"allow\"}\n"
+    private static let antigravityPreToolUse =
+        #"{"conversationId":"c1","hookEventName":"PreToolUse","toolCall":{"id":"t1","name":"run_command","args":{"CommandLine":"echo private"}}}"#
+
+    /// Review Focus 4: the relay never blocks an Antigravity tool, whatever goes wrong on our side.
+    @Test func preToolUseAlwaysAllowsAndExitsZero() throws {
+        let big = Data(#"{"conversationId":"c1","lastUserInput":""#.utf8) + Data(repeating: 0x61, count: 2 * 1024 * 1024) + Data(#""}"#.utf8)
+        let blocker = root.appendingPathComponent("not-a-directory")
+        try Data("x".utf8).write(to: blocker)
+        let runs = [
+            try run(["hook", "antigravity", "PreToolUse"], stdin: Data(Self.antigravityPreToolUse.utf8)),
+            try run(["hook", "antigravity", "PreToolUse"], stdin: big),
+            try run(["hook", "antigravity", "PreToolUse"], stdin: Data("not json {".utf8)),
+            try run(["hook", "antigravity", "PreToolUse"]),
+            try run(["hook", "antigravity", "PreToolUse"], stdin: Data(Self.antigravityPreToolUse.utf8),
+                    dataDir: blocker.appendingPathComponent("data")),
+        ]
+        for (index, result) in runs.enumerated() {
+            #expect(result.status == 0, "run \(index)")
+            #expect(result.text == Self.antigravityAllow, "run \(index)")
+        }
+        let lines = try recordedLines()
+        #expect(lines.count == 4)
+        #expect((lines[1]["payload"] as? [String: Any])?.isEmpty == true)   // oversized
+        #expect((lines[2]["payload"] as? [String: Any])?.isEmpty == true)   // invalid JSON
+    }
+
+    @Test func otherAntigravityEventsPrintEmptyJSON() throws {
+        for event in ["SessionStart", "PreInvocation", "PostInvocation", "PostToolUse", "Stop", "Bogus"] {
+            let result = try run(["hook", "antigravity", event], stdin: Data(#"{"conversationId":"c1"}"#.utf8))
+            #expect(result.status == 0, "\(event)")
+            #expect(result.text == "{}\n", "\(event)")
+        }
+        let missingEvent = try run(["hook", "antigravity"], stdin: Data(#"{"conversationId":"c1"}"#.utf8))
+        #expect(missingEvent.status == 0)
+        #expect(missingEvent.text == "{}\n")
+    }
+
+    @Test func antigravityLineHasProvider() throws {
+        #expect(try run(["hook", "antigravity", "PreToolUse"], stdin: Data(Self.antigravityPreToolUse.utf8)).status == 0)
+        let line = try #require(try recordedLines().first)
+        #expect(line["provider"] as? String == "antigravity")
+        #expect(line["event"] as? String == "PreToolUse")
+        let payload = try #require(line["payload"] as? [String: Any])
+        #expect(payload["toolCall"] as? [String: String] == ["id": "t1", "name": "run_command"])
+        #expect(payload["surface"] as? String == "unknown")
+        let text = try String(contentsOf: dataDir.appendingPathComponent("hook-events.jsonl"), encoding: .utf8)
+        #expect(!text.contains("private"))
+        let event = try #require(HookEventParser.parse(line: text.trimmingCharacters(in: .newlines)))
+        #expect(event.provider == .antigravity && event.kind == .toolStarted("run_command"))
+    }
+
     // MARK: statusline
 
     @Test func statuslineOutputMatchesOriginalCommand() throws {

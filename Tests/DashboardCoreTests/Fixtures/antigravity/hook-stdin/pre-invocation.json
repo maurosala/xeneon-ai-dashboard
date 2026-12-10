@@ -1,0 +1,14 @@
+{
+  "conversationId": "00000000-0000-4000-8000-0000000000a1",
+  "workspacePaths": [
+    "/Users/example/dev/sample-project"
+  ],
+  "transcriptPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-0000000000a1/transcript.jsonl",
+  "artifactDirectoryPath": "/Users/example/.gemini/antigravity/brain/00000000-0000-4000-8000-0000000000a1",
+  "modelName": "example-model",
+  "lastUserInput": "example prompt text",
+  "cwd": "/Users/example/dev/sample-project",
+  "hookEventName": "PreInvocation",
+  "invocationNum": 1,
+  "initialNumSteps": 0
+}
