@@ -78,6 +78,62 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
         }
     }
 
+    /// The ticker's items carry each event's tone, newest first, with the same time and provider as its text.
+    @Test func tickerItemsCarryTones() {
+        let events = [
+            event(.needsAnswer(.question), at: romeTime(day: 10, hour: 14, minute: 5)),
+            event(.answerReady, at: romeTime(day: 10, hour: 13, minute: 40), provider: .codex, key: "codex:s2"),
+            event(
+                .failed(.rateLimit), at: romeTime(day: 9, hour: 23, minute: 40), provider: .antigravity,
+                key: "antigravity:s"
+            ),
+            event(.startedWorking, at: romeTime(day: 9, hour: 22, minute: 10)),
+        ]
+        let items = ActivityLine.tickerItems(events: events, state: .empty, now: now, calendar: rome)
+        #expect(items.map(\.tone) == [.needsYou, .ready, .error, .working])
+        #expect(items.map(\.word) == ["NEEDS YOU", "ANSWER READY", "ERROR", "WORKING"])
+        // "time // PROVIDER WORD" per item, the items joined by the separator: the ticker's text.
+        let segments = ticker(events).components(separatedBy: " // ")
+        let times: [String?] = stride(from: 0, to: segments.count, by: 2).map { segments[$0] }
+        #expect(items.map(\.time) == times)
+        let labels: [String] = items.map { "\($0.provider ?? "") \($0.word)" }
+        #expect(labels == stride(from: 1, to: segments.count, by: 2).map { segments[$0] })
+        #expect(items.map(\.provider) == ["CLAUDE", "CODEX", "ANTIGRAVITY", "CLAUDE"])
+        #expect(items[2].time == "YESTERDAY 23:40")
+    }
+
+    @Test func tickerItemsToneOfEachKind() {
+        let kinds: [(ActivityKind, TickerTone)] = [
+            (.needsApproval(.permission, tool: nil), .needsYou), (.needsAnswer(.dialog), .needsYou),
+            (.answerReady, .ready), (.startedWorking, .working), (.failed(nil), .error), (.idle, .quiet),
+            (.ended, .quiet),
+        ]
+        for (kind, tone) in kinds {
+            let items = ActivityLine.tickerItems(events: [event(kind)], state: .empty, now: now, calendar: rome)
+            #expect(items.map(\.tone) == [tone])
+        }
+    }
+
+    @Test func tickerItemsFallBackToCounts() {
+        let secondaryOnly = [event(.toolChanged("Bash"))]
+        let items = ActivityLine.tickerItems(
+            events: secondaryOnly, state: counts(working: 2, needsYou: 1, ready: 3), now: now, calendar: rome
+        )
+        #expect(items.map(\.tone) == [.working, .needsYou, .ready])
+        #expect(items.map(\.word) == ["2 WORKING", "1 NEEDS YOU", "3 READY"])
+        #expect(items.allSatisfy { $0.time == nil && $0.provider == nil })
+        let text = ticker(secondaryOnly, state: counts(working: 2, needsYou: 1, ready: 3))
+        #expect(items.map(\.word).joined(separator: " // ") == text)
+    }
+
+    @Test func tickerItemsCapAtTen() {
+        let events = (0..<(AppConstants.tickerEventCount + 5)).map {
+            event(.idle, at: now.addingTimeInterval(-TimeInterval($0) * 60), key: "claude:s\($0)")
+        }
+        #expect(ActivityLine.tickerItems(events: events, state: .empty, now: now, calendar: rome).count
+            == AppConstants.tickerEventCount)
+    }
+
     @Test func rowTextForEachKind() {
         let cases: [(ActivityKind, String)] = [
             (.needsApproval(.permission, tool: nil), "Needs approval"), (.needsApproval(.sandbox, tool: nil), "Needs approval"),

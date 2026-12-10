@@ -72,6 +72,15 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     #expect(ranked.map(\.project) == ["a", "b"])
 }
 
+/// The statistics colour a project's bar by the provider with most of its tokens; a tie goes to the first in
+/// `Provider` order, and a project without tokens has none.
+@Test func projectTopProviderHasMostTokens() {
+    #expect(share("a", claude: 5, codex: 9).topProvider == .codex)
+    #expect(share("b", claude: 7, codex: 7).topProvider == .claude)
+    #expect(share("c").topProvider == nil)
+    #expect(ProjectShare(project: "d", fraction: 0, tokensByProvider: [:]).topProvider == nil)
+}
+
 /// Same shape as the app's preview state (PreviewData is in the app target, which is not testable): shares carrying
 /// real per-provider tokens survive a projection with every provider visible.
 @Test func previewShapedProjectsKeepThreeWhenAllVisible() {

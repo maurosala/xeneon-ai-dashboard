@@ -132,3 +132,24 @@ extension ActivitySource {
         }
     }
 }
+
+/// The colour family of a ticker item: the state the event entered (`ActivityLine.tickerItems`).
+public enum TickerTone: Equatable, Sendable {
+    case working, needsYou, ready, error, quiet
+}
+
+/// One item of the ticker: "14:05 // CLAUDE NEEDS YOU", or a count ("2 WORKING") without time and provider when no
+/// event is primary. The view draws the time and the separators muted, the provider and the word in the tone.
+public struct TickerItem: Equatable, Sendable {
+    public let time: String?
+    public let provider: String?
+    public let word: String
+    public let tone: TickerTone
+
+    public init(time: String?, provider: String?, word: String, tone: TickerTone) {
+        self.time = time
+        self.provider = provider
+        self.word = word
+        self.tone = tone
+    }
+}

@@ -59,6 +59,16 @@ public struct ProjectShare: Equatable, Sendable {
         self.fraction = fraction
         self.tokensByProvider = tokensByProvider
     }
+
+    /// The provider with most of the project's tokens (the first in `Provider` order on a tie); `nil` without any.
+    public var topProvider: Provider? {
+        Provider.allCases.reduce(nil as Provider?) { best, provider in
+            let tokens = tokensByProvider[provider] ?? 0
+            guard tokens > 0 else { return best }
+            guard let best else { return provider }
+            return tokens > (tokensByProvider[best] ?? 0) ? provider : best
+        }
+    }
 }
 
 /// One day of the token chart: each provider's height as a share of the tallest day's total (0...1).
