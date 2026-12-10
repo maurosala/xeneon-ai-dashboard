@@ -43,7 +43,7 @@ public enum ClaudeOAuthKeys {
     /// newline run whole, 4097 split), so a longer write line is never sent.
     static let interactiveLineLimit = 4096
     /// Characters an account may hold to go between double quotes unescaped: printable ASCII but `"` and `\`.
-    static let accountCharacters = (0x20...0x7E).filter { $0 != 0x22 && $0 != 0x5C }
+    static let accountCharacters = Set((0x20...0x7E).filter { $0 != 0x22 && $0 != 0x5C })
     static func addLine(account: String, hex: String) -> String {
         "add-generic-password -U -a \"\(account)\" -s \"\(AnthropicUsageKeys.keychainService)\" -X \"\(hex)\"\n"
     }
