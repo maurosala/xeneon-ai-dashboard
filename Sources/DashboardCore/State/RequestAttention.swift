@@ -15,6 +15,14 @@ public struct RequestAttention: Equatable, Sendable {
         lastChoiceAt = date
     }
 
+    /// Whether unseen requests are flagged at all (design §2, "Nuove richieste in MANUAL"): in MANUAL (a pinned
+    /// session, the overview, the statistics), or whenever the detail is not on screen (medium and narrow layouts with
+    /// the overlay closed, where the top bar is the only signal left). In AUTO with the detail visible nothing is new:
+    /// AUTO is already supervising.
+    public static func isActive(mode: DetailMode, isDetailVisible: Bool) -> Bool {
+        mode != .follow || !isDetailVisible
+    }
+
     /// `sessions` are the projected ones (`VisibleProjection`), so a hidden provider's request is never unseen.
     /// `shown` is the session on screen now.
     public func unseen(

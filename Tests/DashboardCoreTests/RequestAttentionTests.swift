@@ -59,3 +59,12 @@ private func request(_ provider: Provider = .codex, _ id: String = "ask", since:
     #expect(!projected.sessions.contains { $0.id == hidden.id }, "the caller passes projected sessions")
     #expect(attention.unseen(in: projected.sessions, shown: nil, now: now) == [visible.id])
 }
+
+@Test func activeOnlyOutsideVisibleAuto() {
+    #expect(!RequestAttention.isActive(mode: .follow, isDetailVisible: true), "AUTO on screen is already supervising")
+    #expect(RequestAttention.isActive(mode: .follow, isDetailVisible: false), "detail closed: the top bar warns")
+    for mode in [DetailMode.pinned(sessionID: "a"), .overview, .statistics] {
+        #expect(RequestAttention.isActive(mode: mode, isDetailVisible: true))
+        #expect(RequestAttention.isActive(mode: mode, isDetailVisible: false))
+    }
+}

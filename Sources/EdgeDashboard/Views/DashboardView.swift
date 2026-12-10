@@ -99,11 +99,15 @@ struct DashboardView: View {
         detailMode == .statistics && isDetailShown(mode: mode)
     }
 
-    /// The requests the user has not seen: a session counts as seen only while the detail shows it on screen, so with
-    /// the medium / narrow detail closed every request that arrived since the last choice stays unseen.
+    /// The requests the user has not seen, flagged only in MANUAL or with the detail off screen
+    /// (`RequestAttention.isActive`). A session counts as seen only while the detail shows it on screen, so with the
+    /// medium / narrow detail closed every request that arrived since the last choice stays unseen.
     private func unseenRequests(mode: LayoutMode) -> Set<SessionSnapshot.ID> {
-        guard let attention else { return [] }
-        let onScreen: SessionSnapshot.ID? = if isDetailShown(mode: mode), case .session(let session) = detail {
+        let isDetailVisible = isDetailShown(mode: mode)
+        guard let attention, RequestAttention.isActive(mode: detailMode, isDetailVisible: isDetailVisible) else {
+            return []
+        }
+        let onScreen: SessionSnapshot.ID? = if isDetailVisible, case .session(let session) = detail {
             session.id
         } else {
             nil
