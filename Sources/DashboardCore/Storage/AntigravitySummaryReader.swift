@@ -3,8 +3,9 @@ import Foundation
 /// Reads titles and subagent links from Antigravity's `conversation_summaries.db` (undocumented; read-only access
 /// approved): only `conversation_id`, `title`, `nesting_depth` and `parent_conversation_id`, only for the ids asked.
 ///
-/// - Opened read-only through a URI, `mode=ro` first; when that fails with SQLITE_CANTOPEN (a DB in WAL mode without
-///   `-shm`: a read-only connection cannot create it), again with `immutable=1`. Never writes, never creates a file.
+/// - Opened read-only through a URI, `mode=ro&readonly_shm=1` first (the `-shm` wal-index mapped read-only, so not
+///   even a read mark is written there); when that fails with SQLITE_CANTOPEN (a DB in WAL mode without `-shm`: a
+///   read-only connection cannot create it), again with `immutable=1`. Never writes a byte, never creates a file.
 /// - A missing DB, another schema or any other error reads as no summaries: the titles fall back, nothing is shown
 ///   and nothing about the contents is logged.
 struct AntigravitySummaryReader: Sendable {

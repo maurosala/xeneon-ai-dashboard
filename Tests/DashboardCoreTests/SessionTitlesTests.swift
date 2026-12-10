@@ -62,7 +62,7 @@ private func session(_ provider: Provider, _ id: String, _ state: SessionState =
 // MARK: Antigravity summaries DB
 
 /// How the temporary DB sits on disk: a rollback journal; WAL with its `-wal` and `-shm` (Antigravity running: read
-/// with `mode=ro`); WAL without them (read-only cannot create `-shm`: SQLITE_CANTOPEN, read with `immutable=1`).
+/// with `mode=ro&readonly_shm=1`); WAL without them (read-only cannot create `-shm`: SQLITE_CANTOPEN, read with `immutable=1`).
 enum SummariesLayout: CaseIterable, Sendable {
     case rollback, walWithIndex, walWithoutIndex
 }
@@ -124,10 +124,9 @@ private let rows: [(id: String, title: String, depth: Int, parent: String)] = [
     ("00000000-0000-4000-8000-000000000001", "", 0, ""),
 ]
 
-/// L2, L3: titles and subagents by conversation id, only for the ids asked. No file is created or removed, the
-/// database and its `-wal` never change; only the `-shm` wal-index of a running WAL database may (SQLite readers mark
-/// their reads there). A DB in WAL mode without `-shm` fails `mode=ro` (SQLITE_CANTOPEN) and is read with
-/// `immutable=1`, which creates nothing.
+/// L2, L3: titles and subagents by conversation id, only for the ids asked. No file is created or removed and no byte
+/// of the database, its `-wal` or its `-shm` changes (I2). A DB in WAL mode without `-shm` fails
+/// `mode=ro&readonly_shm=1` (SQLITE_CANTOPEN) and is read with `immutable=1`, which creates nothing.
 @Test(arguments: SummariesLayout.allCases) func summariesReaderReadsTitlesAndSubagentsReadOnly(layout: SummariesLayout) throws {
     let db = try SummariesDB(layout: layout, rows: rows)
     defer { db.cleanUp() }
@@ -146,7 +145,44 @@ private let rows: [(id: String, title: String, depth: Int, parent: String)] = [
     // Never written, never a file created beside it.
     let after = db.files
     #expect(Set(after.keys) == Set(before.keys))
-    #expect(after.filter { !$0.key.hasSuffix("-shm") } == before.filter { !$0.key.hasSuffix("-shm") })
+    #expect(after == before)
+}
+
+/// I2: Antigravity running. A writer connection holds a title only in the `-wal` (not checkpointed); the reader sees it
+/// and leaves `-shm` and `-wal` byte for byte as they were. The reader opens a copy taken while the writer is open:
+/// inside one process SQLite shares one wal-index mapping per file, so a reader of the writer's own file would write
+/// through the writer's mapping, which never happens across processes (checked by hand with a writer process).
+@Test func summariesReaderNeverWritesTheWalIndex() throws {
+    let db = try SummariesDB(layout: .rollback, rows: [])
+    defer { db.cleanUp() }
+    let live = db.dir.appendingPathComponent("live.db")
+    var writer: OpaquePointer?
+    defer { sqlite3_close(writer) }
+    #expect(sqlite3_open(live.path, &writer) == SQLITE_OK)
+    let setup = """
+        PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0;
+        CREATE TABLE conversation_summaries (conversation_id TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',
+          preview TEXT NOT NULL DEFAULT '', parent_conversation_id TEXT NOT NULL DEFAULT '',
+          nesting_depth INTEGER NOT NULL DEFAULT 0);
+        INSERT INTO conversation_summaries VALUES ('\(rows[0].id)', 'Nel file', 'SECRET', '', 0);
+        PRAGMA wal_checkpoint(TRUNCATE);
+        INSERT INTO conversation_summaries VALUES ('\(rows[3].id)', 'Solo nel WAL', 'SECRET', '', 0);
+        """
+    #expect(sqlite3_exec(writer, setup, nil, nil, nil) == SQLITE_OK)
+    let copy = db.dir.appendingPathComponent("snapshot", isDirectory: true)
+    try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+    for suffix in ["", "-wal", "-shm"] {
+        try FileManager.default.copyItem(atPath: live.path + suffix, toPath: copy.path + "/conversation_summaries.db" + suffix)
+    }
+    let url = copy.appendingPathComponent("conversation_summaries.db")
+    let files = { ["", "-wal", "-shm"].map { FileManager.default.contents(atPath: url.path + $0) } }
+    let before = files()
+    #expect(before.allSatisfy { $0?.isEmpty == false })
+
+    let summaries = AntigravitySummaryReader(url: url).summaries(for: [rows[0].id, rows[3].id])
+    #expect(summaries[rows[0].id]?.title == "Nel file")
+    #expect(summaries[rows[3].id]?.title == "Solo nel WAL")
+    #expect(files() == before)
 }
 
 /// Missing DB, another schema, a corrupt file: no summaries, no error, nothing created.

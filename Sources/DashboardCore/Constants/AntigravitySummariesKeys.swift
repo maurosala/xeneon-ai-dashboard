@@ -9,9 +9,11 @@ enum AntigravitySummariesKeys {
     /// Test-only override, read by `SourcePaths.resolved(environment:)`.
     static let databaseEnvironmentKey = "EDGE_DASHBOARD_ANTIGRAVITY_SUMMARIES"
 
-    /// Read-only URI query first; a DB in WAL mode without `-shm` cannot be opened that way (a read-only connection
-    /// cannot create it: SQLITE_CANTOPEN), so it is read again as immutable, which creates nothing.
-    static let readOnlyQuery = "?mode=ro"
+    /// Read-only URI query first. `readonly_shm=1` maps the `-shm` wal-index read-only: `mode=ro` alone still writes
+    /// its read mark there (byte-compared, SQLite 3.54), this writes no byte of any file and still reads the titles
+    /// only in the `-wal` (I2). A DB in WAL mode without `-shm` cannot be opened that way (SQLITE_CANTOPEN), so it is
+    /// read again as immutable, which creates nothing (titles only in a `-wal` then show after Antigravity checkpoints).
+    static let readOnlyQuery = "?mode=ro&readonly_shm=1"
     static let immutableQuery = "?immutable=1"
     static let cantOpenCode = SQLITE_CANTOPEN
     /// Short: the read runs inside the engine, and a busy DB is simply read again at the next refresh.
