@@ -68,9 +68,10 @@ private final class ServiceHarness: Sendable {
     /// The mode of the next runs.
     func setMode(_ mode: String) { currentMode.mode = mode }
 
-    /// The pid `hang` wrote, once it did.
-    func fakePid() async -> pid_t? {
-        let deadline = Date().addingTimeInterval(5)
+    /// The pid `hang` wrote, once it did. Generous: on a loaded CI runner the two spawns before it (`--version`, then
+    /// the read) took over 5 s; the wait only costs time when the test fails.
+    func fakePid(within seconds: TimeInterval = 20) async -> pid_t? {
+        let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
             if let text = try? String(contentsOf: pidFile, encoding: .utf8),
                let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) { return pid }
