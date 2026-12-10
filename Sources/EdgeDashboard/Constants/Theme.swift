@@ -103,7 +103,6 @@ enum Theme {
         /// Unfilled part of a ring, on top of the provider color.
         static let track = 0.14
         static let idleRow = 0.5
-        static let tag = 0.85
         static let weekTrack = 0.18
         static let chartBaseline = 0.35
         static let barGlow = 0.35

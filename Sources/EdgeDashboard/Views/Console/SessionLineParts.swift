@@ -43,14 +43,24 @@ struct StateText: View {
     }
 }
 
-/// Provider name as an outlined mono tag in the provider colour.
+/// Provider name as a solid chip in the provider colour, with white text.
 struct ProviderTag: View {
     let provider: Provider
     let scale: CGFloat
 
     var body: some View {
-        OutlinedTag(text: Copy.providerName(provider), color: Theme.Palette.provider(provider), scale: scale)
-            .opacity(Theme.Opacity.tag)
+        Text(Copy.providerName(provider))
+            .hudMono(Theme.SessionLine.tagFont, tracking: Theme.SessionLine.tagTracking, scale: scale)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.SessionLine.providerTagText)
+            .padding(.horizontal, Theme.SessionLine.tagPaddingH * scale)
+            .padding(.vertical, Theme.SessionLine.tagPaddingV * scale)
+            .background {
+                Rectangle().fill(
+                    Theme.Palette.provider(provider).mix(with: .black, by: Theme.SessionLine.providerTagFillDarken)
+                )
+            }
+            .fixedSize()
     }
 }
 

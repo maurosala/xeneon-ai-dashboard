@@ -32,6 +32,9 @@ extension Theme {
         static let tagPaddingH: CGFloat = 8
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1
+        /// Provider tag: a solid chip in the provider's colour, deepened so its white name stays readable.
+        static let providerTagFillDarken = 0.3
+        static let providerTagText = Color.white
         static let readyGlow: CGFloat = 6
         static let errorGlow: CGFloat = 5
         /// Outline around the pinned row, just outside its panel.
