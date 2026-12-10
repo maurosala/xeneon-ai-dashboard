@@ -6,6 +6,8 @@ struct StatusNote: View {
     let error: String?
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         VStack(alignment: .trailing, spacing: Theme.Size.textLineGap * scale) {
             if isImporting {
@@ -20,7 +22,7 @@ struct StatusNote: View {
             }
         }
         .font(.consoleMono(size: Theme.FontSize.label, scale: scale))
-        .foregroundStyle(Theme.Palette.textMuted)
+        .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
         .lineLimit(1)
     }
 }

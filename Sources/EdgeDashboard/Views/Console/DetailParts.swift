@@ -27,6 +27,8 @@ struct DetailStateLine: View {
     let now: Date
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Detail.headerGap * scale) {
@@ -45,7 +47,7 @@ struct DetailStateLine: View {
     private var pill: some View {
         StatusPill(
             text: kind.isRequest ? Copy.detailRequestState(kind) : Copy.sessionState(kind),
-            color: Theme.Palette.sessionState(kind), isProminent: kind.isRequest, scale: scale
+            color: Theme.Palette.sessionState(kind, highContrast: increaseContrast), isProminent: kind.isRequest, scale: scale
         )
     }
 
@@ -55,7 +57,7 @@ struct DetailStateLine: View {
             .consoleMono(Theme.Detail.ageFont, tracking: Theme.Detail.ageTracking, scale: scale)
             .textCase(.uppercase)
             .monospacedDigit()
-            .foregroundStyle(Theme.Palette.sessionState(kind))
+            .foregroundStyle(Theme.Palette.sessionState(kind, highContrast: increaseContrast))
             .lineLimit(1)
             .fixedSize()
         if session.hasEndedProcess { OutlinedTag(text: Copy.processEnded, scale: scale) }

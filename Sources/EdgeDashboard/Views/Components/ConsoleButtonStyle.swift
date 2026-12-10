@@ -132,6 +132,6 @@ struct ConsoleButtonFace<Label: View>: View {
 }
 
 extension EnvironmentValues {
-    /// The layout scale, for pieces (button styles, menu labels) that cannot take it as a parameter. Set by the top bar.
+    /// The layout scale, for pieces (button styles, menu labels) that cannot take it as a parameter. Set by `DashboardView`.
     @Entry var consoleScale: CGFloat = 1
 }

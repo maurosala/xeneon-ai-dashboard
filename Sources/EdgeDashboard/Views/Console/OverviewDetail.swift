@@ -67,6 +67,8 @@ private struct OverviewCounts: View {
     let overview: SystemOverview
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         let gap = Theme.Detail.pillGap * scale
         ViewThatFits(in: .horizontal) {
@@ -99,6 +101,6 @@ private struct OverviewCounts: View {
     }
 
     private func count(_ kind: SessionStatusKind, _ text: String) -> some View {
-        StatusPill(text: text, color: Theme.Palette.sessionState(kind), isProminent: kind.isRequest, scale: scale)
+        StatusPill(text: text, color: Theme.Palette.sessionState(kind, highContrast: increaseContrast), isProminent: kind.isRequest, scale: scale)
     }
 }

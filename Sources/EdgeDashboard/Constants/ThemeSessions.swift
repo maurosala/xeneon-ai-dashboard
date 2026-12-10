@@ -96,12 +96,13 @@ extension Theme {
 
 extension Theme.Palette {
     /// The colour of a session state: its dot and its state text.
-    static func sessionState(_ kind: SessionStatusKind) -> Color {
+    /// The idle grey is secondary text, so it brightens under "Aumenta contrasto".
+    static func sessionState(_ kind: SessionStatusKind, highContrast: Bool = false) -> Color {
         switch kind {
         case .working: working
         case .awaitingAnswer, .awaitingApproval: waiting
         case .ready: ready
-        case .idle: textMuted
+        case .idle: secondaryText(highContrast: highContrast)
         case .failed: error
         case .unknown: unknownState
         }

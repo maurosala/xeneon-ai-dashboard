@@ -17,6 +17,7 @@ struct ActivityZone: View {
 
     @AppStorage(ConsolePreferencesKeys.activityExpanded) private var savedExpansion: Bool?
     @Environment(\.stopsMotion) private var stopsMotion
+    @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -40,7 +41,7 @@ struct ActivityZone: View {
                 if zones.state.activity.isEmpty {
                     Text(Copy.noActivity)
                         .consoleMono(Theme.Activity.rowFont, tracking: Theme.Activity.rowTracking, scale: scale)
-                        .foregroundStyle(Theme.Palette.textMuted)
+                        .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
                 }
                 ForEach(zones.state.activity) { event in
                     row(event, session: sessions[event.sessionKey])

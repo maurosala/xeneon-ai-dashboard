@@ -12,6 +12,8 @@ struct SectionLabel: View {
     let trailing: String?
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     init(_ title: String, tone: LabelTone = .plain, scale: CGFloat) {
         self.init(title: title, titleTone: tone, scale: scale)
     }
@@ -27,7 +29,7 @@ struct SectionLabel: View {
     var body: some View {
         HStack(spacing: Theme.Component.sectionGap * scale) {
             Rectangle()
-                .fill(Theme.Palette.textMuted)
+                .fill(Theme.Palette.secondaryText(highContrast: increaseContrast))
                 .frame(
                     width: Theme.Component.sectionDashWidth * scale, height: Theme.Component.sectionDashHeight * scale
                 )
@@ -82,15 +84,15 @@ struct SectionLabel: View {
     private func text(_ segment: Segment) -> some View {
         switch segment {
         case .text(let value, let tone):
-            Text(value).foregroundStyle(Self.color(tone))
+            Text(value).foregroundStyle(color(tone))
         case .separator(let value):
-            Text(value).foregroundStyle(Theme.Palette.textMuted)
+            Text(value).foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
         }
     }
 
-    private static func color(_ tone: LabelTone) -> Color {
+    private func color(_ tone: LabelTone) -> Color {
         switch tone {
-        case .plain: Theme.Palette.textMuted
+        case .plain: Theme.Palette.secondaryText(highContrast: increaseContrast)
         case .hot: Theme.Palette.waiting
         case .ready: Theme.Palette.ready
         case .error: Theme.Palette.error

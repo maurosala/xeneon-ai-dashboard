@@ -9,11 +9,13 @@ struct StateText: View {
     var tracking = Theme.SessionLine.metaTracking
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
         Text(text ?? Copy.sessionState(kind))
             .consoleMono(size, tracking: tracking, scale: scale, weight: .semibold)
             .textCase(.uppercase)
-            .foregroundStyle(Theme.Palette.sessionState(kind))
+            .foregroundStyle(Theme.Palette.sessionState(kind, highContrast: increaseContrast))
             .fixedSize()
     }
 }
@@ -21,11 +23,15 @@ struct StateText: View {
 /// "PROCESS ENDED", "STALE DATA": small muted outlined tags after the action.
 struct OutlinedTag: View {
     let text: String
-    var color = Theme.Palette.textMuted
+    /// Secondary text unless a tone is given.
+    var color: Color?
     let scale: CGFloat
 
+    @Environment(\.increaseContrast) private var increaseContrast
+
     var body: some View {
-        Text(text)
+        let color = color ?? Theme.Palette.secondaryText(highContrast: increaseContrast)
+        return Text(text)
             .consoleMono(Theme.SessionLine.tagFont, tracking: Theme.SessionLine.tagTracking, scale: scale)
             .textCase(.uppercase)
             .foregroundStyle(color)

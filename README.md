@@ -164,7 +164,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 
 `~/Library/Application Support/EdgeDashboard/`:
 
-- `dashboard.sqlite` storico dei token
+- `dashboard.sqlite` storico dei token, piu' 24 ore di campioni di quota (solo provider, finestra, percentuale e ora) per il BURN
 - `hook-events.jsonl` eventi ricevuti dagli hook (ruotato a 5 MB in `.1`)
 - `claude-limits.json` ultimi limiti letti dalla status line
 - `sessions.json` stato delle sessioni recenti (cosi' una richiesta di permesso resta visibile dopo un riavvio dell'app)
@@ -320,6 +320,8 @@ In ciascuna delle tre modalita' (Edge, Standard, Floating):
 - Una richiesta di permesso o una domanda nota solo dagli hook, senza risposta, passa a *Idle* dopo 12 ore senza eventi di quella sessione.
 - L'attivita' dei subagent non chiude un'attesa di permesso della sessione principale.
 - I limiti di Claude mostrano "—" e "Not available" se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
+- BURN di Claude: la linea ha una risoluzione di pochi minuti, perche' l'API dei limiti viene letta ogni 5 minuti.
+- BURN di Antigravity: la linea puo' risultare a gradini; e' il comportamento atteso, da verificare dal vivo.
 - Occupazione del contesto: non e' mostrata da nessuna parte, perche' nessuna fonte la fornisce.
 - Anteprima della risposta: esclusa per privacy. `READ ANSWER` apre solo la sessione originale.
 - Registro degli eventi ("Recent activity" e ticker): sta solo in memoria. All'avvio viene ricostruito dagli ultimi 512 KB del log degli hook (`hook-events.jsonl`, piu' il file ruotato se serve), saltando le righe illeggibili. La ricostruzione parte da zero, quindi per una sessione iniziata prima di quella porzione puo' aggiungere una prima riga (per esempio "Working") che dal vivo non sarebbe comparsa.

@@ -218,7 +218,6 @@ public actor DashboardEngine {
             .withActivity(activity.events)
     }
 
-
     /// Keeps and stores the samples of the official readings in `limits`, and returns the burn of the last 24 h.
     /// A store error is logged (fixed line, no data) and never stops the state.
     private func recordQuotaSamples(
@@ -311,7 +310,6 @@ public actor DashboardEngine {
             failure: requests.failure(for: key)
         )
     }
-
 
     /// Seeds the log with the launch replay; a hook log it could not read is logged, with no text from it.
     private func seedActivity(with outcome: ActivityReplay.Outcome) {

@@ -2,7 +2,7 @@ import SwiftUI
 import DashboardCore
 
 /// The live dashboard: `DashboardView` on the visible providers' state. `AnimationGate` decides, once here, whether
-/// the continuous animations run (`\.hudMotion`): the ring, the pulse and the ticker, replayed by Core Animation
+/// the continuous animations run (`\.hudMotion`): the pulse and the ticker, replayed by Core Animation
 /// (`MotionLayer`); nothing in the SwiftUI tree ticks. Its base fill follows the appearance settings, shown solid
 /// while "Riduci trasparenza" is on; the accessibility options reach the views as `\.reduceTransparency`,
 /// `\.increaseContrast` and `\.stopsMotion` (with "Still").

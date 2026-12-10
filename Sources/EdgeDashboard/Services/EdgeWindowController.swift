@@ -137,8 +137,20 @@ final class EdgeWindowController {
         if window.frameAutosaveName.isEmpty, !window.setFrameUsingName(ShellSettings.windowAutosaveName) {
             window.setContentSize(Self.withTitlebar(ShellSettings.windowDefaultSize))
             window.center()
+        } else {
+            clampToMinimumSize()
         }
         window.setFrameAutosaveName(ShellSettings.windowAutosaveName)
+    }
+
+    /// A frame remembered by an older version may be smaller than today's minimum: grow it, keeping the top-left.
+    private func clampToMinimumSize() {
+        let minimum = window.contentMinSize
+        let content = window.contentRect(forFrameRect: window.frame).size
+        guard content.width < minimum.width || content.height < minimum.height else { return }
+        let topLeft = CGPoint(x: window.frame.minX, y: window.frame.maxY)
+        window.setContentSize(CGSize(width: max(content.width, minimum.width), height: max(content.height, minimum.height)))
+        window.setFrameTopLeftPoint(topLeft)
     }
 
     private func placeAsFloating() {
