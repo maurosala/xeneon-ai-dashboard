@@ -189,6 +189,28 @@ struct UsagePollLoopRenewalTests {
         await loop.stop()
     }
 
+    /// Minor 1: a poll cancelled (pollNow) while its renewal fails still records the failure: the next poll backs off
+    /// instead of renewing again.
+    @Test func cancelledPollStillRecordsAFailedRenewal() async {
+        let fakes = RenewalFakes(expiresIn: -60)
+        let gate = AsyncGate()
+        let loop = fakes.makeLoop(renew: {
+            let first = fakes.state.withLock { state in
+                state.renews += 1
+                return state.renews == 1
+            }
+            if first { await gate.wait() }
+            return .offline
+        })
+        await loop.start()
+        for _ in 0..<500 where fakes[\.renews] == 0 { try? await Task.sleep(for: .milliseconds(2)) }
+        await loop.pollNow()
+        gate.open()
+        #expect(await fakes.waitForStatuses(1) == [.offline])
+        #expect(fakes[\.renews] == 1, "the cancelled poll's failure holds the back-off")
+        await loop.stop()
+    }
+
     /// The Anthropic toggle off: no read, so no renewal.
     @Test func noRenewalWhileDisabled() async {
         let fakes = RenewalFakes(expiresIn: -60)

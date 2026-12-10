@@ -6,7 +6,8 @@ import Foundation
 ///
 /// - One poll at a time: `pollNow`, `wake`, `setEnabled(true)` cancel the running loop and start a new one that
 ///   first awaits the old one, so reads and requests never overlap.
-/// - A cancelled poll records nothing: no schedule change, no store, no status.
+/// - A cancelled poll records nothing (no schedule change, no store, no status), except the outcome of a token renewal
+///   it was waiting for, which ran to its end anyway.
 /// - The credential (and its token) lives only in the local variables of one poll.
 /// - Disabled: the loop does not run, so no Keychain read and no request.
 /// - After `start`, `wake` or enabling, the first network error is retried once after
@@ -181,8 +182,10 @@ public actor UsagePollLoop {
             outcome = last
         case .renew:
             outcome = await renew()
-            guard !Task.isCancelled else { return .cancelled }
+            // Recorded even when this poll was cancelled meanwhile: the renewal ran to its end (its own task), so its
+            // back-off or refusal must hold for the next poll.
             refreshSchedule.record(outcome, credential: read, now: now())
+            guard !Task.isCancelled else { return .cancelled }
         }
         if case .renewed(let renewed) = outcome { return .use(renewed) }
         if case .renewedUnsaved(let renewed) = outcome { return .useUnsaved(renewed) }
