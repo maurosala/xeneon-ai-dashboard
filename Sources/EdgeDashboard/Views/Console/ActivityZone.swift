@@ -77,7 +77,7 @@ private struct ActivityHeader: View {
             HStack(spacing: Theme.Activity.disclosureGap * scale) {
                 SectionLabel(Copy.recentActivity, scale: scale)
                 Text(Copy.disclosure(isExpanded: isExpanded))
-                    .hudMono(Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale)
+                    .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
                     .accessibilityHidden(true)
                 Spacer(minLength: 0)

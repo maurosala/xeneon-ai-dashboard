@@ -18,19 +18,13 @@ extension Theme {
         static let idleDiamondBorder: CGFloat = 2
         static let workingGlow: CGFloat = 6
         static let waitingGlow: CGFloat = 8
-        static let timeGlow: CGFloat = 5
     }
 
-    /// Glow of a waiting row (mockup `hotPulse`): fixed radii and colors at the mockup's peak, the whole glow
-    /// breathing from `restOpacity` (`pulse` 0, the mockup's rest strength) to `peakOpacity` (`pulse` 1).
+    /// Soft glow along a waiting card's border, breathing from `restOpacity` (`pulse` 0) to `peakOpacity` (`pulse` 1).
     enum Pulse {
-        static let outerWidth: CGFloat = 14
-        /// Between the mockup's rest (10) and peak (20).
-        static let outerRadius: CGFloat = 15
-        static let outerOpacity = 0.5
-        /// Between the mockup's rest (11) and peak (17).
-        static let innerRadius: CGFloat = 14
-        static let innerOpacity = 0.22
+        static let outerWidth: CGFloat = 5
+        static let outerRadius: CGFloat = 7
+        static let outerOpacity = 0.4
         /// The mockup's rest opacities are about 45% of the peak ones (0.22 of 0.5, 0.10 of 0.22).
         static let restOpacity = 0.45
         static let peakOpacity = 1.0

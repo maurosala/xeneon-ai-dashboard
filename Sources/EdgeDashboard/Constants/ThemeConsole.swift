@@ -127,8 +127,8 @@ extension Theme {
 /// less than `minimumHeight` left over it starts collapsed, its header right under the list.
 extension Theme {
     enum Activity {
-        /// Least leftover for the stream to open by default (1280×360 at scale 0.6 never has it).
-        static let minimumHeight: CGFloat = 200
+        /// Least leftover for the stream to open by default (two-line rows are taller: five of them leave about 160).
+        static let minimumHeight: CGFloat = 150
         /// Tallest the open stream grows: a taller column stays empty under it.
         static let maximumHeight: CGFloat = 300
         /// What a stream opened by hand always leaves the list: its header and about one row.
@@ -139,10 +139,10 @@ extension Theme {
         static let zoneGap: CGFloat = 16
         /// The stream header's disclosure mark after "RECENT ACTIVITY".
         static let disclosureGap: CGFloat = 12
-        static let rowFont: CGFloat = 16
+        static let rowFont: CGFloat = 14.3
         static let rowTracking: CGFloat = 0.06
-        static let titleFont: CGFloat = 19
-        static let titleTracking: CGFloat = 0.04
+        static let titleFont: CGFloat = 19.5
+        static let titleTracking: CGFloat = 0.01
         static let rowPaddingV: CGFloat = 4
         static let rowSpacing: CGFloat = 2
         static let itemGap: CGFloat = 16

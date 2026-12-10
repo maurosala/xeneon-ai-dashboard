@@ -13,40 +13,46 @@ extension Theme {
         static let mediumQuotas: CGFloat = 0.36
     }
 
-    /// One session row: diamond, title, provider tag, state, last action, time in state.
+    /// One session card: two lines (dot and title, then tags, state and tool), age and the followed marker on the right.
     enum SessionLine {
-        static let paddingH: CGFloat = 22
-        static let paddingV: CGFloat = 10
-        static let itemGap: CGFloat = 18
-        /// Between the two lines of a compact row.
-        static let lineGap: CGFloat = 6
-        static let rowSpacing: CGFloat = 8
-        /// A zone narrower than this (base points) lays each row on two lines.
-        static let singleLineMinWidth: CGFloat = 1100
+        static let paddingH: CGFloat = 16
+        static let paddingV: CGFloat = 5
+        static let itemGap: CGFloat = 12
+        /// Between the two lines of a row.
+        static let lineGap: CGFloat = 2
+        static let rowSpacing: CGFloat = 6
         /// Longest a title may grow before truncating, as a share of the row.
         static let titleMaxShare: CGFloat = 0.34
-        static let stateFont: CGFloat = 15
-        static let stateTracking: CGFloat = 0.14
-        static let tagFont: CGFloat = 12
-        static let tagTracking: CGFloat = 0.16
+        /// Title (Space Grotesk): the mockup's 15 × 1.3.
+        static let titleFont: CGFloat = 19.5
+        static let titleTracking: CGFloat = 0.01
+        /// State, tool and age (Space Mono): the mockup's 11 × 1.3.
+        static let metaFont: CGFloat = 14.3
+        static let metaTracking: CGFloat = 0.06
+        static let tagFont: CGFloat = 14.3
+        static let tagTracking: CGFloat = 0.1
         static let tagPaddingH: CGFloat = 8
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1
         static let readyGlow: CGFloat = 6
         static let errorGlow: CGFloat = 5
-        /// Outline around the pinned row, just outside its panel.
-        static let selectionWidth: CGFloat = 2
+        /// Room around the list for the glows that reach outside the cards (followed card, waiting border): the scroll
+        /// would clip them.
+        static let glowInset: CGFloat = 26
+        /// Above and below the list the glow gets less room: the label and the Activity header sit there.
+        static let glowInsetV: CGFloat = 10
+        /// Quota cards: room for the filtering card's glow.
         static let selectionInset: CGFloat = 5
-        static let selectionGlow: CGFloat = 6
-        static let selectionOpacity = 0.85
-        static let groupHeaderPaddingV: CGFloat = 10
+        static let groupHeaderPaddingV: CGFloat = 6
         static let emptyNoteGap: CGFloat = 14
-        /// "◉" of the row AUTO shows, in the row's leading padding (`paddingH`) left of the diamond: the row keeps its
-        /// layout. Font plus gap stay under `paddingH`.
-        static let followedMarkerFont: CGFloat = 13
-        static let followedMarkerGap: CGFloat = 5
+        /// "◉" of the row AUTO shows, left of the age.
+        static let followedMarkerFont: CGFloat = 14.3
         /// The NEW tag's one highlight when it appears (Live only): its glow at the peak.
         static let newTagGlow: CGFloat = 10
+        /// The NEW tag: amber fill, dark text.
+        static let newTagRadius: CGFloat = 5.2
+        static let newTagPaddingH: CGFloat = 10.4
+        static let newTagPaddingV: CGFloat = 3.9
     }
 
     /// The detail zone: header, then one glass panel with the selected session, the statistics or the empty state.

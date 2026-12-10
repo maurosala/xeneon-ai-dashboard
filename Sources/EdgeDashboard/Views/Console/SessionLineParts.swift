@@ -31,8 +31,8 @@ struct StateDiamond: View {
 struct StateText: View {
     let kind: SessionStatusKind
     var text: String?
-    var size = Theme.SessionLine.stateFont
-    var tracking = Theme.SessionLine.stateTracking
+    var size = Theme.SessionLine.metaFont
+    var tracking = Theme.SessionLine.metaTracking
     let scale: CGFloat
 
     var body: some View {
@@ -62,23 +62,7 @@ struct OutlinedTag: View {
     }
 }
 
-/// The outline around the pinned row, just outside its panel: white and glowing, whatever the row's tone.
-struct SelectionOutline: View {
-    let scale: CGFloat
-
-    var body: some View {
-        Rectangle()
-            .strokeBorder(
-                Theme.Palette.selection.opacity(Theme.SessionLine.selectionOpacity),
-                lineWidth: Theme.SessionLine.selectionWidth * scale
-            )
-            .shadow(color: Theme.Palette.selection, radius: Theme.SessionLine.selectionGlow * scale)
-            .padding(-Theme.SessionLine.selectionInset * scale)
-            .allowsHitTesting(false)
-    }
-}
-
-/// "NEW" on a request the user has not seen: an amber outlined tag, like the provider tag. It glows once per request
+/// "NEW" on a request the user has not seen: an amber tag with dark text, shaped like the provider tag. It glows once per request
 /// (`HUDTiming.arrivalGlowDuration`), the first time the tag shows it: a row rebuilt by a layout change or a reopened
 /// detail does not glow again (`\.requestHighlights`). Only where event transitions run: with Still, Reduce Motion and
 /// in the snapshots it is the tag alone.
@@ -93,8 +77,17 @@ struct NewRequestTag: View {
     @State private var highlights = 0
 
     var body: some View {
-        OutlinedTag(text: Copy.newRequestTag, color: Theme.Palette.waiting, scale: scale)
-            .opacity(Theme.Opacity.tag)
+        Text(Copy.newRequestTag)
+            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.Component.tagTracking, scale: scale, weight: .bold)
+            .textCase(.uppercase)
+            .foregroundStyle(Theme.Palette.background)
+            .fixedSize()
+            .padding(.horizontal, Theme.SessionLine.newTagPaddingH * scale)
+            .padding(.vertical, Theme.SessionLine.newTagPaddingV * scale)
+            .background {
+                RoundedRectangle(cornerRadius: Theme.SessionLine.newTagRadius * scale, style: .continuous)
+                    .fill(Theme.Palette.waiting)
+            }
             .keyframeAnimator(initialValue: 0.0, trigger: highlights) { tag, strength in
                 tag.shadow(color: Theme.Palette.hotPulse.opacity(strength), radius: Theme.SessionLine.newTagGlow * scale)
             } keyframes: { _ in
@@ -112,15 +105,15 @@ struct NewRequestTag: View {
     }
 }
 
-/// "◉" of the row AUTO shows, placed left of the state diamond in the row's leading padding: white like the outline,
-/// not read aloud (the row says "Shown by supervision").
+/// "◉" of the row AUTO shows, left of the age: not read aloud (the row says "Shown by supervision").
 struct FollowedMarker: View {
+    let color: Color
     let scale: CGFloat
 
     var body: some View {
         Image(systemName: Theme.Symbol.followed)
             .font(.hudMono(size: Theme.SessionLine.followedMarkerFont, scale: scale))
-            .foregroundStyle(Theme.Palette.selection)
+            .foregroundStyle(color)
             .fixedSize()
             .accessibilityHidden(true)
             .allowsHitTesting(false)

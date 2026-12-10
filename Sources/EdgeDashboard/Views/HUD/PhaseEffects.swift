@@ -8,9 +8,9 @@ extension View {
     }
 }
 
-/// Breathing warm glow of a waiting row: the blurred glow is rendered once into a layer whose opacity Core
-/// Animation breathes (`MotionLayer`, `LayerMotion.pulse`). The layer reaches `Theme.Pulse.bleed` past the row, where
-/// the glow spills.
+/// Breathing soft glow along the border of a waiting card: rendered once into a layer whose opacity Core Animation
+/// breathes (`MotionLayer`, `LayerMotion.pulse`). The layer reaches `Theme.Pulse.bleed` past the card, where the glow
+/// spills; the pulse of the row's dot goes with it.
 struct WaitingPulse: View {
     let scale: CGFloat
 
@@ -20,20 +20,14 @@ struct WaitingPulse: View {
     }
 }
 
-/// The warm glow of a request row, outside and inside its border, at full strength. Radii and colors are fixed, so
-/// the blur is rendered once.
+/// The amber glow along a request card's border, at full strength. Radii and colours are fixed, so the blur is
+/// rendered once.
 struct PulseGlow: View {
     let scale: CGFloat
 
     var body: some View {
-        ZStack {
-            Rectangle()
-                .stroke(Theme.Palette.hotPulse.opacity(Theme.Pulse.outerOpacity), lineWidth: Theme.Pulse.outerWidth * scale)
-                .blur(radius: Theme.Pulse.outerRadius * scale)
-            Rectangle()
-                .strokeBorder(Theme.Palette.hotPulse.opacity(Theme.Pulse.innerOpacity), lineWidth: Theme.Pulse.outerWidth * scale)
-                .blur(radius: Theme.Pulse.innerRadius * scale)
-                .clipShape(Rectangle())
-        }
+        RoundedRectangle(cornerRadius: Theme.Component.cardRadius * scale, style: .continuous)
+            .stroke(Theme.Palette.hotPulse.opacity(Theme.Pulse.outerOpacity), lineWidth: Theme.Pulse.outerWidth * scale)
+            .blur(radius: Theme.Pulse.outerRadius * scale)
     }
 }

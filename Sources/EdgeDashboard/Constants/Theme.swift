@@ -66,8 +66,6 @@ enum Theme {
         static let error = Color(hex: 0xFB7185)
         /// "Not updated": cool, like the degraded-data note.
         static let unknownState = ice
-        /// Outline around the pinned session row.
-        static let selection = Color.white
         /// Outline of the idle diamond; idle rows are drawn at `Opacity.idleRow` as a whole.
         static let idle = textMuted
 
@@ -103,7 +101,6 @@ enum Theme {
         static let secondary = 0.5
         /// The same line under "Aumenta contrasto": still under the state changes, easier to read.
         static let secondaryHighContrast = 0.8
-        static let tag = 0.85
         static let weekTrack = 0.18
         static let chartBaseline = 0.35
         static let barGlow = 0.35
@@ -150,10 +147,7 @@ enum Theme {
         static let topBarCount: CGFloat = 16
         static let staleNote: CGFloat = 14
         static let hudButton: CGFloat = 14
-        // Session rows
-        static let project: CGFloat = 27
         static let action: CGFloat = 19
-        static let time: CGFloat = 20
         // Statistics
         static let legend: CGFloat = 14
         static let chartDay: CGFloat = 12
@@ -172,9 +166,7 @@ enum Theme {
         static let topBarCount: CGFloat = 0.2
         static let staleNote: CGFloat = 0.16
         static let hudButton: CGFloat = 0.22
-        static let project: CGFloat = 0.06
         static let action: CGFloat = 0.04
-        static let time: CGFloat = 0.06
         static let legend: CGFloat = 0.25
         static let chartDay: CGFloat = 0.25
         static let todayLabel: CGFloat = 0.2

@@ -4,8 +4,8 @@ import DashboardCore
 /// "SESSIONS ON THIS MAC // 1 WAITING · 1 ERROR · 1 READY · 2 WORKING": requests, the "ERRORS" group (failures of the
 /// last `AppConstants.readyPriorityWindow`), ready answers and working sessions, then the collapsible "Inactive and
 /// ended (N)" group (open state saved, collapsed by default). Rows keep their identity (`SessionSnapshot.id`) while
-/// the list reorders; a tap pins the row in the detail. The row AUTO shows is outlined and marked ◉, the pinned row
-/// outlined, unseen requests tagged NEW. The zone scrolls on its
+/// the list reorders; a tap pins the row in the detail. The row AUTO shows is marked ◉ and brighter like the pinned
+/// row, unseen requests tagged NEW. The zone scrolls on its
 /// own. With no provider visible it says so instead of showing an empty list. While a quota card filters the list to
 /// its provider, the rows and the header counts are that provider's and "ONLY CLAUDE" follows the header.
 struct SessionsZone: View {
@@ -52,10 +52,12 @@ struct SessionsZone: View {
                         if isInactiveExpanded { ForEach(groups.inactive) { row($0) } }
                     }
                 }
-                // Room for the pinned row's outline, which sits outside the row.
-                .padding(Theme.SessionLine.selectionInset * scale)
+                // Room for the glows that reach outside the cards (followed card, waiting border).
+                .padding(.horizontal, Theme.SessionLine.glowInset * scale)
+                .padding(.vertical, Theme.SessionLine.glowInsetV * scale)
             }
-            .padding(-Theme.SessionLine.selectionInset * scale)
+            .padding(.horizontal, -Theme.SessionLine.glowInset * scale)
+            .padding(.vertical, -Theme.SessionLine.glowInsetV * scale)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -65,7 +67,6 @@ struct SessionsZone: View {
             SessionLine(
                 session: session, now: zones.now, isPinned: session.id == zones.pinnedID,
                 isFollowed: session.id == zones.followedID, isUnseen: zones.unseen.contains(session.id),
-                isCompact: width < Theme.SessionLine.singleLineMinWidth * scale,
                 titleMaxWidth: width * Theme.SessionLine.titleMaxShare, scale: scale
             )
         }
@@ -96,7 +97,7 @@ struct SessionsZone: View {
 
     private func note(_ text: String) -> some View {
         Text(text)
-            .hudMono(Theme.FontSize.action, tracking: Theme.Tracking.action, scale: scale)
+            .hudMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
             .foregroundStyle(Theme.Palette.textMuted)
     }
 }
@@ -122,19 +123,13 @@ private enum ActiveListItem: Identifiable {
     }
 }
 
-/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour; bold
-/// under "Aumenta contrasto".
+/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour.
 private struct ErrorsGroupHeader: View {
     let scale: CGFloat
 
-    @Environment(\.increaseContrast) private var increaseContrast
-
     var body: some View {
         Text(Copy.errorsGroup)
-            .hudMono(
-                Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale,
-                weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
-            )
+            .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .foregroundStyle(Theme.Palette.error)
             .lineLimit(1)
@@ -165,7 +160,7 @@ struct InactiveGroupHeader: View {
                 }
                 Spacer(minLength: 0)
             }
-            .hudMono(Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale)
+            .hudMono(Theme.Component.sectionFont, tracking: Theme.Component.sectionTracking, scale: scale, weight: .bold)
             .textCase(.uppercase)
             .lineLimit(1)
             .padding(.vertical, Theme.SessionLine.groupHeaderPaddingV * scale)
