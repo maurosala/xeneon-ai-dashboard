@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import DashboardCore
 
@@ -40,6 +41,9 @@ final class HookCommandTests {
         return try #require(found, "build the package first: \(candidates.map(\.path))")
     }
 
+    /// No run may outlive the relay's deadline by this much: past it, the watchdog kills it and the test fails.
+    private static let watchdogTimeout = AppConstants.hookRelayDeadline + 3
+
     /// stderr goes to a file under `root` (never under a data dir a test scans). `keepsStdinOpen` leaves stdin open
     /// until the process has exited, as a hung agent would.
     private func run(
@@ -63,14 +67,23 @@ final class HookCommandTests {
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errorHandle
+        // A killed child must make the stdin write fail with EPIPE, not kill the test runner with SIGPIPE.
+        _ = fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
         let start = Date()
-        try process.run()
+        do {
+            try process.run()
+        } catch {
+            try? errorHandle.close()
+            throw error
+        }
         try errorHandle.close()
+        let watchdog = ProcessWatchdog(pid: process.processIdentifier, timeout: Self.watchdogTimeout)
         try input.fileHandleForWriting.write(contentsOf: stdin)
         if !keepsStdinOpen { try input.fileHandleForWriting.close() }
         let stdout = try output.fileHandleForReading.readToEnd() ?? Data()
         process.waitUntilExit()
         let elapsed = Date().timeIntervalSince(start)
+        #expect(!watchdog.finish(), "watchdog killed \(arguments) after \(Self.watchdogTimeout) s")
         if keepsStdinOpen { try input.fileHandleForWriting.close() }
         let stderr = try Data(contentsOf: errorFile)
         try FileManager.default.removeItem(at: errorFile)
@@ -786,5 +799,34 @@ final class HookCommandTests {
         let isAlive = kill(pid, 0) == 0
         if isAlive { killpg(getpgid(pid), SIGKILL) }   // never leave the sleeper behind
         #expect(!isAlive, "grandchild \(pid) outlived the timeout")
+    }
+}
+
+/// Kills a child still running after `timeout` (SIGKILL), so a hung run fails instead of hanging the suite.
+private final class ProcessWatchdog: Sendable {
+    private struct State {
+        var hasFired = false
+        var isFinished = false
+    }
+
+    private let state = Mutex(State())
+
+    init(pid: pid_t, timeout: TimeInterval) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { [self] in
+            let fires = state.withLock { state in
+                guard !state.isFinished else { return false }
+                state.hasFired = true
+                return true
+            }
+            if fires { kill(pid, SIGKILL) }
+        }
+    }
+
+    /// Disarms it (call once the child was reaped); true when it had fired.
+    func finish() -> Bool {
+        state.withLock { state in
+            state.isFinished = true
+            return state.hasFired
+        }
     }
 }

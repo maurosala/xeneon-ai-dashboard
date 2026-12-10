@@ -102,6 +102,15 @@ public enum AppConstants {
     public static let unixSocketPathLimit = 103
     /// Owner read and write only.
     static let requestSocketPermissions: mode_t = 0o600
+    /// A refusing socket file is probed this many times before it counts as stale: a live listener with a full
+    /// backlog, or one that has bound but not yet called `listen`, refuses for a moment too.
+    static let requestSocketProbeAttempts = 3
+    /// The pause between two of those probes (seconds).
+    static let requestSocketProbeInterval: TimeInterval = 0.02
+    /// `accept` errors that mean "no descriptor or buffer free right now": accepting pauses instead of spinning.
+    static let requestAcceptPauseErrors: Set<Int32> = [EMFILE, ENFILE, ENOBUFS]
+    /// How long accepting pauses after one of those errors (seconds).
+    static let requestAcceptPause: TimeInterval = 0.1
     /// Connections the kernel queues before the listener accepts them.
     static let requestSocketBacklog: Int32 = 16
     /// Bytes read from a client at a time.

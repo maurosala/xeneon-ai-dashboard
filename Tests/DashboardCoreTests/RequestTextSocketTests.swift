@@ -54,7 +54,9 @@ import Testing
 
         let start = Date()
         #expect(!RequestTextSender.send(large, to: socket))
-        #expect(Date().timeIntervalSince(start) < 0.5)
+        let elapsed = Date().timeIntervalSince(start)
+        #expect(elapsed >= AppConstants.requestSendTimeout - 0.05)   // it gave up on the deadline, not on an error
+        #expect(elapsed < 0.5)
     }
 
     @Test func oversizedAndMalformedMessagesAreDropped() async throws {
@@ -125,6 +127,56 @@ import Testing
         #expect(RequestTextSender.send(Self.sample, to: socket))
         #expect(await first.wait(for: 1) == [Self.sample])
         #expect(second.all.isEmpty)
+    }
+
+    /// A second instance that has bound but not yet called `listen` refuses connections for a moment: the probe
+    /// retries, so that file is never taken for stale.
+    @Test func socketBoundButNotYetListeningIsNotStolen() throws {
+        let peer = try TestUnixSocket.bound(at: socket)
+        let before = try TestUnixSocket.identity(of: socket)
+        let listening = DispatchSemaphore(value: 0)
+        Thread {
+            Thread.sleep(forTimeInterval: 0.03)
+            listen(peer, 8)
+            listening.signal()
+        }.start()
+        defer {
+            listening.wait()
+            Darwin.close(peer)
+        }
+
+        let late = listener(into: Inbox())
+        #expect(throws: RequestTextSocketError.inUse) { try late.start() }
+        late.stop()
+        #expect(try TestUnixSocket.identity(of: socket) == before)
+    }
+
+    /// Two `start()` calls at once: one binds, the others return without touching the path (no self-takeover).
+    @Test func concurrentStartBindsOnce() async throws {
+        let inbox = Inbox()
+        let listener = listener(into: inbox)
+        defer { listener.stop() }
+        let failures = Mutex<[RequestTextSocketError]>([])
+        DispatchQueue.concurrentPerform(iterations: 8) { _ in
+            do throws(RequestTextSocketError) { try listener.start() } catch {
+                failures.withLock { $0.append(error) }
+            }
+        }
+
+        #expect(failures.withLock { $0 }.isEmpty)
+        #expect(RequestTextSender.send(Self.sample, to: socket))
+        #expect(await inbox.wait(for: 1) == [Self.sample])
+        listener.stop()
+        #expect(!FileManager.default.fileExists(atPath: socket.path))
+    }
+
+    @Test func descriptorExhaustionPausesAccepting() {
+        for code in [EMFILE, ENFILE, ENOBUFS] {
+            #expect(RequestTextListener.pausesAccepting(afterAcceptError: code), "errno \(code)")
+        }
+        for code in [EAGAIN, EINTR, ECONNABORTED, EBADF] {
+            #expect(!RequestTextListener.pausesAccepting(afterAcceptError: code), "errno \(code)")
+        }
     }
 
     @Test func stopRemovesOnlyItsOwnSocket() async throws {
@@ -216,7 +268,8 @@ enum TestUnixSocket {
         _ = data.withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
     }
 
-    private static func bound(at url: URL) throws -> Int32 {
+    /// A bound socket that does not listen yet; the caller closes it.
+    static func bound(at url: URL) throws -> Int32 {
         let fd = try socketDescriptor()
         var address = try address(of: url)
         let result = withUnsafePointer(to: &address) {

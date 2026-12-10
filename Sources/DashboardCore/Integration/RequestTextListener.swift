@@ -15,6 +15,10 @@ import Synchronization
 public final class RequestTextListener: Sendable {
     private struct State {
         var acceptor: (any DispatchSourceRead)?
+        /// A `start()` is binding: another one returns at once.
+        var isStarting = false
+        /// The acceptor is suspended after an `accept` that ran out of descriptors (`pauseAccepting`).
+        var isAcceptorPaused = false
         var bound: UnixDomainSocket.FileIdentity?
         var clients: [Int: RequestTextClient] = [:]
         var lastClientID = 0
@@ -32,10 +36,16 @@ public final class RequestTextListener: Sendable {
 
     deinit { stop() }
 
-    /// Binds and starts accepting. Does nothing when already started.
+    /// Binds and starts accepting. Does nothing when already started, or while another `start()` is binding.
     public func start() throws(RequestTextSocketError) {
         guard let address = UnixDomainSocket.address(of: socket) else { throw .pathTooLong }
-        guard state.withLock({ $0.acceptor == nil }) else { return }
+        let isReserved = state.withLock { state in
+            guard state.acceptor == nil, !state.isStarting else { return false }
+            state.isStarting = true
+            return true
+        }
+        guard isReserved else { return }
+        defer { state.withLock { $0.isStarting = false } }
         let fd = try listeningSocket(at: address)
         guard let bound = UnixDomainSocket.identity(at: socket)?.identity else {
             let code = errno
@@ -55,14 +65,17 @@ public final class RequestTextListener: Sendable {
 
     public func stop() {
         // `lastClientID` survives, so a client of this run closing late never removes one of a later run.
-        let (acceptor, bound, clients) = state.withLock { state in
-            defer { (state.acceptor, state.bound, state.clients) = (nil, nil, [:]) }
-            return (state.acceptor, state.bound, Array(state.clients.values))
+        let (acceptor, isPaused, bound, clients) = state.withLock { state in
+            defer {
+                (state.acceptor, state.isAcceptorPaused, state.bound, state.clients) = (nil, false, nil, [:])
+            }
+            return (state.acceptor, state.isAcceptorPaused, state.bound, Array(state.clients.values))
         }
         if let bound, UnixDomainSocket.identity(at: socket)?.identity == bound {
             unlink(socket.path)
         }
         acceptor?.cancel()
+        if isPaused { acceptor?.resume() }   // a suspended source runs no cancel handler and must not be released
         clients.forEach { $0.cancel() }
     }
 
@@ -107,8 +120,17 @@ public final class RequestTextListener: Sendable {
         }
     }
 
-    /// Throws `.inUse` when something accepts a connection on the path; returns when it refuses (stale).
+    /// Throws `.inUse` when something accepts a connection on the path; returns when it refused every one of
+    /// `AppConstants.requestSocketProbeAttempts` probes (stale). Blocks up to the pauses between probes.
     private func requireStale(_ address: sockaddr_un) throws(RequestTextSocketError) {
+        for attempt in 1...AppConstants.requestSocketProbeAttempts {
+            if attempt > 1 { Thread.sleep(forTimeInterval: AppConstants.requestSocketProbeInterval) }
+            try probe(address)
+        }
+    }
+
+    /// One probe: throws `.inUse` when it connects, returns when refused.
+    private func probe(_ address: sockaddr_un) throws(RequestTextSocketError) {
         guard let probe = UnixDomainSocket.make() else { throw .system(operation: SocketOperation.socket, code: errno) }
         defer { close(probe) }
         if UnixDomainSocket.connect(probe, to: address) == 0 || errno == EINPROGRESS { throw .inUse }
@@ -124,6 +146,7 @@ public final class RequestTextListener: Sendable {
             let fd = accept(listener, nil, nil)
             if fd < 0 {
                 if errno == EINTR || errno == ECONNABORTED { continue }
+                if Self.pausesAccepting(afterAcceptError: errno) { pauseAccepting() }
                 return   // EAGAIN: none left; anything else: try again at the next event
             }
             // Never written to, so no SO_NOSIGPIPE (it fails with EINVAL once the peer has already closed).
@@ -133,6 +156,31 @@ public final class RequestTextListener: Sendable {
             }
             admit(fd)
         }
+    }
+
+    /// Suspends the acceptor (a level-triggered source would fire again at once) and resumes it after
+    /// `AppConstants.requestAcceptPause`, only if the listener is still running and still paused. Suspend and resume
+    /// happen under the lock with `isAcceptorPaused`, so they always pair up with `stop()`'s resume.
+    private func pauseAccepting() {
+        let isPausing = state.withLock { state in
+            guard let acceptor = state.acceptor, !state.isAcceptorPaused else { return false }
+            state.isAcceptorPaused = true
+            acceptor.suspend()
+            return true
+        }
+        guard isPausing else { return }
+        queue.asyncAfter(deadline: .now() + AppConstants.requestAcceptPause) { [weak self] in
+            self?.state.withLock { state in
+                guard state.isAcceptorPaused, let acceptor = state.acceptor else { return }
+                state.isAcceptorPaused = false
+                acceptor.resume()
+            }
+        }
+    }
+
+    /// True when `accept` failed for lack of descriptors or buffers: retrying at once would only spin.
+    static func pausesAccepting(afterAcceptError code: Int32) -> Bool {
+        AppConstants.requestAcceptPauseErrors.contains(code)
     }
 
     private static func isOwnUser(_ fd: Int32) -> Bool {
