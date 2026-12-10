@@ -19,8 +19,8 @@ struct QuotaCardStyle {
     let placesResetBesideValue: Bool
 }
 
-/// Look of a glass panel: `.cool` (cyan) for every panel, `.hot` (warm, brighter, full border) only for
-/// "aspetta te" rows, the one warm signal of the dashboard, `.ready` (green, static) for "Risposta pronta" rows.
+/// Look of a glass panel: `.cool` (cyan) for every panel, `.hot` (amber, brighter, full border) only for
+/// "aspetta te" rows, the one pulsing signal of the dashboard, `.ready` (green, static) for "Risposta pronta" rows.
 enum GlassTone {
     case cool
     case hot

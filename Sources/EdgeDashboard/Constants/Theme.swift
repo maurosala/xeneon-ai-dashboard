@@ -12,15 +12,18 @@ enum Theme {
         static let cyan = Color(hex: 0x2FD8FF)
         static let ice = Color(hex: 0x8FF3FF)
         static let violet = Color(hex: 0xA98BFF)
-        /// The only warm color: reserved for "aspetta te".
-        static let hot = Color(hex: 0xFF9A3C)
-        static let hotGlow = Color(hex: 0xFF8C28).opacity(Opacity.hotGlow)
-        /// Pulsing glow around a waiting row (the mockup's rgba(255, 140, 40, …)).
-        static let hotPulse = Color(hex: 0xFF8C28)
+        /// Amber yellow, reserved for "aspetta te" (Mauro's choice, live test 2026-12-10: the old orange read as
+        /// Claude's). The family keeps the relationships of the first palette (base 0xFF9A3C): per RGB channel,
+        /// `hotPulse` is the base deepened (green × 0.91, blue × 0.67), `hotBracket` the base 53 % toward white,
+        /// `hotText` 71 % toward white.
+        static let hot = Color(hex: 0xFFC940)
+        static let hotGlow = hotPulse.opacity(Opacity.hotGlow)
+        /// Pulsing glow around a waiting row.
+        static let hotPulse = Color(hex: 0xFFB72B)
         /// Corner brackets of a waiting panel.
-        static let hotBracket = Color(hex: 0xFFD2A0)
+        static let hotBracket = Color(hex: 0xFFE6A5)
         /// Action text of a waiting row.
-        static let hotText = Color(hex: 0xFFE3C4)
+        static let hotText = Color(hex: 0xFFEFC8)
         /// Project name of a waiting row.
         static let hotTitle = Color.white
         static let scanlineShade = Color.black
@@ -48,9 +51,10 @@ enum Theme {
         static let todayBarTop = Color.white
 
         // Meaning
-        static let claude = ice
+        /// Provider colours (Mauro's choice): Claude's brand orange, Codex violet, Antigravity Google blue.
+        static let claude = Color(hex: 0xD97757)
         static let codex = violet
-        static let antigravity = Color(red: 0x6D / 255, green: 0xE3 / 255, blue: 0xD0 / 255)
+        static let antigravity = Color(hex: 0x6EA8FF)
         /// Opaque panel surface under "Riduci trasparenza" (design token "Superficie pannelli").
         static let panelSolid = Color(hex: 0x0B1726)
         /// The top bar's discreet degraded-data note: cool, never warm (amber is for "aspetta te", coral for errors).
@@ -59,7 +63,7 @@ enum Theme {
         static let waiting = hot
         /// "Risposta pronta": green and static, not a request (design token "conclusa").
         static let ready = Color(hex: 0x6DE3B1)
-        /// A confirmed error: coral, the one warm-ish tone besides amber, never pulsing.
+        /// A confirmed error: coral, never pulsing; pinker and brighter than Claude's orange.
         static let error = Color(hex: 0xFF6D7A)
         /// "Stato non aggiornato": cool, like the degraded-data note.
         static let unknownState = ice
