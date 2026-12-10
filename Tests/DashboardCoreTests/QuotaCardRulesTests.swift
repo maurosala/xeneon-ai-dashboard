@@ -14,29 +14,26 @@ struct QuotaFreshnessFormatterTests {
         calendar.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
     }
 
-    @Test func todayIsReadAtTime() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(12, 8, 9, 5), now: date(12, 8, 18, 0), calendar: calendar)
-        #expect(text == "letta alle 09:05")
+    /// The card's top-right stamp: the same day rule without the "letta alle" / "ultimo dato:" prefixes.
+    @Test func stampTodayIsTheTimeOnly() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 8, 14, 47), now: date(12, 8, 18, 0), calendar: calendar) == "14:47")
     }
 
-    @Test func yesterdayIsLastDataYesterday() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(12, 7, 23, 59), now: date(12, 8, 0, 10), calendar: calendar)
-        #expect(text == "ultimo dato: ieri 23:59")
+    @Test func stampYesterdaySaysIeri() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 7, 23, 40), now: date(12, 8, 0, 10), calendar: calendar) == "ieri 23:40")
     }
 
-    @Test func olderIsLastDataWithDayAndMonth() {
-        let text = QuotaFreshnessFormatter.text(observedAt: date(11, 30, 14, 7), now: date(12, 8, 18, 0), calendar: calendar)
-        #expect(text == "ultimo dato: 30/11 14:07")
+    @Test func stampOlderHasDayAndMonth() {
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(11, 30, 14, 7), now: date(12, 8, 18, 0), calendar: calendar) == "30/11 14:07")
     }
 
-    @Test func dayAndTimeFollowTheCalendarTimeZone() {
-        // 23:30 in Rome on 7/12 is 22:30 UTC the same day, but 07:30 on 8/12 in Tokyo.
-        let observed = date(12, 7, 23, 30)
-        let now = date(12, 8, 10, 0)
+    @Test func stampFollowsTheCalendarTimeZone() {
         var tokyo = calendar
         tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
-        #expect(QuotaFreshnessFormatter.text(observedAt: observed, now: now, calendar: calendar) == "ultimo dato: ieri 23:30")
-        #expect(QuotaFreshnessFormatter.text(observedAt: observed, now: now, calendar: tokyo) == "letta alle 07:30")
+        let observed = date(12, 7, 23, 30)
+        let now = date(12, 8, 10, 0)
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: calendar) == "ieri 23:30")
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: tokyo) == "07:30")
     }
 }
 

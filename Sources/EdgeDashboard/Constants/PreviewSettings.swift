@@ -25,7 +25,8 @@ enum PreviewSettings {
     /// show), plus: the degraded data; Codex signed out of its app-server (status line under its reading); Antigravity
     /// with two model groups (on the Edge with the compact cards, and medium); the peak of the waiting pulse (half of
     /// `HUDTiming.pulsePeriod`); the detail of a pinned request (group closed, showing its header); the medium panel
-    /// over the sessions on the statistics (STATISTICHE lit); the single-column detail of a working session.
+    /// over the sessions on the statistics (STATISTICHE lit); the single-column detail of a working session; the
+    /// session list filtered to Claude by its quota card (outlined card, "SOLO CLAUDE").
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: CGSize(width: 1280, height: 360)),
@@ -45,5 +46,6 @@ enum PreviewSettings {
         PreviewVariant(
             size: narrow, suffix: "-detail", detailMode: .pinned(sessionID: PreviewData.workingID), presentsDetail: true
         ),
+        PreviewVariant(size: wide, suffix: "-filter-claude", presentsFilter: .claude),
     ]
 }

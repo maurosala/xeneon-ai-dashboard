@@ -4,7 +4,8 @@ import DashboardCore
 /// "SESSIONI DI QUESTO MAC // 1 ASPETTA TE · 1 PRONTA · 2 AL LAVORO": requests, ready answers and working sessions,
 /// then the collapsible "Inattive e concluse (N)" group (open state saved, collapsed by default). Rows keep their
 /// identity (`SessionSnapshot.id`) while the list reorders; a tap pins the row in the detail. The zone scrolls on its
-/// own. With no provider visible it says so instead of showing an empty list.
+/// own. With no provider visible it says so instead of showing an empty list. While a quota card filters the list to
+/// its provider, the rows and the header counts are that provider's and "SOLO CLAUDE" follows the header.
 struct SessionsZone: View {
     let zones: ConsoleZones
     /// The zone's width: narrow zones lay rows on two lines.
@@ -20,13 +21,16 @@ struct SessionsZone: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
-            SectionLabel(title: Copy.sessionsZoneTitle, counts: zones.hasNoProviders ? [] : headerCounts, scale: scale)
+            HStack(spacing: Theme.SessionLine.itemGap * scale) {
+                SectionLabel(title: Copy.sessionsZoneTitle, counts: zones.hasNoProviders ? [] : headerCounts, scale: scale)
+                if let provider = zones.filter.current { filterTag(provider) }
+            }
             ZoneScroll {
                 VStack(alignment: .leading, spacing: Theme.SessionLine.rowSpacing * scale) {
                     if zones.hasNoProviders {
                         NoProvidersNotice(actions: zones.actions, showsButton: showsSettingsButton, scale: scale)
                     } else if groups.isEmpty {
-                        note(Copy.noSessions)
+                        note(zones.filter.current.map(Copy.noProviderSessions) ?? Copy.noSessions)
                     }
                     ForEach(groups.active) { row($0) }
                     if !groups.inactive.isEmpty {
@@ -56,6 +60,16 @@ struct SessionsZone: View {
             )
         }
         .buttonStyle(.plain)
+    }
+
+    /// "SOLO CLAUDE" while a quota card filters the list; a tap clears the filter, like a second tap on the card.
+    private func filterTag(_ provider: Provider) -> some View {
+        Button { zones.filter.toggle(provider) } label: {
+            ProviderTag(provider: provider, text: Copy.onlyProvider(provider), scale: scale)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Copy.showAllSessionsHint)
     }
 
     private var headerCounts: [LabelCount] {

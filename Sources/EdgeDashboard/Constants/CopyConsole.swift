@@ -31,26 +31,21 @@ extension Copy {
     /// A window that has not started (Antigravity sends a reset at the Unix epoch): where the reset goes.
     static let notYetUsed = "non ancora usata"
     static let divergentSources = "fonti divergenti"
-    /// Source line of a provider with no reading at all.
+    /// Status line of a provider with no reading at all.
     static let noReading = "nessuna lettura"
-    /// Accessibility hint of a card's secondary row.
+    /// Accessibility hint of a card's ⇄ button (its label is the other window's, "7g").
     static let switchWindowHint = "Mostra questa finestra nella ciambella"
+    /// Accessibility hint of a card while its provider filters the session list.
+    static let showAllSessionsHint = "Mostra tutte le sessioni"
+    /// Accessibility hint of a card: tapping it filters the session list to its provider.
+    static func showOnlySessionsHint(_ provider: Provider) -> String {
+        "Mostra solo le sessioni di \(providerName(provider))"
+    }
 
     static func windowLabel(_ kind: LimitWindowKind) -> String {
         switch kind {
         case .fiveHour: "5h"
         case .weekly: "7g"
-        }
-    }
-
-    /// Where the card's reading comes from (Global Constraints).
-    static func quotaSource(_ source: QuotaSource) -> String {
-        switch source {
-        case .statusLine, .codexRollout: "rilevata dalle sessioni"
-        case .antigravityCLI: "Quota account Antigravity tramite CLI"
-        case .codexAppServer: "letta dall'app server Codex"
-        case .anthropicAPI: "letta da Anthropic · endpoint non documentato"
-        case .unknown: "origine non nota"
         }
     }
 
@@ -83,6 +78,10 @@ extension Copy {
     // Sessions zone
     static let sessionsZoneTitle = "Sessioni di questo Mac"
     static let noSessions = "Nessuna sessione"
+    /// The list filtered to a provider that has no session: "Nessuna sessione Codex".
+    static func noProviderSessions(_ provider: Provider) -> String { "\(noSessions) \(providerName(provider))" }
+    /// The sessions header's tag while a quota card filters the list: "SOLO CLAUDE" (a tap clears it).
+    static func onlyProvider(_ provider: Provider) -> String { "Solo \(providerName(provider))" }
     static let processEnded = "processo terminato"
     /// Tag of a row whose source stopped answering (its state is the last one read).
     static let staleSession = "dati datati"

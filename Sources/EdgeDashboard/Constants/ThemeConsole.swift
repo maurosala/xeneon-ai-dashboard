@@ -31,7 +31,7 @@ extension Theme {
         static let borderWidth: CGFloat = 1
     }
 
-    /// One card per visible provider: small ring, remaining percentage, secondary window row, group rows, source line.
+    /// One card per visible provider: small ring, remaining percentage, secondary window row, group rows.
     enum Quota {
         /// Medium and narrow layouts.
         static let regular = QuotaCardStyle(
@@ -51,7 +51,10 @@ extension Theme {
         static let readoutGap: CGFloat = 10
         static let secondaryBarWidth: CGFloat = 120
         static let secondaryItemGap: CGFloat = 12
-        static let sourceLineGap: CGFloat = 2
+        /// The name's line ↔ the tags dropped under it.
+        static let headerLineGap: CGFloat = 2
+        /// ⇄'s tap area reaches this far past the symbol on every side (the Edge is a touch screen), layout unchanged.
+        static let swapTouchInset: CGFloat = 12
         static let tagPaddingH: CGFloat = 8
         static let tagPaddingV: CGFloat = 3
         static let tagBorder: CGFloat = 1

@@ -13,4 +13,6 @@ struct PreviewVariant {
     var expandsInactiveGroup = true
     /// The medium / narrow detail open.
     var presentsDetail = false
+    /// The session list filtered to this provider, as after a tap on its quota card.
+    var presentsFilter: Provider?
 }

@@ -36,9 +36,8 @@ enum QuotaText {
         return nil
     }
 
-    /// "rilevata dalle sessioni" + "letta alle 14:47"; "nessuna lettura" without any reading.
-    static func source(_ display: ProviderLimitDisplay, now: Date) -> (source: String, freshness: String?) {
-        guard let observedAt = display.observedAt else { return (Copy.noReading, nil) }
-        return (Copy.quotaSource(display.source), QuotaFreshnessFormatter.text(observedAt: observedAt, now: now))
+    /// When the reading was taken, at the card's top right: "14:47", "ieri 23:40", "30/11 14:07"; `nil` without one.
+    static func stamp(_ display: ProviderLimitDisplay, now: Date) -> String? {
+        display.observedAt.map { QuotaFreshnessFormatter.stamp(observedAt: $0, now: now) }
     }
 }

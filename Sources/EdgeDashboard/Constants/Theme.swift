@@ -139,7 +139,6 @@ enum Theme {
         static let quotaMeta: CGFloat = 15
         static let quotaAwaiting: CGFloat = 19
         static let quotaSecondary: CGFloat = 15
-        static let quotaSource: CGFloat = 13
         static let quotaSetup: CGFloat = 16
         // Session rows
         static let project: CGFloat = 27
@@ -170,7 +169,6 @@ enum Theme {
         static let remainingValue: CGFloat = 0.02
         static let quotaMeta: CGFloat = 0.06
         static let quotaSecondary: CGFloat = 0.08
-        static let quotaSource: CGFloat = 0.02
         static let quotaSetup: CGFloat = 0.04
         static let project: CGFloat = 0.06
         static let action: CGFloat = 0.04
@@ -192,7 +190,7 @@ enum Theme {
         static let warning = "exclamationmark.triangle"
         static let settings = "gearshape"
         static let statistics = "chart.bar"
-        /// Beside a quota card's secondary row: tapping it swaps the windows.
+        /// ⇄ at a quota card's top right: tapping it swaps the windows.
         static let swapWindow = "arrow.left.arrow.right"
         static let openInApp = "arrow.up.forward.app"
         /// "‹ Sessioni" (single-column detail) and ✕ (the detail panel over the sessions).

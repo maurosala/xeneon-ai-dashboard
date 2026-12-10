@@ -30,7 +30,7 @@ struct ConsoleActions {
     let showStatistics: @MainActor () -> Void
     /// ⚙ and "Apri impostazioni": `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
     let showSettings: @MainActor (_ open: () -> Void) -> Void
-    /// A quota card's secondary row: that window becomes the card's ring (saved in `ConsolePreferences`).
+    /// A quota card's ⇄: the other window becomes the card's ring (saved in `ConsolePreferences`).
     let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
     let windowMode: WindowModeChoice
     /// A row tap: the detail shows that session until "Mostra la più urgente" (`SessionSnapshot.id`).
@@ -88,16 +88,27 @@ struct ConsoleZones {
     var pinnedID: String? {
         if case .pinned(let id) = detailMode { id } else { nil }
     }
+
+    /// The provider the session list is filtered to (`groups` already is), from the quota cards.
+    var filter: ProviderFilterChoice { quotas.filter }
 }
 
-/// What the quota zone shows: the projected state's cards, the window each one shows and what tapping a secondary
-/// row does.
+/// The session list's provider filter, as the quota cards and the sessions header's "SOLO CLAUDE" tag offer it: the
+/// provider in force (`nil`: every session) and a tap on a provider's card or tag (`SessionProviderFilter.toggled`).
+struct ProviderFilterChoice {
+    let current: Provider?
+    let toggle: @MainActor (Provider) -> Void
+}
+
+/// What the quota zone shows: the projected state's cards, the window each one shows, what ⇄ does and the provider
+/// filter a card tap sets.
 struct QuotaZoneInput {
     /// Projected (`VisibleProjection`): one card per `quotaProviders`.
     let state: DashboardState
     let preferences: ConsolePreferences
     let now: Date
     let onSelectLimit: @MainActor (LimitWindowKind, Provider) -> Void
+    let filter: ProviderFilterChoice
 }
 
 /// How the detail panel is left: not at all (wide layout), ✕ (the panel over the sessions, medium layout) or

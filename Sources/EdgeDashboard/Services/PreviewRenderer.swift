@@ -38,7 +38,8 @@ enum PreviewRenderer {
         let view = DashboardView(
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
             actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode,
-            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail
+            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail,
+            presentsFilter: variant.presentsFilter
         )
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
             .environment(\.isSnapshot, true)

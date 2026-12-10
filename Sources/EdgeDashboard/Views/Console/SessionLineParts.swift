@@ -43,13 +43,14 @@ struct StateText: View {
     }
 }
 
-/// Provider name as an outlined mono tag in the provider colour.
+/// Provider name as an outlined mono tag in the provider colour; `text` replaces the name ("SOLO CLAUDE").
 struct ProviderTag: View {
     let provider: Provider
+    var text: String?
     let scale: CGFloat
 
     var body: some View {
-        OutlinedTag(text: Copy.providerName(provider), color: Theme.Palette.provider(provider), scale: scale)
+        OutlinedTag(text: text ?? Copy.providerName(provider), color: Theme.Palette.provider(provider), scale: scale)
             .opacity(Theme.Opacity.tag)
     }
 }

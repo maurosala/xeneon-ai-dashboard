@@ -3,7 +3,7 @@ public enum LimitWindowKind: String, CaseIterable, Sendable {
     case fiveHour
     case weekly
 
-    /// The window a card shows in its secondary row; tapping that row selects it.
+    /// The window a card shows in its secondary row; its ⇄ selects it.
     public var other: LimitWindowKind {
         switch self {
         case .fiveHour: .weekly

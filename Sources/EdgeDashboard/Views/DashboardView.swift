@@ -5,7 +5,8 @@ import DashboardCore
 /// along the bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only; the
 /// ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether the medium / narrow detail
 /// is open is view state: a row tap or STATISTICHE opens it, ✕ or "‹ Sessioni" closes it (the selection itself lives
-/// in `DashboardViewModel`).
+/// in `DashboardViewModel`). So is the session list's provider filter, set by a quota card tap and never saved: it
+/// filters the rows and their header counts only, while the top bar, the ticker and the detail stay on every session.
 struct DashboardView: View {
     /// Already projected on `preferences.visibleProviders` (`VisibleProjection`).
     let state: DashboardState
@@ -24,9 +25,13 @@ struct DashboardView: View {
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity
     /// The medium / narrow detail starts open (snapshots).
     var presentsDetail = false
+    /// The session list starts filtered to this provider (snapshots).
+    var presentsFilter: Provider?
 
     /// `nil` until the user opens or closes the detail.
     @State private var detailPresentation: Bool?
+    /// `nil` until the user taps a quota card or the "SOLO …" tag; then the filter chosen (`.some(nil)`: none).
+    @State private var filterSelection: Provider??
 
     var body: some View {
         GeometryReader { proxy in
@@ -50,6 +55,10 @@ struct DashboardView: View {
             }
         }
         .background { background }
+        // Hiding the filtered provider in Settings clears the filter: showing it again does not bring it back.
+        .onChange(of: preferences.visibleProviders) {
+            if sessionFilter == nil, (filterSelection ?? presentsFilter) != nil { filterSelection = .some(nil) }
+        }
     }
 
     /// Also under the titlebar of the window mode, which the layout keeps out of.
@@ -66,6 +75,17 @@ struct DashboardView: View {
         Binding(get: { detailPresentation ?? presentsDetail }, set: { detailPresentation = $0 })
     }
 
+    /// The provider filter in force: none for a provider hidden in Settings (`SessionProviderFilter.effective`).
+    private var sessionFilter: Provider? {
+        SessionProviderFilter.effective(filterSelection ?? presentsFilter, visible: preferences.visibleProviders)
+    }
+
+    private var filterChoice: ProviderFilterChoice {
+        ProviderFilterChoice(current: sessionFilter) { provider in
+            filterSelection = .some(SessionProviderFilter.toggled(sessionFilter, tapping: provider))
+        }
+    }
+
     /// The statistics are on screen: pinned, and outside the wide layout also with the detail open.
     private func isStatisticsShown(mode: LayoutMode) -> Bool {
         detailMode == .statistics && (mode == .wide || isDetailPresented.wrappedValue)
@@ -78,8 +98,10 @@ struct DashboardView: View {
             if mode != .wide { isDetailPresented.wrappedValue = false }
         }
         return ConsoleZones(
-            state: state, groups: SessionGroups.make(state.sessions),
-            quotas: QuotaZoneInput(state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit),
+            state: state, groups: SessionGroups.make(SessionProviderFilter.sessions(state.sessions, filter: sessionFilter)),
+            quotas: QuotaZoneInput(
+                state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit, filter: filterChoice
+            ),
             detail: detail, detailMode: detailMode, hasNoProviders: preferences.visibleProviders.isEmpty, now: now,
             actions: opened
         )

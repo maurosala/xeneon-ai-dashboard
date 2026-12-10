@@ -2,14 +2,14 @@ import SwiftUI
 import DashboardCore
 
 /// The selected window: a small ring filled with the remaining share (its window, "5H" or "7G", in the center) and,
-/// beside it, the name, "RESIDUO 38%" with the value as the most prominent text of the card, and the reset time.
-/// A passed reset reads "in attesa di aggiornamento" with no percentage; no data reads "RESIDUO —" and "Non
-/// disponibile". The compact style puts the reset beside the value when the line has room.
+/// beside it, the card's header (`QuotaCardHeader`), "RESIDUO 38%" with the value as the most prominent text of the
+/// card, and the reset time. A passed reset reads "in attesa di aggiornamento" with no percentage; no data reads
+/// "RESIDUO —" and "Non disponibile". The compact style puts the reset beside the value when the line has room.
 struct QuotaRingSection: View {
     let provider: Provider
     let window: LimitDisplay
     let kind: LimitWindowKind
-    let isDivergent: Bool
+    let header: QuotaCardHeader
     /// The model group the ring shows, under the header (`ProviderLimitDisplay.primaryGroupName`); nil shows nothing.
     let groupName: String?
     let now: Date
@@ -25,7 +25,7 @@ struct QuotaRingSection: View {
                 color: color, box: style.ringBox * scale, scale: scale
             )
             VStack(alignment: .leading, spacing: 0) {
-                QuotaCardHeader(provider: provider, isDivergent: isDivergent, scale: scale)
+                header
                 if let groupName {
                     Text(groupName)
                         .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
