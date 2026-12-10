@@ -49,8 +49,7 @@ public enum ActivityLine {
 
     /// "14:05 // CLAUDE NEEDS YOU"; a count alone.
     private static func text(_ item: TickerItem) -> String {
-        let label = item.provider.map { "\($0) \(item.word)" } ?? item.word
-        return item.time.map { "\($0)\(TelemetryCopy.separator)\(label)" } ?? label
+        item.time.map { "\($0)\(TelemetryCopy.separator)\(item.label)" } ?? item.label
     }
 
     private static func tickerTone(_ kind: ActivityKind) -> TickerTone {

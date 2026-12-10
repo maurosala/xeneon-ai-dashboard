@@ -152,4 +152,9 @@ public struct TickerItem: Equatable, Sendable {
         self.word = word
         self.tone = tone
     }
+
+    /// "CLAUDE NEEDS YOU", or the count alone: what follows the time.
+    public var label: String {
+        provider.map { "\($0) \(word)" } ?? word
+    }
 }

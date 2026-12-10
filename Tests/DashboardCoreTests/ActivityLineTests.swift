@@ -96,8 +96,8 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
         let segments = ticker(events).components(separatedBy: " // ")
         let times: [String?] = stride(from: 0, to: segments.count, by: 2).map { segments[$0] }
         #expect(items.map(\.time) == times)
-        let labels: [String] = items.map { "\($0.provider ?? "") \($0.word)" }
-        #expect(labels == stride(from: 1, to: segments.count, by: 2).map { segments[$0] })
+        let labels: [String] = stride(from: 1, to: segments.count, by: 2).map { segments[$0] }
+        #expect(items.map(\.label) == labels)
         #expect(items.map(\.provider) == ["CLAUDE", "CODEX", "ANTIGRAVITY", "CLAUDE"])
         #expect(items[2].time == "YESTERDAY 23:40")
     }
@@ -121,7 +121,7 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
         )
         #expect(items.map(\.tone) == [.working, .needsYou, .ready])
         #expect(items.map(\.word) == ["2 WORKING", "1 NEEDS YOU", "3 READY"])
-        #expect(items.allSatisfy { $0.time == nil && $0.provider == nil })
+        #expect(items.allSatisfy { $0.time == nil && $0.provider == nil && $0.label == $0.word })
         let text = ticker(secondaryOnly, state: counts(working: 2, needsYou: 1, ready: 3))
         #expect(items.map(\.word).joined(separator: " // ") == text)
     }
