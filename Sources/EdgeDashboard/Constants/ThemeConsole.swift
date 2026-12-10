@@ -80,6 +80,37 @@ extension Theme {
     }
 }
 
+/// The Activity Stream under the session list (design §3), base points at scale 1. It takes the column's height left
+/// above `sessionsReserve`, between `minimumHeight` and `maximumHeight`; with less than `minimumHeight` left it starts
+/// collapsed. On the Edge (580 pt of column) that leaves the list about five rows and the stream about six.
+extension Theme {
+    enum Activity {
+        /// The session list keeps this much of the column (its header and about five rows) before the stream.
+        static let sessionsReserve: CGFloat = 340
+        /// Least room for an open stream: below it the stream starts collapsed (1280×360 at scale 0.6 has 120).
+        static let minimumHeight: CGFloat = 200
+        /// Tallest the open stream grows: in a taller window the session list gets the rest.
+        static let maximumHeight: CGFloat = 300
+        /// Between the session list and the stream's header.
+        static let zoneGap: CGFloat = 16
+        /// The stream header's disclosure mark after "RECENT ACTIVITY".
+        static let disclosureGap: CGFloat = 12
+        static let rowFont: CGFloat = 16
+        static let rowTracking: CGFloat = 0.06
+        static let titleFont: CGFloat = 19
+        static let titleTracking: CGFloat = 0.04
+        static let rowPaddingV: CGFloat = 4
+        static let rowSpacing: CGFloat = 2
+        static let itemGap: CGFloat = 16
+        /// The time column fits "14:05", so the tags line up; "YESTERDAY 23:59" pushes its own row.
+        static let timeMinWidth: CGFloat = 56
+        /// The provider column fits the "ANTIGRAVITY" tag, so the titles line up.
+        static let providerMinWidth: CGFloat = 120
+        /// Longest a title may grow before truncating, as a share of the row.
+        static let titleMaxShare: CGFloat = 0.32
+    }
+}
+
 /// The request text in the detail (`RequestTextFacts`): questions with their options, a plan, a permission's command.
 extension Theme.Detail {
     /// A proposed plan shows at most this many lines; the rest is cut at the tail.

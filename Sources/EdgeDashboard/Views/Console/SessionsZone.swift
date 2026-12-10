@@ -151,7 +151,7 @@ struct InactiveGroupHeader: View {
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: Theme.SessionLine.itemGap * scale) {
-                Text("\(isExpanded ? Copy.groupExpanded : Copy.groupCollapsed) \(Copy.inactiveGroup(count))")
+                Text("\(Copy.disclosure(isExpanded: isExpanded)) \(Copy.inactiveGroup(count))")
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
                 ForEach(counts, id: \.kind) { item in
                     Text(Copy.sessionCount(item))

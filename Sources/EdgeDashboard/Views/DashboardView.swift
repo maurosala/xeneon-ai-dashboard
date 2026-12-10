@@ -2,15 +2,16 @@ import SwiftUI
 import DashboardCore
 
 /// The whole dashboard: the HUD background, the top bar, the layout picked from the available size (spec §5) and,
-/// along the bottom, the telemetry ticker (not in the narrow layout) and the status note. Presentation only; the
-/// ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether the medium / narrow detail
-/// is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it and returns to following
-/// (the selection itself lives in `DashboardViewModel`). So is the session list's provider filter, set by a quota card tap and never saved: it
-/// filters the rows and their header counts only, while the top bar, the ticker and the detail stay on every session.
+/// along the bottom, the ticker of recent events (`ActivityLine.ticker`, not in the narrow layout) and the status
+/// note. Presentation only; the ring, the pulse and the ticker move on Core Animation layers (`MotionLayer`). Whether
+/// the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it
+/// and returns to following (the selection itself lives in `DashboardViewModel`). So is the session list's provider
+/// filter, set by a quota card tap and never saved: it filters the rows and their header counts only, while the top
+/// bar, the ticker, the Activity Stream and the detail stay on every session.
 struct DashboardView: View {
     /// Already projected on `preferences.visibleProviders` (`VisibleProjection`).
     let state: DashboardState
-    /// Providers shown (the ticker names only these) and the window each quota card shows.
+    /// Providers shown and the window each quota card shows.
     let preferences: ConsolePreferences
     let now: Date
     let macName: String
@@ -20,8 +21,6 @@ struct DashboardView: View {
     var detailMode = DetailMode.follow
     /// The user's last choice of what to see (`DashboardViewModel.attention`); `nil`: no request is unseen.
     var attention: RequestAttention?
-    /// Last read of the Anthropic limits, for the ticker; `nil` leaves its segment out.
-    var anthropicUpdatedAt: Date?
     var isImporting = false
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
     var baseFillOpacity = AppearanceSettings.standard.effectiveBaseFillOpacity

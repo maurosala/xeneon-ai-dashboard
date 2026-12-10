@@ -29,11 +29,6 @@ final class AnthropicUsagePoller {
         Copy.anthropicLimitsLines(status: status, lastSuccess: lastSuccess, now: Date())
     }
 
-    /// When the limits shown were read from Anthropic, for the telemetry line; `nil` while disabled.
-    var telemetryUpdatedAt: Date? {
-        status.latestUpdate(lastSuccess: lastSuccess)
-    }
-
     @ObservationIgnored private let loop: UsagePollLoop
     @ObservationIgnored private let statusUpdates: AsyncStream<UsagePollStatus>
     @ObservationIgnored private let defaults: UserDefaults

@@ -9,6 +9,8 @@ struct PreviewVariant {
     var state = DashboardState.sample.withRequests(PreviewData.requests)
     /// The still frame by default; the pulse variant renders the peak of the waiting glow.
     var phase = HUDPhase.still
+    /// "Still" animations (`\.stopsMotion`): the ticker stands still, cut at the tail.
+    var stopsMotion = false
     var detailMode = DetailMode.follow
     /// The "Supervision" preference the snapshot runs with.
     var supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled

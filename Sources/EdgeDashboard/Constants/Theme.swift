@@ -103,6 +103,8 @@ enum Theme {
         /// Unfilled part of a ring, on top of the provider color.
         static let track = 0.14
         static let idleRow = 0.5
+        /// A secondary line of the Activity Stream (a tool change while working): dimmed under the state changes.
+        static let secondary = 0.5
         static let tag = 0.85
         static let weekTrack = 0.18
         static let chartBaseline = 0.35

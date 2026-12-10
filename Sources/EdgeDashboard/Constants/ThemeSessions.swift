@@ -95,4 +95,16 @@ extension Theme.Palette {
         case .unknown: unknownState
         }
     }
+
+    /// The colour of an Activity Stream line's phrase: the state it entered, muted for a tool change.
+    static func activity(_ kind: ActivityKind) -> Color {
+        switch kind {
+        case .needsApproval, .needsAnswer: waiting
+        case .answerReady: ready
+        case .startedWorking: working
+        case .failed: error
+        case .idle: idle
+        case .toolChanged, .ended: textMuted
+        }
+    }
 }

@@ -1,12 +1,16 @@
 import SwiftUI
 import DashboardCore
 
-/// One line of mono text (`ActivityLine.ticker`) scrolling left, one copy of the text per `HUDTiming.tickerPeriod`,
-/// clipped to its width; Core Animation moves it (`MotionLayer`, `LayerMotion.scroll`), repeating a single rendered
-/// copy across the width. Shown in the wide and medium layouts only.
+/// The event log along the bottom (`ActivityLine.ticker`: newest first), one line of mono text clipped to its width.
+/// Live, it scrolls left one copy of the text per `HUDTiming.tickerPeriod`, Core Animation moving it (`MotionLayer`,
+/// `LayerMotion.scroll`) and repeating a single rendered copy across the width. With "Still" or "Riduci movimento"
+/// (`\.stopsMotion`) it stands still: the line from its start, the newest events, cut at the tail where it no longer
+/// fits, updated in place. Shown in the wide and medium layouts only.
 struct TelemetryTicker: View {
     let text: String
     let scale: CGFloat
+
+    @Environment(\.stopsMotion) private var stopsMotion
 
     var body: some View {
         // An overlay, so the line's natural width never widens the ticker itself. It moves by one whole copy of the
@@ -15,28 +19,34 @@ struct TelemetryTicker: View {
             .frame(maxWidth: .infinity)
             .frame(height: Theme.Size.tickerHeight * scale)
             .overlay(alignment: .leading) {
-                MotionLayer(
-                    motion: .scroll, sizing: .natural, key: TickerKey(text: text, scale: scale)
-                ) {
-                    TickerCopy(text: text, scale: scale)
+                if stopsMotion {
+                    TickerText(text: text, scale: scale)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    MotionLayer(
+                        motion: .scroll, sizing: .natural, key: TickerKey(text: text, scale: scale)
+                    ) {
+                        TickerText(text: text + TelemetryCopy.separator, scale: scale)
+                            .fixedSize()
+                    }
                 }
             }
             .clipped()
     }
 }
 
-/// One copy of the line and its separator, at its natural width.
-private struct TickerCopy: View {
+/// The line in the ticker's type: one copy with its separator when it scrolls, the line alone when it stands still.
+private struct TickerText: View {
     let text: String
     let scale: CGFloat
 
     var body: some View {
-        Text(text + TelemetryCopy.separator)
+        Text(text)
             .font(.hudMono(size: Theme.FontSize.ticker, scale: scale))
             .tracking(Theme.tracking(Theme.Tracking.ticker, size: Theme.FontSize.ticker, scale: scale))
             .foregroundStyle(Theme.Palette.ticker)
             .lineLimit(1)
-            .fixedSize()
     }
 }
 

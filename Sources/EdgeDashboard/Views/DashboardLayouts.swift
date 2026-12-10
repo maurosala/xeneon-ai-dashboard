@@ -14,7 +14,8 @@ private func usableWidth(_ total: CGFloat, zones count: Int, scale: CGFloat) -> 
     max(total - CGFloat(count - 1) * Theme.Size.columnGap * scale, 0)
 }
 
-/// Wide (Xeneon Edge): quotas | sessions | detail at 20/50/30 of the width left after the gaps; compact quota cards.
+/// Wide (Xeneon Edge): quotas | sessions and their Activity Stream | detail at 20/50/30 of the width left after the
+/// gaps; compact quota cards.
 struct WideLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -25,8 +26,11 @@ struct WideLayout: View {
         HStack(alignment: .top, spacing: Theme.Size.columnGap * scale) {
             QuotaZone(input: zones.quotas, scale: scale, style: Theme.Quota.compact)
                 .frame(width: width * Theme.Zones.wideQuotas)
-            SessionsZone(zones: zones, width: width * Theme.Zones.wideSessions, scale: scale, showsSettingsButton: false)
-                .frame(width: width * Theme.Zones.wideSessions)
+            SessionsColumn(
+                zones: zones, width: width * Theme.Zones.wideSessions, scale: scale, opensActivity: true,
+                showsSettingsButton: false
+            )
+            .frame(width: width * Theme.Zones.wideSessions)
             DetailPanel(zones: zones, scale: scale)
                 .frame(width: width * Theme.Zones.wideDetail)
         }
@@ -34,7 +38,8 @@ struct WideLayout: View {
     }
 }
 
-/// Medium: quotas | sessions; the detail slides over the sessions (a row tap or STATISTICS) and closes with ✕.
+/// Medium: quotas | sessions and their Activity Stream (collapsed at first); the detail slides over that column (a row
+/// tap or STATISTICS) and closes with ✕.
 struct MediumLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -48,7 +53,7 @@ struct MediumLayout: View {
             QuotaZone(input: zones.quotas, scale: scale)
                 .frame(width: width * Theme.Zones.mediumQuotas)
             ZStack(alignment: .topLeading) {
-                SessionsZone(zones: zones, width: sessionsWidth, scale: scale)
+                SessionsColumn(zones: zones, width: sessionsWidth, scale: scale, opensActivity: false)
                 if isDetailPresented {
                     DetailPanel(zones: zones, dismissal: .close { closeDetail(zones, $isDetailPresented) }, scale: scale)
                         .background { DetailOverlayBackdrop(scale: scale) }
@@ -62,8 +67,8 @@ struct MediumLayout: View {
     }
 }
 
-/// Narrow: one column, the quota cards in a row (or a column when they do not fit) above the sessions; the detail
-/// takes the whole height, with "‹ Sessions" to go back.
+/// Narrow: one column, the quota cards in a row (or a column when they do not fit) above the sessions and their
+/// Activity Stream (collapsed at first); the detail takes the whole height, with "‹ Sessions" to go back.
 struct NarrowLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -78,13 +83,38 @@ struct NarrowLayout: View {
             } else {
                 VStack(alignment: .leading, spacing: Theme.Size.columnGap * scale) {
                     QuotaZone(input: zones.quotas, scale: scale, axis: .horizontal)
-                    SessionsZone(zones: zones, width: size.width, scale: scale)
+                    SessionsColumn(zones: zones, width: size.width, scale: scale, opensActivity: false)
                 }
                 .transition(.move(edge: .leading))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .eventAnimation(value: isDetailPresented)
+    }
+}
+
+/// The center column of every layout: the session list over the Activity Stream, which takes the room `ActivityRoom`
+/// gives it while open and only its header while collapsed; the list scrolls in the rest.
+private struct SessionsColumn: View {
+    let zones: ConsoleZones
+    let width: CGFloat
+    let scale: CGFloat
+    /// The stream opens by default when it has the room (the wide layout only).
+    let opensActivity: Bool
+    var showsSettingsButton = true
+
+    var body: some View {
+        GeometryReader { proxy in
+            let room = ActivityRoom(columnHeight: proxy.size.height, scale: scale)
+            VStack(alignment: .leading, spacing: Theme.Activity.zoneGap * scale) {
+                SessionsZone(zones: zones, width: width, scale: scale, showsSettingsButton: showsSettingsButton)
+                ActivityZone(
+                    zones: zones, width: width, opensByDefault: opensActivity && room.fits, height: room.height,
+                    scale: scale
+                )
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
     }
 }
 

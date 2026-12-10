@@ -32,7 +32,8 @@ enum PreviewSettings {
     /// size, the request texts pinned: two questions with their options, a plan cut at `Theme.Detail.planLines`
     /// lines and the `rate_limit` error (the permission's command shows in the following snapshots). Supervision: on
     /// the Edge and at half size, MANUAL on a working session with two unseen requests (NEW, NEEDS YOU outlined, SHOW
-    /// MOST URGENT amber) and a recent error (ERRORS); on the Edge, the overview with supervision off.
+    /// MOST URGENT amber) and a recent error (ERRORS); on the Edge, the overview with supervision off. At half size
+    /// with "Still": the ticker standing still, newest events first, cut at the tail.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: half),
@@ -64,6 +65,7 @@ enum PreviewSettings {
         manualAlert(wide),
         manualAlert(half),
         PreviewVariant(size: wide, suffix: "-overview", detailMode: .overview, supervisionEnabled: false),
+        PreviewVariant(size: half, suffix: "-still", stopsMotion: true),
     ]
 
     private static func manualAlert(_ size: CGSize) -> PreviewVariant {

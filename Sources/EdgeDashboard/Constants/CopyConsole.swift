@@ -92,9 +92,10 @@ extension Copy {
     static let unpinRowHint = "Tap again to show the most urgent session"
     /// Tag of a row whose source stopped answering (its state is the last one read).
     static let staleSession = "stale data"
-    /// Disclosure marks of the inactive group: collapsed, expanded.
+    /// Disclosure marks of the collapsible groups ("Inactive and ended", "Recent activity"): collapsed, expanded.
     static let groupCollapsed = "▸"
     static let groupExpanded = "▾"
+    static func disclosure(isExpanded: Bool) -> String { isExpanded ? groupExpanded : groupCollapsed }
     /// The group of the sessions that failed in the last `AppConstants.readyPriorityWindow`, under the requests.
     static let errorsGroup = "Errors"
     /// Tag of a request that arrived after the user last chose what to see ("NEW").
@@ -103,6 +104,13 @@ extension Copy {
     static let followedRow = "Shown by supervision"
 
     static func inactiveGroup(_ count: Int) -> String { "Inactive and ended (\(count))" }
+
+    // Activity Stream (under the session list)
+    /// Its section label, uppercased by the view ("RECENT ACTIVITY").
+    static let recentActivity = "Recent activity"
+    static let noActivity = "No activity yet"
+    /// Accessibility hint of a stream row whose session still exists: a tap pins it in the detail.
+    static let showSessionHint = "Shows this session"
 
     /// The state of a session, always written out (Global Constraints).
     static func sessionState(_ kind: SessionStatusKind) -> String {

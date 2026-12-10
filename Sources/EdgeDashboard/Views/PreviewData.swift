@@ -19,7 +19,7 @@ enum PreviewData {
         from: DateComponents(year: 2026, month: 12, day: 8, hour: 15, minute: 12)
     ) ?? Date(timeIntervalSinceReferenceDate: 0)
 
-    /// Last read of the Anthropic limits shown by the ticker ("ANTHROPIC 14:47").
+    /// Last read of the Anthropic limits, on the Claude card ("14:47").
     static let anthropicUpdatedAt = ago(25 * minute)
     /// Codex's last rollout snapshot: yesterday at 23:40, older than `AppConstants.staleLimitsAge`.
     private static let codexObservedAt = ago(15 * hour + 32 * minute)
@@ -115,7 +115,7 @@ enum PreviewData {
 
     static func state(
         limits: [Provider: ProviderLimitDisplay], integrations: [Provider: IntegrationStatus],
-        sessions: [SessionSnapshot] = sessions
+        sessions: [SessionSnapshot] = sessions, activity: [ActivityEvent] = activity
     ) -> DashboardState {
         DashboardState(
             limits: limits,
@@ -127,7 +127,8 @@ enum PreviewData {
                 ProjectShare(project: "proqot.com", fraction: 0.22, tokensByProvider: [.claude: 22]),
                 ProjectShare(project: "libro-prevenzione-bimbi", fraction: 0.17, tokensByProvider: [.claude: 7, .codex: 10]),
             ],
-            integrations: integrations
+            integrations: integrations,
+            activity: activity
         )
     }
 

@@ -41,10 +41,11 @@ enum PreviewRenderer {
         let view = DashboardView(
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
             actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode, attention: variant.attention,
-            anthropicUpdatedAt: PreviewData.anthropicUpdatedAt, presentsDetail: variant.presentsDetail,
+            presentsDetail: variant.presentsDetail,
             presentsFilter: variant.presentsFilter
         )
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
+            .environment(\.stopsMotion, variant.stopsMotion)
             .environment(\.isSnapshot, true)
             .defaultAppStorage(appStorage(expandsInactiveGroup: variant.expandsInactiveGroup))
             .frame(width: variant.size.width, height: variant.size.height)

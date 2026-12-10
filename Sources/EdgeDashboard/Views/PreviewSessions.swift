@@ -71,6 +71,27 @@ extension PreviewData {
         ]
     }
 
+    /// The Activity Stream of the sample, newest first: the requests, the ready answer and the working sessions as they
+    /// arrived, two tool changes (dimmed), the rate-limit error, a session that ended, and the end of a session no
+    /// longer listed (an inert row, titled by its project).
+    static let activity: [ActivityEvent] = [
+        event(.claude, "tacticalwasp.com", .startedWorking, ago(minute)),
+        event(
+            .antigravity, "1c4e8b20-5d3f-4a6e-9b71-0e2f3a4b5c6d", .needsAnswer(.question), ago(2 * minute), project: ""
+        ),
+        event(.claude, "proqot.com", .answerReady, ago(2 * minute + 10)),
+        event(.codex, "fai-x20", .toolChanged("Bash"), ago(2 * minute + 40)),
+        event(.claude, "xeneon-ai-dashboard", .needsApproval(.plan, tool: nil), ago(3 * minute)),
+        event(.codex, "fai-x20", .startedWorking, ago(3 * minute + 5)),
+        event(.claude, "libro-prevenzione-bimbi", .needsAnswer(.question), ago(4 * minute)),
+        event(.antigravity, "7a2d9e04-3b1c-4f8a-a6d5-2c9e0f1b3a47", .startedWorking, ago(5 * minute), project: ""),
+        event(.claude, "worker.zero-parser", .needsApproval(.permission, tool: "Bash"), ago(6 * minute)),
+        event(.claude, "worker.zero-parser", .toolChanged("Read"), ago(6 * minute + 30)),
+        event(.claude, "nightly-report", .failed(.rateLimit), ago(25 * minute)),
+        event(.claude, "edge-dashboard", .ended, ago(40 * minute)),
+        event(.codex, "invoice-cleanup", .ended, ago(52 * minute)),
+    ]
+
     /// What the Claude relay sent for the sample sessions (memory only in the app): the permission's `npm test`, two
     /// questions (one with several answers allowed), a plan longer than `Theme.Detail.planLines`, and the
     /// `rate_limit` error of the failed session.
@@ -120,6 +141,16 @@ extension PreviewData {
         10. Run swift build and swift test
         11. Review with Mauro
         """
+
+    /// A hook event of the sample; the project is the session id unless given (Antigravity sends none).
+    private static func event(
+        _ provider: Provider, _ sessionId: String, _ kind: ActivityKind, _ at: Date, project: String? = nil
+    ) -> ActivityEvent {
+        ActivityEvent(
+            at: at, provider: provider, sessionKey: "\(provider.rawValue):\(sessionId)", project: project ?? sessionId,
+            kind: kind, source: .hooks
+        )
+    }
 
     private static func codex(_ project: String, _ state: SessionState, _ action: String?, name: String? = nil) -> SessionSnapshot {
         SessionSnapshot(provider: .codex, sessionId: project, project: project, state: state, lastAction: action, name: name)

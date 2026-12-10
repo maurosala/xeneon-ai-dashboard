@@ -35,12 +35,18 @@ struct ConsoleActions {
     let windowMode: WindowModeChoice
     /// A row tap: the detail shows that session (`SessionSnapshot.id`); `togglingPin` turns a second tap into "back".
     var pin: @MainActor (String) -> Void = { _ in }
+    /// The pin as it was before `togglingPin`; `nil` until then (`pinSession` is `pin`).
+    var untoggledPin: (@MainActor (String) -> Void)?
     /// Back to following the most urgent request (a second STATISTICS press or a second tap on the pinned row).
     var followAutomatically: @MainActor () -> Void = {}
     /// SHOW MOST URGENT (the MANUAL detail header): AUTO again, or with supervision off the most urgent session pinned.
     var showMostUrgent: @MainActor () -> Void = {}
     /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Open in app" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
+
+    /// An Activity Stream row tap: the detail shows that session, and a second tap keeps it there (unlike `pin`
+    /// after `togglingPin`, which goes back to following).
+    var pinSession: @MainActor (String) -> Void { untoggledPin ?? pin }
 
     static let inert = ConsoleActions(
         showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.edge)
@@ -55,6 +61,7 @@ struct ConsoleActions {
             selectLimit: selectLimit, windowMode: windowMode
         )
         copy.pin = pin
+        copy.untoggledPin = untoggledPin
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication
@@ -65,6 +72,7 @@ struct ConsoleActions {
     /// screen, a second tap on the pinned row goes back to following the most urgent request.
     func togglingPin(current: DetailMode, isDetailShown: Bool) -> ConsoleActions {
         var copy = self
+        copy.untoggledPin = pinSession
         copy.pin = { id in
             if DetailSelection.mode(afterTapping: id, current: current, isDetailShown: isDetailShown) == .follow {
                 followAutomatically()
@@ -82,6 +90,9 @@ struct ConsoleActions {
             windowMode: windowMode
         )
         copy.pin = { id in pin(id); extra() }
+        if let untoggledPin {
+            copy.untoggledPin = { id in untoggledPin(id); extra() }
+        }
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
         copy.hostApplication = hostApplication
