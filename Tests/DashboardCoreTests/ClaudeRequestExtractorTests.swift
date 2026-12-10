@@ -129,4 +129,19 @@ import Testing
         let decoded = try JSONDecoder().decode(RequestText.self, from: JSONEncoder().encode(request))
         #expect(decoded == request)
     }
+
+    @Test func subagentHookGivesNothing() throws {
+        let questions: [[String: Any]] = [["question": "q", "options": [["label": "a"]]]]
+        let calls: [(String, [String: Any])] = [
+            ("PermissionRequest", ["tool_name": "Bash", "tool_input": ["command": "ls"]]),
+            ("PreToolUse", ["tool_name": "AskUserQuestion", "tool_input": ["questions": questions]]),
+            ("Notification", ["notification_type": "permission_prompt", "message": "m"]),
+        ]
+        for (event, fields) in calls {
+            let data = try stdin(fields.merging(["agent_id": "agent-1"]) { $1 })
+            #expect(ClaudeRequestExtractor.request(event: event, stdin: data, now: now) == nil, "\(event)")
+            let main = try stdin(fields.merging(["agent_id": ""]) { $1 })
+            #expect(ClaudeRequestExtractor.request(event: event, stdin: main, now: now) != nil, "\(event) main")
+        }
+    }
 }

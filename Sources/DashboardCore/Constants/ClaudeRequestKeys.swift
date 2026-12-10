@@ -1,6 +1,8 @@
 /// Field names of the Claude hook stdin that carry request text (`ClaudeRequestExtractor`).
 enum ClaudeRequestKeys {
     static let sessionId = "session_id"
+    /// Present, and non-empty, in the stdin of a subagent's hook call.
+    static let agentId = "agent_id"
     static let toolName = "tool_name"
     static let toolInput = "tool_input"
     static let notificationType = "notification_type"

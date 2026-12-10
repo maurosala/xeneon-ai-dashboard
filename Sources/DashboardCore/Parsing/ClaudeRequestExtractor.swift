@@ -11,6 +11,7 @@ public enum ClaudeRequestExtractor {
         guard stdin.count <= AppConstants.hookStdinLimit,
               let object = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any],
               let sessionId = string(object[Keys.sessionId]), !sessionId.isEmpty,
+              (string(object[Keys.agentId]) ?? "").isEmpty,  // a subagent's call never speaks for the main session (R11)
               let hook = ClaudeHookEvent(rawValue: event)
         else { return nil }
         let make = { (kind: RequestText.Kind, tool: String?, questions: [RequestQuestion], text: String?,

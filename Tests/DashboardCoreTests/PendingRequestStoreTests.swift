@@ -93,6 +93,56 @@ import Testing
         #expect(store.shown(for: [snapshot(.idle(since: t0))]).isEmpty)
     }
 
+    @Test func failureTextSurvivesItsOwnFailedEvent() {
+        var eventFirst = PendingRequestStore()
+        eventFirst.apply(event(.failed, at: 0))
+        eventFirst.insert(request(.failure))
+        #expect(eventFirst.shown(for: [snapshot(.failed(since: t0))])[key]?.kind == .failure)
+        eventFirst.insert(request(.failure, at: -1, text: "older"))
+        #expect(eventFirst.shown(for: [snapshot(.failed(since: t0))])[key]?.text == "t")
+
+        var textFirst = PendingRequestStore()
+        textFirst.insert(request(.failure))
+        textFirst.apply(event(.failed, at: 0))
+        textFirst.apply(event(.failed, at: 1))
+        #expect(textFirst.shown(for: [snapshot(.failed(since: t0))])[key]?.kind == .failure)
+    }
+
+    @Test func failedEventStillResolvesOtherKinds() {
+        var store = PendingRequestStore()
+        store.insert(request(.permission))
+        store.apply(event(.failed, at: 1))
+        #expect(store.count == 0)
+    }
+
+    @Test func laterPromptRemovesFailureText() {
+        var store = PendingRequestStore()
+        store.apply(event(.failed, at: 0))
+        store.insert(request(.failure))
+        store.apply(event(.promptSubmitted, at: 5))
+        #expect(store.count == 0)
+        store.insert(request(.failure, at: 1))
+        #expect(store.count == 0)
+    }
+
+    @Test func notificationDoesNotReplaceFailureText() {
+        var store = PendingRequestStore()
+        store.insert(request(.failure, text: "429"))
+        store.insert(request(.notification, at: 1, text: "note"))
+        #expect(store.shown(for: [snapshot(.failed(since: t0))])[key]?.text == "429")
+    }
+
+    @Test func evictionTiesBreakByKey() {
+        let cap = AppConstants.pendingRequestCap
+        var store = PendingRequestStore()
+        for index in (0..<(cap + 2)).reversed() { store.insert(request(.permission, id: String(format: "s%03d", index))) }
+        store.prune(at: t0)
+        let sessions = (0..<(cap + 2)).map { snapshot(.waiting(.permission, since: t0), id: String(format: "s%03d", $0)) }
+        let kept = store.shown(for: sessions)
+        #expect(kept["claude:s000"] == nil && kept["claude:s001"] == nil)
+        #expect(kept.count == cap)
+    }
+
     @Test func pruneBoundsTheStore() {
         var store = PendingRequestStore()
         store.insert(request(.question, id: "old-request"))

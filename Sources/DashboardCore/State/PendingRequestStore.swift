@@ -14,8 +14,10 @@ public struct PendingRequestStore: Equatable, Sendable {
 
     public mutating func insert(_ request: RequestText) {
         let key = request.sessionKey
-        if let resolved = resolvedAt[key], request.observedAt <= resolved { return }
-        if request.kind == .notification, let current = requests[key], current.kind.isRequest { return }
+        if let resolved = resolvedAt[key], request.kind.isDroppedBy(resolvedAt: resolved, observedAt: request.observedAt) {
+            return
+        }
+        if request.kind == .notification, let current = requests[key], current.kind != .notification { return }
         requests[key] = request
     }
 
@@ -24,7 +26,10 @@ public struct PendingRequestStore: Equatable, Sendable {
     public mutating func apply(_ event: SessionEvent) {
         guard !event.isFromSubagent, event.kind.resolvesRequest else { return }
         let key = "\(event.provider.rawValue):\(event.sessionId)"
-        if let request = requests[key], event.timestamp > request.observedAt { requests[key] = nil }
+        if let request = requests[key], event.timestamp > request.observedAt,
+           !(event.kind == .failed && request.kind == .failure) {
+            requests[key] = nil
+        }
         resolvedAt[key] = max(event.timestamp, resolvedAt[key] ?? .distantPast)
     }
 
@@ -33,7 +38,7 @@ public struct PendingRequestStore: Equatable, Sendable {
         resolvedAt = resolvedAt.filter { now.timeIntervalSince($0.value) < AppConstants.recentSessionWindow }
         let excess = requests.count - AppConstants.pendingRequestCap
         if excess > 0 {
-            for key in requests.sorted(by: { $0.value.observedAt < $1.value.observedAt }).prefix(excess).map(\.key) {
+            for key in requests.sorted(by: { ($0.value.observedAt, $0.key) < ($1.value.observedAt, $1.key) }).prefix(excess).map(\.key) {
                 requests[key] = nil
             }
         }
@@ -51,7 +56,11 @@ public struct PendingRequestStore: Equatable, Sendable {
 }
 
 private extension RequestText.Kind {
-    var isRequest: Bool { self != .notification && self != .failure }
+    /// A text observed at or before the time its session last resolved is stale. A failure is the exception at the
+    /// same instant: `StopFailure` records the `.failed` event that resolves, and the failure text, at one time.
+    func isDroppedBy(resolvedAt: Date, observedAt: Date) -> Bool {
+        self == .failure ? observedAt < resolvedAt : observedAt <= resolvedAt
+    }
 
     var expiry: TimeInterval { self == .failure ? AppConstants.finishedWaitExpiry : AppConstants.blockedWaitExpiry }
 }
