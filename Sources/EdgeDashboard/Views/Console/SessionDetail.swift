@@ -5,8 +5,9 @@ import DashboardCore
 /// (P2) its completion time and "READ ANSWER" (no preview of the answer); an error (P1) its category
 /// (`StopFailureKind`, with the details when the Claude relay sent them) and its time. Then, for all of them, this
 /// session's tokens of today when it has some, its RECENT ACTIVITY and the collapsed TECHNICAL section (process,
-/// folder, liveness), each on its own card. Title and state pill on top, the facts under a divider; the middle
-/// scrolls when it overflows; "OPEN SESSION" stays at the bottom.
+/// folder, liveness), each on its own card. Title and state pill on top, the facts under a divider; RECENT ACTIVITY
+/// drops rows so TECHNICAL stays in view, and the middle scrolls only past that (`DetailFittingBody`); "OPEN SESSION"
+/// stays at the bottom.
 struct SessionDetail: View {
     let session: SessionSnapshot
     /// Projected (`VisibleProjection`): the request texts, the tokens of today and the Activity Stream.
@@ -20,29 +21,29 @@ struct SessionDetail: View {
             DetailTitle(session: session, scale: scale)
             DetailStateLine(session: session, now: now, scale: scale)
             DetailDivider(scale: scale)
-            ZoneScroll {
-                VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
-                    VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
-                        stateFacts
-                        if let tokens = state.sessionTokensToday[session.id] {
-                            DetailFact(
-                                label: Copy.factSessionTokens, text: TokenFormatter.compact(tokens), scale: scale
-                            )
-                        }
-                    }
-                    DetailRecentActivity(
-                        events: state.recentActivity(of: session.id), sessions: state.sessions, namesSessions: false,
-                        now: now, actions: actions, scale: scale
-                    )
-                    TechnicalSection(session: session, now: now, scale: scale)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            DetailFittingBody { recentRows in middle(recentRows: recentRows) }
             OpenSessionButton(
                 title: session.state.statusKind == .ready ? Copy.readAnswer : Copy.openSession,
                 pid: session.openablePID, actions: actions, scale: scale
             )
         }
+    }
+
+    private func middle(recentRows: Int) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
+            VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
+                stateFacts
+                if let tokens = state.sessionTokensToday[session.id] {
+                    DetailFact(label: Copy.factSessionTokens, text: TokenFormatter.compact(tokens), scale: scale)
+                }
+            }
+            DetailRecentActivity(
+                events: state.recentActivity(of: session.id, limit: recentRows), sessions: state.sessions,
+                namesSessions: false, now: now, actions: actions, scale: scale
+            )
+            TechnicalSection(session: session, now: now, scale: scale)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

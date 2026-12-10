@@ -49,5 +49,7 @@ struct SyncIndicator: View {
             .foregroundStyle(stale == nil ? Theme.Palette.ready : Theme.Palette.waiting)
             .lineLimit(1)
             .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stale.map(Copy.syncStaleLabel) ?? Copy.syncedLabel)
     }
 }

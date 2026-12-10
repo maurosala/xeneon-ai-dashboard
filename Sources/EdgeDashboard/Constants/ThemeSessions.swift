@@ -84,6 +84,8 @@ extension Theme {
         static let sectionPaddingH: CGFloat = 15.6
         static let sectionPaddingV: CGFloat = 10.4
         static let factLines = 3
+        /// Fewest RECENT ACTIVITY rows a session's detail drops to so TECHNICAL stays in view (`DetailFittingBody`).
+        static let minRecentRows = 1
         /// The panel over the sessions (medium layout): its shadow on what it covers.
         static let overlayShadow: CGFloat = 24
         static let overlayShadowOpacity = 0.7

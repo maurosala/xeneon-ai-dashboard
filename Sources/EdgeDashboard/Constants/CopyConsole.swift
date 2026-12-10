@@ -22,6 +22,12 @@ extension Copy {
     static func syncStale(_ providers: [Provider]) -> String {
         (["\(syncMarker) Stale"] + providers.map(providerName)).joined(separator: providerListSeparator)
     }
+    /// VoiceOver label of the sync indicator, without the marker.
+    static let syncedLabel = "Synced"
+    /// VoiceOver label of the sync indicator with degraded data: "Stale data: Claude, Codex".
+    static func syncStaleLabel(_ providers: [Provider]) -> String {
+        "Stale data: \(providers.map(providerName).joined(separator: accessibilityListSeparator))"
+    }
 
     // Quota cards
     /// The quota zone's title ("ACCOUNT QUOTA"): the cards are the accounts' quotas, not this Mac's use (design §7).

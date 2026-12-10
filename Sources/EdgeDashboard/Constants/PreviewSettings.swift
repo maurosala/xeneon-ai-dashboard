@@ -39,8 +39,8 @@ enum PreviewSettings {
     /// off, and on the Edge with the degraded data (its sources lines). At half size with "Still": the ticker
     /// standing still, newest events first, cut at the tail. On the Edge with five sessions: the Activity Stream open
     /// in the room the list leaves over. The richer detail, on the Edge and at half size: a working session (its
-    /// tokens of today and RECENT ACTIVITY), a ready answer (READ ANSWER), a recent Codex error, and at the Edge's
-    /// width 1000 high (room for its cards) the working session with TECHNICAL open.
+    /// tokens of today and RECENT ACTIVITY), a ready answer (READ ANSWER), a recent Codex error, and the working
+    /// session with TECHNICAL open on the Edge and at the Edge's width 1000 high.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
         PreviewVariant(size: half),
@@ -83,12 +83,15 @@ enum PreviewSettings {
         PreviewVariant(
             size: wide, suffix: "-activity", state: DashboardState.sampleQuiet.withRequests(PreviewData.requests)
         ),
-    ] + [wide, half].flatMap(sessionDetails) + [
+    ] + [wide, half].flatMap(sessionDetails) + [wide, tall].map(technicalDetail)
+
+    /// The working session's detail with TECHNICAL open.
+    private static func technicalDetail(_ size: CGSize) -> PreviewVariant {
         PreviewVariant(
-            size: tall, suffix: "-detail-technical", detailMode: .pinned(sessionID: PreviewData.workingID),
+            size: size, suffix: "-detail-technical", detailMode: .pinned(sessionID: PreviewData.workingID),
             expandsTechnical: true
-        ),
-    ]
+        )
+    }
 
     /// The working, ready and recent-error details, pinned.
     private static func sessionDetails(_ size: CGSize) -> [PreviewVariant] {
