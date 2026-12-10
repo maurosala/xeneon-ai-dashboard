@@ -22,9 +22,12 @@ enum PreviewSettings {
     static let half = CGSize(width: 1280, height: 360)
     static let medium = CGSize(width: 1440, height: 900)
     static let narrow = CGSize(width: 600, height: 900)
+    /// The Edge's width in a taller window: the quota cards keep their 720 size, with free space below.
+    static let tall = CGSize(width: 2560, height: 1000)
 
     /// Every layout with the sample data following the most urgent request (group open, so ended and failed rows
-    /// show), plus: the degraded data; Codex signed out of its app-server (status line under its reading); Antigravity
+    /// show), plus: the Edge's width 1000 high (quota cards at their 720 size) and the first-launch window; the
+    /// degraded data; Codex signed out of its app-server (status line under its reading); Antigravity
     /// with two model groups (on the Edge with the compact cards, and medium); the peak of the waiting pulse (half of
     /// `HUDTiming.pulsePeriod`); the detail of a pinned request (group closed, showing its header); the medium panel
     /// over the sessions on the statistics (STATISTICS lit); the single-column detail of a working session; the
@@ -44,6 +47,8 @@ enum PreviewSettings {
         PreviewVariant(size: medium),
         PreviewVariant(size: narrow),
         PreviewVariant(size: ShellSettings.windowMinContentSize),
+        PreviewVariant(size: tall, suffix: "-tall"),
+        PreviewVariant(size: ShellSettings.windowDefaultSize, suffix: "-default"),
         PreviewVariant(size: wide, suffix: "-unavailable", state: .sampleDegraded),
         PreviewVariant(size: wide, suffix: "-codex-login", state: .sampleCodexLogin),
         PreviewVariant(size: wide, suffix: "-antigravity-groups", state: .sampleAntigravityGroups),

@@ -52,6 +52,7 @@ struct DashboardView: View {
                         .frame(width: zonesSize.width, height: zonesSize.height, alignment: .topLeading)
                 }
                 .environment(\.hudScale, metrics.scale)
+                .environment(\.windowContentHeight, proxy.size.height)
                 .padding(padding)
                 footer(metrics: metrics, size: proxy.size, padding: padding)
             }

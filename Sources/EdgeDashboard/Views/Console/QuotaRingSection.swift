@@ -1,96 +1,96 @@
 import SwiftUI
 import DashboardCore
 
-/// The selected window: a small ring filled with the remaining share (its window, "5H" or "7G", in the center) and,
-/// beside it, the card's header (`QuotaCardHeader`), "REMAINING 38%" with the value as the most prominent text of the
-/// card, and the reset time. A passed reset reads "awaiting update" with no percentage; no data reads
-/// "REMAINING —" and "Not available". The compact style puts the reset beside the value when the line has room.
+/// The ring's window, the card's middle row: a ring filled with the remaining share (its window, "5H" or "7D", in
+/// the center), "REMAINING" over the value (the card's most prominent text) and the reset, then the burn box. A
+/// passed reset reads "awaiting update" in place of the value; no data reads "—" and "Not available".
 struct QuotaRingSection: View {
     let provider: Provider
     let window: LimitDisplay
     let kind: LimitWindowKind
-    let header: QuotaCardHeader
-    /// The model group the ring shows, under the header (`ProviderLimitDisplay.primaryGroupName`); nil shows nothing.
-    let groupName: String?
+    /// The ring window's burn (`QuotaBurn.shown`); nil shows "—".
+    let burn: QuotaBurn?
     let now: Date
-    let style: QuotaCardStyle
     let scale: CGFloat
 
     private var color: Color { Theme.Palette.provider(provider) }
 
     var body: some View {
-        HStack(spacing: style.ringGap * scale) {
-            HUDRing(
-                fraction: window.remainingFraction, value: "", unit: Copy.windowLabel(kind),
-                color: color, box: style.ringBox * scale, scale: scale
-            )
-            VStack(alignment: .leading, spacing: 0) {
-                header
-                if let groupName {
-                    Text(groupName)
-                        .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
-                        .textCase(.uppercase)
-                        .truncationMode(.tail)
-                }
-                if style.placesResetBesideValue {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: Theme.Quota.readoutGap * scale) {
-                            readout
-                            reset
-                        }
-                        VStack(alignment: .leading, spacing: 0) {
-                            readout
-                            reset
-                        }
-                    }
-                } else {
-                    readout
-                    reset
-                }
-            }
-            .lineLimit(1)
-            // All the width the ring leaves: without it the stack offers the text an equal share and it shrinks.
-            .layoutPriority(1)
+        HStack(spacing: Theme.Quota.middleGap * scale) {
+            QuotaRing(fraction: window.remainingFraction, label: Copy.windowLabel(kind), color: color, scale: scale)
+            readout
+                .lineLimit(1)
+                // The readout's whole width first: the burn box takes what is left.
+                .layoutPriority(1)
+            QuotaBurnBox(burn: burn, color: color, scale: scale)
         }
     }
 
-    @ViewBuilder
-    private var reset: some View {
-        if let reset = QuotaText.reset(window, now: now) {
-            Text(reset)
-                .hudMono(Theme.FontSize.quotaMeta, tracking: Theme.Tracking.quotaMeta, scale: scale)
-                .textCase(.uppercase)
-        }
-    }
-
-    @ViewBuilder
     private var readout: some View {
-        if case .resetSinceObserved = window {
-            Text(Copy.awaitingUpdate)
-                .hudMono(Theme.FontSize.quotaAwaiting, tracking: Theme.Tracking.quotaMeta, scale: scale)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(Copy.remaining)
+                .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                 .textCase(.uppercase)
-                .foregroundStyle(Theme.Palette.ice)
-                .lineLimit(Theme.Quota.awaitingLineLimit)
-                .minimumScaleFactor(Theme.Quota.awaitingMinimumScale)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Quota.readoutGap * scale) {
-                Text(Copy.remaining)
-                    .hudMono(Theme.FontSize.remainingLabel, tracking: Theme.Tracking.remainingLabel, scale: scale)
+            value
+            if let reset = QuotaText.reset(window, now: now) {
+                Text(reset)
+                    .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
                     .textCase(.uppercase)
-                value
             }
         }
     }
 
     @ViewBuilder
     private var value: some View {
-        let text = Text(QuotaText.remaining(window) ?? Copy.missingValue)
-            .hudDisplay(style.remainingValue, tracking: Theme.Tracking.remainingValue, scale: scale)
-        if QuotaText.remaining(window) != nil {
-            text.foregroundStyle(color).shadow(color: color, radius: style.valueGlow * scale)
+        if case .resetSinceObserved = window {
+            Text(Copy.awaitingUpdate)
+                .hudMono(Theme.Quota.awaitingFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.ice)
+                .lineLimit(Theme.Quota.awaitingLineLimit)
+                .minimumScaleFactor(Theme.Quota.awaitingMinimumScale)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if let remaining = QuotaText.remaining(window) {
+            Text(remaining)
+                .font(.hudDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .foregroundStyle(color)
+                .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         } else {
-            text
+            Text(Copy.missingValue)
+                .font(.hudDisplay(size: Theme.Quota.valueFont, scale: scale, weight: .bold))
+                .padding(.vertical, -Theme.Quota.valueLineTrim * scale)
         }
+    }
+}
+
+/// The ring: a faint full track and, from 12 o'clock clockwise, an arc in `color` for the remaining share; the
+/// window's label in the center. The arc moves only on a value change (event transition).
+private struct QuotaRing: View {
+    let fraction: Double
+    let label: String
+    let color: Color
+    let scale: CGFloat
+
+    var body: some View {
+        let box = Theme.Quota.ringBox * scale
+        let lineWidth = box / 2 * Theme.Quota.ringLineShare
+        let diameter = box * Theme.Quota.ringRadiusShare
+        ZStack {
+            Circle()
+                .stroke(Theme.Palette.borderBase.opacity(Theme.Quota.ringTrackOpacity), lineWidth: lineWidth)
+                .frame(width: diameter, height: diameter)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(Theme.Quota.ringStartDegrees))
+                .frame(width: diameter, height: diameter)
+                .eventAnimation(value: fraction)
+            Text(label)
+                .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale, weight: .bold)
+                .textCase(.uppercase)
+                .foregroundStyle(Theme.Palette.textPrimary)
+                .lineLimit(1)
+        }
+        .frame(width: box, height: box)
     }
 }

@@ -49,4 +49,16 @@ struct QuotaBurnTests {
         #expect(QuotaSampleFilter.accepts(later, after: last))
         #expect(QuotaSampleFilter.accepts(older, after: nil))
     }
+
+    /// A card shows the burn of the ring's window, none when the shown window has no burn, and none for a window
+    /// that has not started even with samples left from the window before ("—").
+    @Test func shownBurnFollowsTheRingWindow() {
+        let burn = QuotaBurn.make(samples: [sample(10, minutesAgo: 20), sample(14, minutesAgo: 0)], now: now)
+        let burns: [LimitWindowKind: QuotaBurn] = [.fiveHour: burn]
+        let reset = now.addingTimeInterval(3600)
+        #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .official(14, resetsAt: reset)) == burn)
+        #expect(QuotaBurn.shown(in: burns, kind: .weekly, window: .official(40, resetsAt: reset)) == nil)
+        #expect(QuotaBurn.shown(in: nil, kind: .fiveHour, window: .official(14, resetsAt: reset)) == nil)
+        #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .notYetUsed(0)) == nil)
+    }
 }

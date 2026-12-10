@@ -150,14 +150,6 @@ enum Theme {
         static let topBarCount: CGFloat = 16
         static let staleNote: CGFloat = 14
         static let hudButton: CGFloat = 14
-        // Quota cards
-        static let quotaName: CGFloat = 24
-        static let quotaTag: CGFloat = 11
-        static let remainingLabel: CGFloat = 14
-        static let quotaMeta: CGFloat = 15
-        static let quotaAwaiting: CGFloat = 19
-        static let quotaSecondary: CGFloat = 15
-        static let quotaSetup: CGFloat = 16
         // Session rows
         static let project: CGFloat = 27
         static let action: CGFloat = 19
@@ -180,14 +172,6 @@ enum Theme {
         static let topBarCount: CGFloat = 0.2
         static let staleNote: CGFloat = 0.16
         static let hudButton: CGFloat = 0.22
-        static let quotaName: CGFloat = 0.12
-        static let quotaTag: CGFloat = 0.2
-        static let remainingLabel: CGFloat = 0.24
-        /// The remaining percentage of a quota card (its size: `QuotaCardStyle.remainingValue`).
-        static let remainingValue: CGFloat = 0.02
-        static let quotaMeta: CGFloat = 0.06
-        static let quotaSecondary: CGFloat = 0.08
-        static let quotaSetup: CGFloat = 0.04
         static let project: CGFloat = 0.06
         static let action: CGFloat = 0.04
         static let time: CGFloat = 0.06
@@ -210,6 +194,8 @@ enum Theme {
         static let statistics = "chart.bar"
         /// ⇄ at a quota card's top right: tapping it swaps the windows.
         static let swapWindow = "arrow.left.arrow.right"
+        /// ⟳ after the time of a quota card's reading.
+        static let readingTime = "arrow.triangle.2.circlepath"
         static let openInApp = "arrow.up.forward.app"
         /// "‹ Sessions" (single-column detail) and ✕ (the detail panel over the sessions).
         static let back = "chevron.left"

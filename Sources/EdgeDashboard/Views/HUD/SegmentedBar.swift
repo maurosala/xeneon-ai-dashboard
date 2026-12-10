@@ -1,22 +1,26 @@
 import SwiftUI
 
-/// The weekly bar of a limit gauge: a row of small blocks, faint cyan when empty, lit in `color` with a glow up to
-/// `fraction` of the width.
+/// A quota window as `Theme.Quota.segmentCount` rounded segments, lit in `color` for the remaining share (rounded to
+/// whole segments), the rest a faint track. `width` fixes the bar's width (group rows, so their bars line up); `nil`
+/// lets it take the width its row leaves.
 struct SegmentedBar: View {
     let fraction: Double
     let color: Color
-    /// Bar width in points, after the layout scale.
-    let width: CGFloat
+    var width: CGFloat?
     let scale: CGFloat
 
     var body: some View {
-        let segments = BarSegments(segment: Theme.Gauge.weekSegment * scale, gap: Theme.Gauge.weekSegmentGap * scale)
-        ZStack(alignment: .leading) {
-            segments.fill(Theme.Palette.weekTrack)
-            segments.fill(color)
-                .mask(alignment: .leading) { Rectangle().frame(width: width * fraction) }
-                .shadow(color: color, radius: Theme.Gauge.weekGlow * scale)
+        let shape = RoundedRectangle(cornerRadius: Theme.Quota.segmentRadius * scale, style: .continuous)
+        HStack(spacing: Theme.Quota.segmentGap * scale) {
+            ForEach(0..<Theme.Quota.segmentCount, id: \.self) { index in
+                shape.fill(index < litSegments ? color : Theme.Palette.borderBase.opacity(Theme.Quota.segmentTrackOpacity))
+            }
         }
-        .frame(width: width, height: Theme.Gauge.weekBarHeight * scale)
+        .frame(width: width, height: Theme.Quota.segmentHeight * scale)
+        .frame(maxWidth: width == nil ? .infinity : nil)
+    }
+
+    private var litSegments: Int {
+        Int((min(max(fraction, 0), 1) * Double(Theme.Quota.segmentCount)).rounded())
     }
 }

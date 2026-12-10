@@ -2,7 +2,7 @@ import SwiftUI
 import DashboardCore
 
 /// The model groups after the primary one (Antigravity), one compact row each, at most `Theme.Quota.maxGroupRows`:
-/// "CLAUDE AND GPT MODELS   7G ▮▮▮▮▯▯ 100%". Each row shows the card's selected window when the group has a
+/// "CLAUDE AND GPT MODELS   7D ▮▮▮▮▯▯ 100%". Each row shows the card's selected window when the group has a
 /// reading there, otherwise the one it has (`QuotaWindowChoice`), labelled.
 struct QuotaGroupRows: View {
     let groups: [QuotaGroupDisplay]
@@ -43,7 +43,8 @@ private struct QuotaGroupRow: View {
                     .layoutPriority(1)
             } else {
                 SegmentedBar(
-                    fraction: window.remainingFraction, color: color, width: Theme.Quota.groupBarWidth * scale, scale: scale
+                    fraction: window.remainingFraction, color: color, width: Theme.Quota.groupBarWidth * scale,
+                    scale: scale
                 )
             }
             Text(QuotaText.value(window))
@@ -51,7 +52,7 @@ private struct QuotaGroupRow: View {
                 // The name truncates first, down to its minimum: the value is what the row is for.
                 .layoutPriority(1)
         }
-        .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
+        .hudMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
         .textCase(.uppercase)
         .lineLimit(1)
         .accessibilityElement(children: .combine)

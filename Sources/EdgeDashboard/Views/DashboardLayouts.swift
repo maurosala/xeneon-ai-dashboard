@@ -14,8 +14,8 @@ private func usableWidth(_ total: CGFloat, zones count: Int, scale: CGFloat) -> 
     max(total - CGFloat(count - 1) * Theme.Size.columnGap * scale, 0)
 }
 
-/// Wide (Xeneon Edge): quotas | sessions and their Activity Stream | detail at 20/50/30 of the width left after the
-/// gaps; compact quota cards.
+/// Wide (Xeneon Edge): quotas | sessions and their Activity Stream | detail at 25/50/25 of the width left after the
+/// gaps (`Theme.Zones`).
 struct WideLayout: View {
     let zones: ConsoleZones
     let size: CGSize
@@ -24,7 +24,7 @@ struct WideLayout: View {
     var body: some View {
         let width = usableWidth(size.width, zones: 3, scale: scale)
         HStack(alignment: .top, spacing: Theme.Size.columnGap * scale) {
-            QuotaZone(input: zones.quotas, scale: scale, style: Theme.Quota.compact)
+            QuotaZone(input: zones.quotas, scale: scale)
                 .frame(width: width * Theme.Zones.wideQuotas)
             SessionsColumn(
                 zones: zones, width: width * Theme.Zones.wideSessions, scale: scale, opensActivity: true,

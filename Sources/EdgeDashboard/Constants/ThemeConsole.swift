@@ -37,41 +37,83 @@ extension Theme {
         static let borderWidth: CGFloat = 1
     }
 
-    /// One card per visible provider: small ring, remaining percentage, secondary window row, group rows.
+    /// One card per visible provider (the mockup's provider card, CSS px × 1.3): header, then ring, readout and burn
+    /// box, then a divider over the other window and the model groups. In the wide and medium layouts the cards
+    /// share the quota column (`QuotaColumnLayout`); the extra height spreads between the rows.
     enum Quota {
-        /// Medium and narrow layouts.
-        static let regular = QuotaCardStyle(
-            ringBox: 76, ringGap: 18, remainingValue: 64, valueGlow: 8, rowGap: 8, paddingV: 12, cardSpacing: 14,
-            placesResetBesideValue: false
-        )
-        /// The wide layout (the Edge, 720 pt high at scale 1; spec: "le tre schede quota sono compatte: una ciambella
-        /// piccola più una riga per finestra"): three cards with readings, Antigravity with its group rows, fit the
-        /// quota zone without scrolling.
-        static let compact = QuotaCardStyle(
-            ringBox: 50, ringGap: 14, remainingValue: 40, valueGlow: 6, rowGap: 5, paddingV: 9, cardSpacing: 10,
-            placesResetBesideValue: true
-        )
-        static let paddingH: CGFloat = 18
-        static let headerGap: CGFloat = 12
-        /// "REMAINING" label ↔ the value.
-        static let readoutGap: CGFloat = 10
-        static let secondaryBarWidth: CGFloat = 120
-        static let secondaryItemGap: CGFloat = 12
+        static let paddingH: CGFloat = 18.2
+        static let paddingV: CGFloat = 13
+        /// Between the cards.
+        static let cardSpacing: CGFloat = 6.5
+        /// Least room between the rows of a card; the height a card gets above its minimum spreads between them.
+        static let rowGap: CGFloat = 7.8
+        static let headerGap: CGFloat = 10.4
         /// The name's line ↔ the tags dropped under it.
         static let headerLineGap: CGFloat = 2
-        /// ⇄'s tap area reaches this far past the symbol on every side (the Edge is a touch screen), layout unchanged.
-        static let swapTouchInset: CGFloat = 12
-        static let tagPaddingH: CGFloat = 8
-        static let tagPaddingV: CGFloat = 3
-        static let tagBorder: CGFloat = 1
-        static let tagBorderOpacity = 0.6
-        /// "AWAITING UPDATE" wraps onto a second line before it shrinks, and never below this.
+        /// The reading time ↔ ⟳ ↔ ⇄.
+        static let stampGap: CGFloat = 5.2
+        static let nameFont: CGFloat = 19.5
+        static let nameTracking: CGFloat = 0.025
+        /// Labels, times, resets, the other window and the group rows.
+        static let metaFont: CGFloat = 14.3
+        static let metaTracking: CGFloat = 0.02
+        static let valueFont: CGFloat = 31
+        /// The value's line box is taller than its digits (Space Grotesk ascent and descent): the readout lines
+        /// close up by this much on each side of it, as the mockup's `line-height: 1`.
+        static let valueLineTrim: CGFloat = 4.3
+        /// "AWAITING UPDATE" in place of the value: wraps onto a second line before it shrinks, and never below this.
+        static let awaitingFont: CGFloat = 19.5
         static let awaitingMinimumScale: CGFloat = 0.85
         static let awaitingLineLimit = 2
-        /// Model groups listed under the secondary row (Antigravity), at most this many. On the Edge the compact
-        /// Antigravity card with three group rows still fits beside two other compact cards with readings.
+        /// A status line (signed out, not installed, …) in a card.
+        static let statusFont: CGFloat = 16
+        static let statusTracking: CGFloat = 0.04
+
+        // Ring: the mockup's 56-unit viewBox, radius 22, stroke 4.5, drawn in a 65-point box.
+        static let ringBox: CGFloat = 65
+        static let ringRadiusShare: CGFloat = 22 / 28
+        static let ringLineShare: CGFloat = 4.5 / 28
+        static let ringTrackOpacity = 0.45
+        /// The arc starts at 12 o'clock.
+        static let ringStartDegrees: Double = -90
+        /// Ring ↔ readout ↔ burn box.
+        static let middleGap: CGFloat = 18.2
+
+        // Burn box
+        static let burnPaddingH: CGFloat = 7.8
+        static let burnPaddingV: CGFloat = 5.2
+        static let burnGap: CGFloat = 5.2
+        static let burnRadius: CGFloat = 10.4
+        static let burnFillOpacity = 0.6
+        static let burnBorderOpacity = 0.3
+        static let sparklineHeight: CGFloat = 39
+        /// Narrowest the box gets beside the readout: "BURN" and "12%/h" on one line.
+        static let burnMinWidth: CGFloat = 130
+
+        // The other window, under a divider
+        static let dividerWidth: CGFloat = 1
+        static let dividerOpacity = 0.3
+        /// Divider ↔ the row under it.
+        static let dividerGap: CGFloat = 7.8
+        static let secondaryItemGap: CGFloat = 10.4
+        static let segmentCount = 10
+        static let segmentGap: CGFloat = 2.6
+        static let segmentHeight: CGFloat = 9.1
+        static let segmentRadius: CGFloat = 3.9
+        static let segmentTrackOpacity = 0.6
+
+        /// ⇄'s tap area reaches this far past the symbol on every side (the Edge is a touch screen), layout unchanged.
+        static let swapTouchInset: CGFloat = 12
+        static let tagPaddingH: CGFloat = 10.4
+        static let tagPaddingV: CGFloat = 3.9
+        static let tagRadius: CGFloat = 5.2
+        static let tagFillOpacity = 0.15
+        static let tagBorderOpacity = 0.4
+        static let tagBorder: CGFloat = 1
+        /// Model groups listed under the other window (Antigravity), at most this many. On the Edge the Antigravity
+        /// card with its group rows still fits beside two other cards with readings.
         static let maxGroupRows = 3
-        static let groupRowGap: CGFloat = 4
+        static let groupRowGap: CGFloat = 2.6
         static let groupBarWidth: CGFloat = 90
         /// Narrowest value column of a group row ("100%"), so the bars of the rows line up.
         static let groupValueMinWidth: CGFloat = 52

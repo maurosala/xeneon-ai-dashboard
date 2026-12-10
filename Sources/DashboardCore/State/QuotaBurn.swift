@@ -53,3 +53,14 @@ public struct QuotaBurn: Equatable, Sendable {
         return total > 0 ? weighted / total : nil
     }
 }
+
+extension QuotaBurn {
+    /// The burn a quota card shows for the ring's window `kind`: none when that window has no burn, and none for a
+    /// window that has not started ("—"), even with samples left from the window before.
+    public static func shown(
+        in burns: [LimitWindowKind: QuotaBurn]?, kind: LimitWindowKind, window: LimitDisplay
+    ) -> QuotaBurn? {
+        if case .notYetUsed = window { return nil }
+        return burns?[kind]
+    }
+}

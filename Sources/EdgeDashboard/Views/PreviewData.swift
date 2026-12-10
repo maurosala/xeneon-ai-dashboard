@@ -6,7 +6,8 @@ import DashboardCore
 /// (passive aging: no top-bar note, Ruling R7), Antigravity with the reading captured from `agy` 1.5.26 (weekly limit
 /// only, used up: the card set to 5H shows the weekly ring), and every session kind (`sessions`); the degraded state
 /// adds a failing Claude integration with stale sessions ("⚠ CLAUDE STALE DATA") and no `agy` found; the groups
-/// state gives Antigravity the two model groups of the live test, the second never used ("not yet used").
+/// state gives Antigravity the two model groups of the live test, the second never used ("not yet used"). Every state
+/// but the degraded one carries the sample burn rates (`burn`).
 enum PreviewData {
     static let minute: TimeInterval = 60
     static let hour: TimeInterval = 3600
@@ -104,6 +105,46 @@ enum PreviewData {
         .antigravity: unknownLimits,
     ]
 
+    /// Minutes between two quota samples of the previews.
+    private static let sampleStep: TimeInterval = 10 * minute
+    /// Used percentages every `sampleStep`, oldest first, ending now: Claude's 5h climbing to its 62 % at a busy
+    /// pace, its weekly creeping to 34 %, Antigravity's weekly flat at 100 % (0 %/h); Antigravity's 5h (the groups
+    /// state) with a gap where no sample was taken. Codex has no official sample: "—" over a flat line. The degraded
+    /// state has none at all.
+    private static let burnSamples: [Provider: [LimitWindowKind: [Double?]]] = [
+        .claude: [
+            .fiveHour: [15.5, 16.8, 18.5, 20.7, 23.2, 26, 29, 31.7, 33.8, 35.7, 37.7, 40.2, 43.2, 46.7, 50.3, 53.7,
+                        56.7, 59.3, 62],
+            .weekly: [31.2, 31.3, 31.4, 31.6, 31.8, 31.9, 32.1, 32.4, 32.6, 32.7, 32.9, 33.1, 33.3, 33.4, 33.5,
+                      33.6, 33.7, 33.9, 34],
+        ],
+        .antigravity: [
+            .fiveHour: [0.17, 0.26, 0.38, 0.53, 0.71, nil, nil, nil, 1.43, 1.61, 1.84, 2.11, 2.41, 2.74, 3.04, 3.31,
+                        3.55, 3.77, 4],
+            .weekly: Array(repeating: 100, count: 19),
+        ],
+    ]
+
+    /// `QuotaBurn` of `burnSamples` at `referenceDate`.
+    static let burn: [Provider: [LimitWindowKind: QuotaBurn]] = Dictionary(uniqueKeysWithValues: burnSamples.map {
+        provider, windows in
+        (provider, Dictionary(uniqueKeysWithValues: windows.map { window, used in
+            (window, QuotaBurn.make(samples: samples(provider, window, used: used), now: referenceDate))
+        }))
+    })
+
+    /// One sample per `sampleStep` ending at `referenceDate`; a `nil` is a step with no sample.
+    private static func samples(_ provider: Provider, _ window: LimitWindowKind, used: [Double?]) -> [QuotaSample] {
+        used.enumerated().compactMap { index, percent in
+            percent.map {
+                QuotaSample(
+                    provider: provider, window: window, usedPercent: $0,
+                    observedAt: ago(Double(used.count - 1 - index) * sampleStep)
+                )
+            }
+        }
+    }
+
     static let daily: [DailyTokens] = barHeights.enumerated().map { index, heights in
         let offset = barHeights.count - 1 - index
         let day = Calendar.current.date(byAdding: .day, value: -offset, to: Calendar.current.startOfDay(for: referenceDate))
@@ -115,7 +156,8 @@ enum PreviewData {
 
     static func state(
         limits: [Provider: ProviderLimitDisplay], integrations: [Provider: IntegrationStatus],
-        sessions: [SessionSnapshot] = sessions, activity: [ActivityEvent] = activity
+        sessions: [SessionSnapshot] = sessions, activity: [ActivityEvent] = activity,
+        burn: [Provider: [LimitWindowKind: QuotaBurn]] = burn
     ) -> DashboardState {
         DashboardState(
             limits: limits,
@@ -129,7 +171,8 @@ enum PreviewData {
             ],
             sessionTokensToday: PreviewData.sessionTokensToday,
             integrations: integrations,
-            activity: activity
+            activity: activity,
+            burn: burn
         )
     }
 
@@ -156,6 +199,6 @@ extension DashboardState {
     )
     static let sampleDegraded = PreviewData.state(
         limits: PreviewData.degradedLimits, integrations: PreviewData.degradedIntegrations,
-        sessions: PreviewData.staleSessions
+        sessions: PreviewData.staleSessions, burn: [:]
     )
 }
