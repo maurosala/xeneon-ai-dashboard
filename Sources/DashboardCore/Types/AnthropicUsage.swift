@@ -35,6 +35,8 @@ public enum UsagePollStatus: Equatable, Sendable {
     case updated(at: Date)
     case tokenMissing
     case tokenExpired
+    /// The token endpoint refused the renewal (`invalid_grant` and alike): log in again with `claude`.
+    case refreshRejected
     case unauthorized
     case unrecognized
     case offline

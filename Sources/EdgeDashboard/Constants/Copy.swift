@@ -86,6 +86,7 @@ enum Copy {
         case .updated(let date): "Limiti Anthropic: aggiornati \(updateTime(date, now: now))"
         case .tokenMissing: "Limiti Anthropic: token di Claude Code non trovato"
         case .tokenExpired: "Limiti Anthropic: token scaduto, avvia `claude` per rinnovarlo"
+        case .refreshRejected: "Limiti Anthropic: accesso da rinnovare, esegui `claude` nel Terminale e accedi"
         case .unauthorized: "Limiti Anthropic: accesso rifiutato, avvia `claude` per rinnovare il login"
         case .unrecognized: "Limiti Anthropic: risposta non riconosciuta"
         case .offline: "Limiti Anthropic: rete non disponibile, riprovo"
