@@ -104,27 +104,26 @@ fi
 PREVIEW_DIR="$(mktemp -d)"
 trap 'rm -rf "$PREVIEW_DIR"' EXIT
 PREVIEW_SETTINGS="$PREVIEW_DIR/settings.json"
-BEFORE="$SETTINGS_FILE"
-if [ -f "$SETTINGS_FILE" ]; then
-    cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
-else
-    BEFORE=/dev/null
+[ ! -f "$SETTINGS_FILE" ] || cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
+# `setup --dry-run` stampa solo il diff minimo (o "already configured") e non riscrive il file.
+PREVIEW_OUTPUT="$(EDGE_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" EDGE_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
+    "$PREVIEW_HOOK" setup --only claude --dry-run)" || die "could not compute the changes to $SETTINGS_FILE"
+if [[ "$PREVIEW_OUTPUT" == *"already configured"* ]]; then
+    info "Claude Code integration already up to date"
+    exit 0
 fi
-EDGE_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" EDGE_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
-    "$PREVIEW_HOOK" install
 info "Planned changes to $SETTINGS_FILE"
-# Il binario di anteprima puo' stare in dist/: nel diff mostra il percorso che verra' scritto davvero.
-diff -u --label "$SETTINGS_FILE (current)" --label "$SETTINGS_FILE (after install)" \
-    "$BEFORE" <(sed "s|$PREVIEW_HOOK|$INSTALLED_HOOK|g" "$PREVIEW_SETTINGS") || true
+# Il binario di anteprima puo' stare in dist/ e il file e' una copia temporanea: nel diff mostra i percorsi veri.
+printf '%s\n' "$PREVIEW_OUTPUT" | sed -e "s|$PREVIEW_HOOK|$INSTALLED_HOOK|g" -e "s|$PREVIEW_SETTINGS|$SETTINGS_FILE|g"
 
-APPLY_HINT="To apply them later: \"$INSTALLED_HOOK\" install"
+APPLY_HINT="To apply them later: \"$INSTALLED_HOOK\" setup --only claude"
 if [ "$DRY_RUN" -eq 1 ]; then
     info "[dry-run] no changes applied to $SETTINGS_FILE"
     exit 0
 fi
 if confirm "Apply these changes to ~/.claude/settings.json?"; then
-    "$INSTALLED_HOOK" install
-    info "Claude Code integration installed (backup: $SETTINGS_FILE.edge-dashboard.bak)"
+    "$INSTALLED_HOOK" setup --only claude --yes
+    info "Claude Code integration installed (one-time backup of the original: $SETTINGS_FILE.edge-dashboard.bak)"
 else
     echo
     info "Changes NOT applied. $APPLY_HINT"

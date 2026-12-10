@@ -79,7 +79,7 @@ Lo script, nell'ordine:
 3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Quit" no);
 4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
 
-Lo script collega solo Claude Code (con `edge-dashboard-hook install`). Per Codex e Antigravity esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) e `setup --only antigravity`.
+Lo script collega solo Claude Code (con `edge-dashboard-hook setup --only claude`). Per Codex e Antigravity esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) e `setup --only antigravity`.
 
 Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
 Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
