@@ -25,6 +25,13 @@ struct HookInvocationTests {
         #expect(HookInvocation(provider: .codex, event: "Unknown").responseBody.isEmpty)
     }
 
+    @Test func newClaudeEventsPrintNothing() {
+        for event in ["PermissionRequest", "StopFailure"] {
+            #expect(HookInvocation.parse(["hook", event]) == HookInvocation(provider: .claude, event: event))
+            #expect(HookInvocation(provider: .claude, event: event).responseBody.isEmpty, "\(event)")
+        }
+    }
+
     @Test func codexEventsAreThePascalCaseTen() {
         #expect(CodexHookEvent.allCases.map(\.rawValue) == [
             "SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse",

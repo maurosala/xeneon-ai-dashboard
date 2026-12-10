@@ -369,6 +369,23 @@ final class HookCommandTests {
         }
     }
 
+    /// Mauro's phase-one file: six sync guarded groups without matcher. `setup` shows the upgrade and writes nothing.
+    @Test func setupDryRunShowsAsyncUpgrade() throws {
+        let binary = try Self.binaryURL().resolvingSymlinksInPath().path
+        var hooks: [String: Any] = [:]
+        for event in ["UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd"] {
+            hooks[event] = [["hooks": [["type": "command", "command": guarded(binary, "hook \(event)"), "timeout": 5]]]]
+        }
+        let phaseOne: [String: Any] = ["hooks": hooks, "statusLine": ["type": "command", "command": guarded(binary, "statusline")]]
+        let original = try JSONSerialization.data(withJSONObject: phaseOne, options: [.prettyPrinted, .sortedKeys])
+        try original.write(to: settings)
+        let result = try run(["setup", "--only", "claude", "--dry-run"])
+        #expect(result.status == 0)
+        #expect(result.text.contains(#""async" : true"#))
+        #expect(result.text.contains("\"PermissionRequest\""))
+        #expect(try Data(contentsOf: settings) == original)
+    }
+
     /// A hand-formatted settings file: the note comes right before its diff, which shows only our additions.
     @Test func setupDryRunNotesAReformattedFileBeforeItsDiff() throws {
         try Data("{\n  \"model\": \"opus\"\n}\n".utf8).write(to: settings)

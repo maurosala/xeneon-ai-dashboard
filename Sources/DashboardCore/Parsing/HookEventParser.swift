@@ -53,11 +53,13 @@ public enum HookEventParser {
 
     /// A non-empty `agent_id` marks the event as coming from a subagent (Ruling R11).
     private static func claude(_ name: String, _ payload: RawPayload) -> (SessionEvent.Kind, Bool)? {
-        guard let event = ClaudeHookEvent(rawValue: name) else { return nil }
-        return (claudeKind(for: event, payload: payload), !(payload.agent_id ?? "").isEmpty)
+        guard let event = ClaudeHookEvent(rawValue: name), let kind = claudeKind(for: event, payload: payload) else { return nil }
+        return (kind, !(payload.agent_id ?? "").isEmpty)
     }
 
-    private static func claudeKind(for event: ClaudeHookEvent, payload: RawPayload) -> SessionEvent.Kind {
+    /// The events added in phase 4 (`PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure`) are
+    /// subscribed but not mapped yet: they parse to nil.
+    private static func claudeKind(for event: ClaudeHookEvent, payload: RawPayload) -> SessionEvent.Kind? {
         switch event {
         case .userPromptSubmit: return .promptSubmitted
         case .preToolUse: return .toolStarted(payload.tool_name ?? "")
@@ -66,6 +68,7 @@ public enum HookEventParser {
         case .stop: return .stopped
         case .sessionStart: return .started
         case .sessionEnd: return .ended
+        case .permissionRequest, .postToolUse, .postToolUseFailure, .stopFailure: return nil
         }
     }
 

@@ -134,7 +134,9 @@ Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninst
 
 In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashboard.bak`):
 
-- aggiunge un hook per ciascuno di questi eventi: `UserPromptSubmit`, `PreToolUse`, `Notification`, `Stop`, `SessionStart`, `SessionEnd` (comando `edge-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0);
+- aggiunge un hook per ciascuno di questi 10 eventi: `UserPromptSubmit`, `Stop`, `SessionStart`, `SessionEnd` (sincroni, come prima), `PreToolUse`, `Notification`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure` (asincroni). Comando `edge-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0;
+- gli hook asincroni (`"async": true`) non rallentano mai Claude Code e non possono decidere nulla: niente permessi, blocchi o riscritture. `PostToolUse` e `PostToolUseFailure` usano il matcher `AskUserQuestion|ExitPlanMode` (solo domande e piani); gli altri non hanno matcher. Poiche' Claude Code non applica il timeout agli hook asincroni, il relay si ferma da solo dopo 2 s;
+- chi aveva gia' installato la versione precedente viene aggiornato sul posto: `PreToolUse` e `Notification` diventano asincroni, i 4 eventi nuovi si aggiungono, nessun duplicato e le voci di altri non vengono toccate;
 - incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
 - i comandi sono protetti: se l'app viene rimossa senza disinstallare non fanno nulla (escono con codice 0, senza output) e Claude Code continua a funzionare, con la status line vuota;
 - non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.

@@ -4,7 +4,15 @@ import Testing
 
 struct ClaudeSettingsPatcherTests {
     private let bin = "/Users/example/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook"
-    private let events = ["UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd"]
+    private let phaseOneEvents = ["UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd"]
+    private let events = [
+        "UserPromptSubmit", "PreToolUse", "Notification", "Stop", "SessionStart", "SessionEnd",
+        "PermissionRequest", "PostToolUse", "PostToolUseFailure", "StopFailure",
+    ]
+    private let asyncEvents: Set<String> = [
+        "PreToolUse", "Notification", "PermissionRequest", "PostToolUse", "PostToolUseFailure", "StopFailure",
+    ]
+    private let questionAndPlanMatcher = "AskUserQuestion|ExitPlanMode"
 
     private let foreignPreToolUse: [String: Any] = [
         "matcher": "Bash",
@@ -46,7 +54,7 @@ struct ClaudeSettingsPatcherTests {
         #expect(preToolUse.count == 2)
         #expect(equal(preToolUse[0], foreignPreToolUse))
         let ours = try #require(preToolUse[1]["hooks"] as? [[String: Any]])
-        #expect(equal(ours, [["type": "command", "command": guarded(bin, "hook PreToolUse"), "timeout": 5]]))
+        #expect(equal(ours, [["type": "command", "command": guarded(bin, "hook PreToolUse"), "timeout": 5, "async": true]]))
         #expect(equal(patched["model"], "opus"))
         #expect(equal(patched["permissions"], initial["permissions"]))
         let statusLine = try #require(patched["statusLine"] as? [String: Any])
@@ -104,6 +112,104 @@ struct ClaudeSettingsPatcherTests {
         #expect(commands(patched, "Stop") == ["[ -x \(quoted) ] || exit 0; exec \(quoted) hook Stop"])
     }
 
+    // MARK: phase 4: ten events, async handlers, upgrade in place
+
+    private func groups(_ settings: [String: Any], _ event: String) -> [[String: Any]] {
+        (settings["hooks"] as? [String: Any])?[event] as? [[String: Any]] ?? []
+    }
+
+    private func handlers(_ settings: [String: Any], _ event: String) -> [[String: Any]] {
+        groups(settings, event).flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
+    }
+
+    /// Mauro's settings before phase 4: six sync groups without matcher, a foreign `Bash` group and the wrapper.
+    private var phaseOneSettings: [String: Any] {
+        legacyGuardedInstall(into: initial, hookBinary: bin)
+    }
+
+    private func legacyGuardedInstall(into settings: [String: Any], hookBinary: String) -> [String: Any] {
+        var result = settings
+        var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        for event in phaseOneEvents {
+            let entry: [String: Any] = ["type": "command", "command": guarded(hookBinary, "hook \(event)"), "timeout": 5]
+            hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [entry]]]
+        }
+        result["hooks"] = hooks
+        result["statusLine"] = ["type": "command", "command": guarded(hookBinary, "statusline"), "padding": 0]
+        return result
+    }
+
+    @Test func installSubscribesTenEventsWithAsyncAndMatchers() throws {
+        let patched = ClaudeSettingsPatcher.install(into: [:], hookBinary: bin)
+        #expect(ClaudeHookEvent.allCases.count == 10)
+        for event in events {
+            let ours = groups(patched, event)
+            #expect(ours.count == 1, "\(event)")
+            let matcher = ours.first?["matcher"] as? String
+            #expect(matcher == (["PostToolUse", "PostToolUseFailure"].contains(event) ? questionAndPlanMatcher : nil), "\(event)")
+            let handler = try #require(handlers(patched, event).first)
+            #expect(handler["command"] as? String == guarded(bin, "hook \(event)"), "\(event)")
+            #expect((handler["async"] as? Bool == true) == asyncEvents.contains(event), "\(event)")
+            #expect(handler["timeout"] as? Int == 5, "\(event)")
+        }
+        #expect(Set((patched["hooks"] as? [String: Any] ?? [:]).keys) == Set(events))
+    }
+
+    @Test func handlersCarryNoDecisionOrRewakeKeys() {
+        let patched = ClaudeSettingsPatcher.install(into: [:], hookBinary: bin)
+        for event in events {
+            for handler in handlers(patched, event) {
+                #expect(Set(handler.keys).isSubset(of: ["type", "command", "timeout", "async"]), "\(event)")
+            }
+        }
+    }
+
+    @Test func phaseOneInstallUpgradesInPlace() throws {
+        let before = phaseOneSettings
+        let upgraded = ClaudeSettingsPatcher.install(into: before, hookBinary: bin)
+        let preToolUse = groups(upgraded, "PreToolUse")
+        #expect(equal(preToolUse.first, foreignPreToolUse))
+        #expect(preToolUse.count == 2)
+        for event in ["UserPromptSubmit", "Stop", "SessionStart", "SessionEnd"] {
+            #expect(equal(groups(upgraded, event), groups(before, event)), "\(event)")
+        }
+        for event in ["PreToolUse", "Notification"] {
+            let ours = handlers(upgraded, event).filter { ClaudeSettingsPatcher.isDashboardCommand($0["command"] as? String ?? "") }
+            #expect(ours.count == 1, "\(event)")
+            #expect(ours.first?["async"] as? Bool == true, "\(event)")
+        }
+        for event in ["PermissionRequest", "PostToolUse", "PostToolUseFailure", "StopFailure"] {
+            #expect(groups(upgraded, event).count == 1, "\(event)")
+        }
+        #expect(equal(upgraded, ClaudeSettingsPatcher.install(into: upgraded, hookBinary: bin)))
+    }
+
+    @Test func installReplacesAWrongMatcherOrNonAsyncHandlerOfOurs() {
+        var settings = ClaudeSettingsPatcher.install(into: [:], hookBinary: bin)
+        var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        hooks["PostToolUse"] = [["hooks": [["type": "command", "command": guarded(bin, "hook PostToolUse"), "timeout": 5]]]]
+        settings["hooks"] = hooks
+        let repaired = ClaudeSettingsPatcher.install(into: settings, hookBinary: bin)
+        #expect(groups(repaired, "PostToolUse").count == 1)
+        #expect(groups(repaired, "PostToolUse").first?["matcher"] as? String == questionAndPlanMatcher)
+        #expect(handlers(repaired, "PostToolUse").first?["async"] as? Bool == true)
+    }
+
+    @Test func staleBinaryPathIsReplacedOnNewEvents() {
+        let fromA = ClaudeSettingsPatcher.install(into: phaseOneSettings, hookBinary: otherBin)
+        let fromB = ClaudeSettingsPatcher.install(into: fromA, hookBinary: bin)
+        for event in ["PermissionRequest", "PostToolUse", "PostToolUseFailure", "StopFailure"] {
+            #expect(commands(fromB, event) == [guarded(bin, "hook \(event)")], "\(event)")
+        }
+    }
+
+    @Test func uninstallRemovesAllTenEventsAndKeepsForeign() {
+        let patched = ClaudeSettingsPatcher.install(into: phaseOneSettings, hookBinary: bin)
+        let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: originalStatusLine)
+        #expect(equal(restored, initial))
+        #expect(equal(groups(restored, "PreToolUse"), [foreignPreToolUse]))
+    }
+
     // MARK: path-independent recognition (fix C1)
 
     private let otherBin = "/Users/example/old place/edge-dashboard-hook"
@@ -158,7 +264,7 @@ struct ClaudeSettingsPatcherTests {
     private func legacyInstall(into settings: [String: Any], hookBinary: String) -> [String: Any] {
         var result = settings
         var hooks = settings["hooks"] as? [String: Any] ?? [:]
-        for event in events {
+        for event in phaseOneEvents {
             let entry: [String: Any] = ["type": "command", "command": "'\(hookBinary)' hook \(event)", "timeout": 5]
             hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [entry]]]
         }

@@ -9,19 +9,24 @@ public enum ClaudeSettingsPatcher {
     private typealias K = ClaudeIntegrationKeys
     private typealias Object = [String: Any]
 
-    /// Removes our entries from other locations, appends one hook group per `ClaudeHookEvent` (unless the
-    /// exact command is already there) and points `statusLine` at the wrapper. Save the original `statusLine`
-    /// (when it is not `isWrapperStatusLine`) before writing the result.
+    /// Upgrades in place: removes every entry of ours that is not exactly what `ClaudeHookEvent.subscription` asks
+    /// for (other path, old sync form, wrong matcher), appends the wanted group of each event unless an identical
+    /// one is already there, and points `statusLine` at the wrapper. Foreign entries are never touched. Save the
+    /// original `statusLine` (when it is not `isWrapperStatusLine`) before writing the result.
     public static func install(into settings: [String: Any], hookBinary: String) -> [String: Any] {
-        let wanted = Set(ClaudeHookEvent.allCases.map { hookCommand(hookBinary: hookBinary, event: $0) })
+        let wanted = ClaudeHookEvent.allCases.map { wantedEntry(hookBinary: hookBinary, event: $0) }
         var result = settings
         var hooks = settings[K.hooks] as? Object ?? [:]
-        hooks = removingHooks(from: hooks) { isDashboardCommand($0) && !wanted.contains($0) } ?? hooks
-        for event in ClaudeHookEvent.allCases {
-            let command = hookCommand(hookBinary: hookBinary, event: event)
+        hooks = removingHooks(from: hooks, whereEntry: { matcher, handler in
+            guard let command = handler[K.command] as? String, isDashboardCommand(command) else { return false }
+            return !wanted.contains { $0.matcher == matcher && $0.handler.isEqual(to: handler) }
+        }) ?? hooks
+        for (event, entry) in zip(ClaudeHookEvent.allCases, wanted) {
             var groups = hooks[event.rawValue] as? [Any] ?? []
-            guard !commands(in: groups).contains(command) else { continue }
-            groups.append([K.hooks: [[K.type: K.commandType, K.command: command, K.timeout: K.hookTimeoutSeconds]]])
+            guard !groups.contains(where: { holds(entry, in: $0) }) else { continue }
+            var group: Object = [K.hooks: [entry.handler]]
+            group[ClaudeHookKeys.matcher] = entry.matcher
+            groups.append(group)
             hooks[event.rawValue] = groups
         }
         result[K.hooks] = hooks
@@ -58,6 +63,28 @@ public enum ClaudeSettingsPatcher {
         DashboardCommandLine.isDashboardCommand(command)
     }
 
+    /// One hook group as `ClaudeHookEvent.subscription` wants it: `{"matcher"?: m, "hooks": [handler]}`.
+    private struct WantedEntry {
+        let matcher: String?
+        let handler: NSDictionary
+    }
+
+    private static func wantedEntry(hookBinary: String, event: ClaudeHookEvent) -> WantedEntry {
+        let subscription = event.subscription
+        var handler: Object = [
+            K.type: K.commandType,
+            K.command: hookCommand(hookBinary: hookBinary, event: event),
+            K.timeout: K.hookTimeoutSeconds,
+        ]
+        if subscription.isAsync { handler[ClaudeHookKeys.async] = true }
+        return WantedEntry(matcher: subscription.matcher, handler: handler as NSDictionary)
+    }
+
+    private static func holds(_ entry: WantedEntry, in group: Any) -> Bool {
+        guard let object = group as? Object, object[ClaudeHookKeys.matcher] as? String == entry.matcher else { return false }
+        return (object[K.hooks] as? [Any] ?? []).contains { ($0 as? NSDictionary)?.isEqual(to: entry.handler) == true }
+    }
+
     static func hookCommand(hookBinary: String, event: ClaudeHookEvent) -> String {
         DashboardCommandLine.guarded(hookBinary: hookBinary, arguments: [K.hookSubcommand, event.rawValue])
     }
@@ -70,6 +97,14 @@ public enum ClaudeSettingsPatcher {
 
     /// Returns nil when no entry matched, so untouched settings stay exactly as they were.
     static func removingHooks(from hooks: [String: Any], where shouldRemove: (String) -> Bool) -> [String: Any]? {
+        removingHooks(from: hooks, whereEntry: { _, handler in
+            guard let command = handler[K.command] as? String else { return false }
+            return shouldRemove(command)
+        })
+    }
+
+    /// Same, with a predicate that sees the group's `matcher` and the whole handler object.
+    static func removingHooks(from hooks: [String: Any], whereEntry shouldRemove: (String?, [String: Any]) -> Bool) -> [String: Any]? {
         var result = hooks
         var removedAny = false
         for (event, value) in hooks {
@@ -88,11 +123,12 @@ public enum ClaudeSettingsPatcher {
         return removedAny ? result : nil
     }
 
-    private static func removingEntries(from group: Any, where shouldRemove: (String) -> Bool) -> (group: Any?, removed: Bool) {
+    private static func removingEntries(from group: Any, where shouldRemove: (String?, Object) -> Bool) -> (group: Any?, removed: Bool) {
         guard var object = group as? Object, let entries = object[K.hooks] as? [Any] else { return (group, false) }
+        let matcher = object[ClaudeHookKeys.matcher] as? String
         let kept = entries.filter { entry in
-            guard let command = (entry as? Object)?[K.command] as? String else { return true }
-            return !shouldRemove(command)
+            guard let handler = entry as? Object else { return true }
+            return !shouldRemove(matcher, handler)
         }
         guard kept.count != entries.count else { return (group, false) }
         guard !kept.isEmpty else { return (nil, true) }

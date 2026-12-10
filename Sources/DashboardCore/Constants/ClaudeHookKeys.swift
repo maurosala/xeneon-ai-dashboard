@@ -1,0 +1,15 @@
+/// Fixed values of the extra Claude Code hooks (phase 4): tools whose requests the dashboard reads, the matcher
+/// that subscribes to them, and the two handler keys a subscription adds to `settings.json`.
+public enum ClaudeHookKeys {
+    // Tool names
+    public static let askUserQuestion = "AskUserQuestion"
+    public static let exitPlanMode = "ExitPlanMode"
+    public static let requestTools: Set<String> = [askUserQuestion, exitPlanMode]
+
+    /// An exact list: Claude Code reads a matcher made only of letters, digits, `_` and `|` as tool names.
+    public static let requestToolsMatcher = "\(askUserQuestion)|\(exitPlanMode)"
+
+    // settings.json: group and handler keys
+    public static let matcher = "matcher"
+    public static let async = "async"
+}
