@@ -63,6 +63,13 @@ public enum AppConstants {
     public static let usageFirstErrorRetryDelay: TimeInterval = 30
     public static let usageRequestTimeout: TimeInterval = 10
     public static let credentialReadTimeout: TimeInterval = 5
+    /// The Claude Code token is renewed when it has expired or expires within this long, and only when the usage poll
+    /// needs it (seconds).
+    public static let claudeTokenRefreshMargin: TimeInterval = 5 * 60
+    /// After a renewal that failed (not rejected), no new attempt for this long, except after a wake (seconds).
+    public static let claudeTokenRefreshBackoff: TimeInterval = 15 * 60
+    /// The token request's deadline (seconds).
+    public static let claudeTokenRefreshTimeout: TimeInterval = 15
     /// Time `security` gets to exit after SIGTERM before SIGKILL, when the credential read times out.
     public static let credentialReadKillGrace: TimeInterval = 0.2
     /// The name of the threads that run a subprocess's blocking work (`DedicatedThread`).

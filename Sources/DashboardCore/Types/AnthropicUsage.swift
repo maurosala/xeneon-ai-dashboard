@@ -1,7 +1,7 @@
 import Foundation
 
 /// Claude Code's OAuth access token and its expiry. The token is a secret: `description` never prints it.
-public struct ClaudeCredential: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+public struct ClaudeCredential: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public let accessToken: String
     public let expiresAt: Date
 

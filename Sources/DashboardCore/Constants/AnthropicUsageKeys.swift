@@ -31,6 +31,7 @@ public enum AnthropicUsageKeys {
     // Credential JSON
     static let oauthKey = "claudeAiOauth"
     static let accessToken = "accessToken"
+    static let refreshToken = "refreshToken"
     static let expiresAt = "expiresAt"
 
     // Usage response JSON

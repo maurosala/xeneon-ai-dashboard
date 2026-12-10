@@ -1,0 +1,59 @@
+import Foundation
+
+/// The Claude Code Keychain item as read for a renewal: its JSON (kept only to merge the renewed tokens into), the
+/// credential the usage poll uses and the refresh token. Secret: `description` and reflection show only the expiry.
+public struct ClaudeCredentialItem: Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    let json: Data
+    public let credential: ClaudeCredential
+    let refreshToken: String?
+
+    init(json: Data, credential: ClaudeCredential, refreshToken: String?) {
+        self.json = json
+        self.credential = credential
+        self.refreshToken = refreshToken
+    }
+
+    public var description: String { "ClaudeCredentialItem(expiresAt: \(credential.expiresAt))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: ["expiresAt": credential.expiresAt]) }
+}
+
+/// A successful answer of the token endpoint. Secret: `description` and reflection show only `expiresIn`.
+public struct OAuthTokenGrant: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable {
+    let accessToken: String
+    /// Seconds the new access token is valid.
+    let expiresIn: TimeInterval
+    /// The new refresh token; `nil` when the answer has none (the old one stays).
+    let refreshToken: String?
+
+    init(accessToken: String, expiresIn: TimeInterval, refreshToken: String?) {
+        self.accessToken = accessToken
+        self.expiresIn = expiresIn
+        self.refreshToken = refreshToken
+    }
+
+    public var description: String { "OAuthTokenGrant(expiresIn: \(expiresIn))" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: ["expiresIn": expiresIn]) }
+}
+
+/// One POST to the token endpoint. Failures carry no body and no token.
+public enum OAuthRefreshOutcome: Sendable, Equatable {
+    case granted(OAuthTokenGrant)
+    /// The refresh token (or the client) was refused: only logging in again helps.
+    case rejected
+    /// The network, a 429 or a 5xx: try again later.
+    case offline
+    /// Anything else: another status, a body or a host not understood.
+    case failed(status: Int?)
+}
+
+/// What one renewal attempt (`ClaudeTokenRenewer`) ended with.
+public enum TokenRenewalOutcome: Sendable, Equatable {
+    /// A credential that does not need renewing: written and read back, or already renewed by someone else.
+    case renewed(ClaudeCredential)
+    case rejected
+    case offline
+    case failed
+}
