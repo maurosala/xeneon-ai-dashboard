@@ -8,6 +8,8 @@ La finestra si chiama "Xeneon AI Dashboard"; il pacchetto resta `Edge Dashboard.
 
 ![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
 
+*Sull'Edge: a sinistra le quote con `BURN`, al centro le sessioni su due righe, a destra il dettaglio che segue la richiesta piu' urgente; in basso il ticker colorato e `SYNCED`.*
+
 ## Aspetto
 
 Una console scura: sfondo `#0E1416` con una griglia sottile, schede arrotondate su una superficie traslucida, barra in alto e ticker in basso a tutta larghezza. Lo stato si legge dal colore, mai dal solo colore (c'e' sempre anche il testo): ciano per `WORKING`, verde per `READY`, ambra per chi aspetta te, corallo per gli errori; i provider hanno i loro (Claude arancio, Codex viola, Antigravity azzurro). Solo in `Live` si muovono la pulsazione dei pallini `WAITING` e `WORKING`, l'alone di `NEW`, le transizioni degli eventi e il ticker; con `Still` o "Riduci movimento" sta tutto fermo.
@@ -20,15 +22,36 @@ Una console scura: sfondo `#0E1416` con una griglia sottile, schede arrotondate 
 
 ## Schermate
 
-In `docs/screenshots/`, generate con `--render-preview` (vedi Risoluzione problemi) su dati di esempio, a 1 pixel per punto:
+Generate con `--render-preview` (vedi Risoluzione problemi) su dati di esempio, a 1 pixel per punto, in `docs/screenshots/`.
+
+**Risposta pronta.** Il dettaglio mostra quando ha finito, i token di oggi e l'attivita' recente della sessione; niente anteprima della risposta.
+
+![Risposta pronta](docs/screenshots/dashboard-2560x720-detail-ready.jpg)
+
+**Riepilogo.** Senza una sessione da seguire: `ATTENTION REQUIRED` con i conteggi, le fonti, i token di oggi e gli ultimi cambi di stato.
+
+![Riepilogo](docs/screenshots/dashboard-2560x720-overview.jpg)
+
+**Finestra piu' alta di 720.** Le schede quota restano alla misura dell'Edge e lo spazio in piu' va sotto; le sessioni mostrano anche "Inactive and ended".
+
+![Finestra alta](docs/screenshots/dashboard-2560x1000-tall.jpg)
+
+**"Aumenta contrasto".** Testo secondario piu' chiaro e bordi piu' densi, stessi colori di stato.
+
+![Aumenta contrasto](docs/screenshots/dashboard-2560x720-contrast.jpg)
+
+Tutte le schermate:
 
 | File | Cosa mostra |
 |---|---|
 | `dashboard-2560x720.jpg` | Edge, layout largo a tre zone (quote, sessioni, dettaglio), fermo |
-| `dashboard-2560x720-contrast.jpg` | come sopra, con "Aumenta contrasto" |
-| `dashboard-2560x720-pulse.jpg` | come sopra, al picco della pulsazione delle righe che aspettano te |
+| `dashboard-2560x720-detail-ready.jpg` | dettaglio di una risposta pronta |
+| `dashboard-2560x720-overview.jpg` | riepilogo (`ATTENTION REQUIRED`) |
+| `dashboard-2560x720-contrast.jpg` | come il primo, con "Aumenta contrasto" |
+| `dashboard-2560x720-pulse.jpg` | come il primo, al picco della pulsazione delle righe che aspettano te |
 | `dashboard-2560x720-detail-request.jpg` | dettaglio fissato su una domanda, gruppo "Inactive and ended" chiuso |
-| `dashboard-2560x720-unavailable.jpg` | dati non disponibili o non aggiornati |
+| `dashboard-2560x720-unavailable.jpg` | dati non disponibili o non aggiornati (`STALE`) |
+| `dashboard-2560x1000-tall.jpg` | finestra piu' alta: schede quota ferme alla misura dell'Edge |
 | `dashboard-1280x360.jpg` | Edge a meta' misura |
 | `dashboard-1440x900.jpg` | layout medio: quote e sessioni |
 | `dashboard-1440x900-detail.jpg` | layout medio con il dettaglio (Statistics) sopra le sessioni |
@@ -184,7 +207,7 @@ Si sceglie dal menu, dalle Impostazioni ("Window": Edge / Standard / Floating) o
 
 Se lo schermo di una finestra sparisce, la finestra viene spostata su uno schermo disponibile.
 
-Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 20/50/30 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessions" per tornare). Ogni zona scorre per conto suo. Il pulsante del grafico (STATISTICS) è un interruttore: un clic mostra le statistiche, un secondo clic nello stesso punto torna alle sessioni. Un clic su una riga fissa il dettaglio su quella sessione (la riga si contorna); per tornare a seguire da solo la richiesta più urgente: nel layout largo un secondo clic sulla riga fissata, nei layout medio e stretto la chiusura del dettaglio (✕ o "‹ Sessions"). Nei layout medio e stretto un clic su una riga apre sempre il dettaglio su quella sessione. Un clic su una scheda quota mostra solo le sessioni di quel provider: la scheda si contorna di bianco e l'intestazione delle sessioni aggiunge "ONLY CLAUDE", con i conteggi della lista filtrata. Un secondo clic sulla stessa scheda, o sull'etichetta, le mostra di nuovo tutte; un clic su un'altra scheda passa a quel provider. Il filtro non viene salvato, e la barra in alto, il ticker e il dettaglio restano su tutte le sessioni, cosi' una richiesta di un altro provider resta in evidenza.
+Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 25/50/25 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessions" per tornare). Ogni zona scorre per conto suo. Il pulsante del grafico (STATISTICS) è un interruttore: un clic mostra le statistiche, un secondo clic nello stesso punto torna alle sessioni. Un clic su una riga fissa il dettaglio su quella sessione (la riga si contorna); per tornare a seguire da solo la richiesta più urgente: nel layout largo un secondo clic sulla riga fissata, nei layout medio e stretto la chiusura del dettaglio (✕ o "‹ Sessions"). Nei layout medio e stretto un clic su una riga apre sempre il dettaglio su quella sessione. Un clic su una scheda quota mostra solo le sessioni di quel provider: la scheda si illumina nel colore del provider e l'intestazione delle sessioni aggiunge "ONLY CLAUDE", con i conteggi della lista filtrata. Un secondo clic sulla stessa scheda, o sull'etichetta, le mostra di nuovo tutte; un clic su un'altra scheda passa a quel provider. Il filtro non viene salvato, e la barra in alto, il ticker e il dettaglio restano su tutte le sessioni, cosi' una richiesta di un altro provider resta in evidenza.
 
 ## Supervisione
 
@@ -200,12 +223,12 @@ Il pannello di destra ("DETAIL") segue da solo la sessione che merita attenzione
 - **MANUAL**: toccare una riga (dell'elenco o di "Recent activity") fissa il pannello su quella sessione. Al posto dell'indicatore compare il pulsante `SHOW MOST URGENT`, che torna in AUTO. Il secondo tocco sulla riga fissata (layout largo) e la chiusura del dettaglio (✕ o "‹ Sessions") tornano anch'essi in AUTO.
 - **Richieste non viste**: se arriva una richiesta mentre sei in MANUAL, o con il dettaglio chiuso nei layout medio e stretto, la riga prende l'etichetta `NEW`, il conteggio `N NEEDS YOU` in alto si contorna di giallo e `SHOW MOST URGENT` diventa giallo. Tutto si spegne alla scelta successiva: le richieste visibili in quel momento contano come viste, quelle comparse dopo no. Con `Live` l'etichetta `NEW` si illumina una sola volta per richiesta, anche se la riga viene ridisegnata.
 - **Elenco**: richieste, poi `ERRORS` (errori degli ultimi 10 minuti), risposte pronte, sessioni al lavoro e "Inactive and ended". Dentro ogni gruppo l'ordine non cambia quando cambia lo strumento.
-- **Barra in alto**: `N WORKING`, `N NEEDS YOU`, `N READY`.
+- **Barra in alto**: il nome del Mac e le pillole `N WORKING` (ciano), `N NEEDS YOU` (ambra, in evidenza se maggiore di 0), `N READY` (verde) e `N ERRORS` (corallo, solo se ci sono errori degli ultimi 10 minuti); a destra STATISTICS, le impostazioni e la modalita' della finestra.
 - **Recent activity**: sotto l'elenco, il registro degli eventi (richieste, risposte pronte, inizio del lavoro, cambi di strumento piu' tenui, errori con la categoria, fine delle sessioni), dal piu' recente, al massimo 200. Nel layout largo, se l'elenco lascia spazio, e' aperto; negli altri casi parte chiuso. La scelta di aprirlo o chiuderlo resta salvata. Un tocco su una riga fissa il dettaglio su quella sessione, se esiste ancora.
-- **Ticker in basso**: gli ultimi 10 eventi principali (`14:05 // CLAUDE NEEDS YOU // 14:04 // CODEX ANSWER READY …`). Senza eventi mostra i conteggi (`2 WORKING // 1 NEEDS YOU // 3 READY`). Con `Still` o "Riduci movimento" non scorre: mostra gli eventi piu' recenti che entrano nella larghezza.
-- **Dettaglio di una richiesta**: `NEEDS YOU · WAITING FOR APPROVAL` (o `WAITING FOR ANSWER`) con il tempo di attesa, il motivo, la domanda, il piano o il comando quando ci sono, la cartella e `OPEN SESSION`, che porta in primo piano l'app in cui gira la sessione (per esempio Terminal). Nessun pulsante approva o risponde: la dashboard osserva soltanto.
+- **Ticker in basso**: gli ultimi 10 eventi principali (`14:05 // CLAUDE NEEDS YOU // 14:04 // CODEX ANSWER READY …`), ognuno nel colore del suo stato (ambra chi aspetta te, verde le risposte pronte, ciano il lavoro, corallo gli errori); a destra `● SYNCED` o `● STALE · <PROVIDER>`. Senza eventi mostra i conteggi (`2 WORKING // 1 NEEDS YOU // 3 READY`). Con `Still` o "Riduci movimento" non scorre: mostra gli eventi piu' recenti che entrano nella larghezza.
+- **Dettaglio di una richiesta**: `NEEDS YOU · WAITING FOR APPROVAL` (o `WAITING FOR ANSWER`) con il tempo di attesa, il motivo, la domanda, il piano o il comando quando ci sono (strumento e comando in riquadri bordati d'ambra), la cartella e `OPEN SESSION`, che porta in primo piano l'app in cui gira la sessione (per esempio Terminal). Nessun pulsante approva o risponde: la dashboard osserva soltanto.
 - **Dettaglio di una sessione al lavoro**: durata, ultima operazione ("Last operation"), `Session tokens today` (solo se la sessione ha token oggi), `RECENT ACTIVITY` con i suoi ultimi 5 eventi e `OPEN SESSION`. Pid, percorso completo e stato del processo stanno in `TECHNICAL`, chiusa di default; la scelta resta salvata.
-- **Risposta pronta**: l'ora del completamento ("Completed") e `READ ANSWER`, che apre la sessione come `OPEN SESSION`. Nessuna anteprima della risposta.
+- **Risposta pronta**: l'ora del completamento ("Completed"). Nessuna anteprima della risposta e nessun pulsante: portare in primo piano l'app (per esempio Claude) non apre la sessione ne' la risposta, quindi si legge direttamente nell'app.
 - **Errore**: la categoria (per esempio "Usage limit reached"), quando Claude la manda, e l'ora ("Failed").
 - Anche le risposte pronte e gli errori mostrano `Session tokens today` (se ci sono token oggi), `RECENT ACTIVITY` con gli ultimi 5 eventi della sessione e `TECHNICAL`, come una sessione al lavoro.
 - **Riepilogo (`SYSTEM OPERATIONAL`)**: i conteggi di sessioni al lavoro, pronte e inattive (lo stesso numero di "Inactive and ended (N)" nell'elenco, sessioni terminate comprese); le fonti con un problema, con lo stesso testo della scheda quota (per esempio "agy CLI not found", oppure "data not updated: timeout" per una lettura fallita), oppure "All sources connected"; i token di oggi di questo Mac ("This Mac today"); gli ultimi 5 cambi di stato (i cambi di strumento restano nel dettaglio della sessione). Le statistiche restano sul pulsante STATISTICS.
@@ -323,6 +346,6 @@ In ciascuna delle tre modalita' (Edge, Standard, Floating):
 - BURN di Claude: la linea ha una risoluzione di pochi minuti, perche' l'API dei limiti viene letta ogni 5 minuti.
 - BURN di Antigravity: la linea puo' risultare a gradini; e' il comportamento atteso, da verificare dal vivo.
 - Occupazione del contesto: non e' mostrata da nessuna parte, perche' nessuna fonte la fornisce.
-- Anteprima della risposta: esclusa per privacy. `READ ANSWER` apre solo la sessione originale.
+- Anteprima della risposta: esclusa per privacy. Per leggerla si va nell'app della sessione.
 - Registro degli eventi ("Recent activity" e ticker): sta solo in memoria. All'avvio viene ricostruito dagli ultimi 512 KB del log degli hook (`hook-events.jsonl`, piu' il file ruotato se serve), saltando le righe illeggibili. La ricostruzione parte da zero, quindi per una sessione iniziata prima di quella porzione puo' aggiungere una prima riga (per esempio "Working") che dal vivo non sarebbe comparsa.
 - Le sessioni che arrivano solo da `claude agents` non hanno cronologia dopo un riavvio: il registro riparte dal primo cambio osservato. Per le sessioni note anche agli hook, da `claude agents` si registra solo la fine del processo; un evento visto solo da `claude agents` puo' arrivare in ritardo fino all'intervallo di lettura (2 s con la finestra visibile, 15 s nascosta).
