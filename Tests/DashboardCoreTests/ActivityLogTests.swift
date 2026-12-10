@@ -21,7 +21,7 @@ func reflectedStrings(in value: Any) -> [String] {
                    at: t0 + 5, source: .hooks)
         let event = try #require(log.events.first)
         #expect(log.events.count == 1)
-        #expect(event.kind == .needsApproval(.permission))
+        #expect(event.kind == .needsApproval(.permission, tool: nil))
         #expect(event.attention == .high)
         #expect(event.isPrimary)
         #expect(event.at == t0 + 5)
@@ -29,6 +29,35 @@ func reflectedStrings(in value: Any) -> [String] {
         #expect(event.project == "xeneon")
         #expect(event.provider == .claude)
         #expect(event.source == .hooks)
+    }
+
+    /// The tool of a permission wait comes from the snapshot's last action; none known leaves it nil.
+    @Test func needsApprovalCarriesTheWaitingTool() {
+        var log = ActivityLog()
+        log.record(before: session(.working(since: t0)), after: session(.waiting(.permission, since: t0 + 5), tool: "Bash"),
+                   at: t0 + 5, source: .hooks)
+        #expect(log.events.map(\.kind) == [.needsApproval(.permission, tool: "Bash")])
+    }
+
+    /// The tool is not part of an event's identity, like a failure's category.
+    @Test func approvalIdentityDropsTheTool() {
+        #expect(ActivityKind.needsApproval(.permission, tool: "Bash").identity == .needsApproval(.permission, tool: nil))
+        #expect(ActivityKind.needsApproval(.plan, tool: nil).identity == .needsApproval(.plan, tool: nil))
+    }
+
+    @Test func approvalWithToolReplacesHeldOneWithout() {
+        var log = ActivityLog()
+        let before = session(.working(since: t0))
+        log.record(before: before, after: session(.waiting(.permission, since: t0 + 5)), at: t0 + 5, source: .hooks)
+        log.record(before: before, after: session(.waiting(.permission, since: t0 + 5), tool: "Bash"), at: t0 + 5,
+                   source: .claudeAgents)
+        #expect(log.events.map(\.kind) == [.needsApproval(.permission, tool: "Bash")])
+
+        // The other way round: a held tool is kept, nothing is logged twice.
+        var other = ActivityLog()
+        other.record(before: before, after: session(.waiting(.permission, since: t0 + 5), tool: "Bash"), at: t0 + 5, source: .hooks)
+        other.record(before: before, after: session(.waiting(.permission, since: t0 + 5)), at: t0 + 5, source: .claudeAgents)
+        #expect(other.events.map(\.kind) == [.needsApproval(.permission, tool: "Bash")])
     }
 
     @Test func questionProducesNeedsAnswer() {
@@ -76,7 +105,7 @@ func reflectedStrings(in value: Any) -> [String] {
         // A wait naming a tool is a state change, never a tool line.
         log.record(before: session(.working(since: t0), tool: "Edit"),
                    after: session(.waiting(.permission, since: t0 + 4), tool: "Write"), at: t0 + 4, source: .hooks)
-        #expect(log.events.map(\.kind) == [.needsApproval(.permission), .toolChanged("Edit")])
+        #expect(log.events.map(\.kind) == [.needsApproval(.permission, tool: "Write"), .toolChanged("Edit")])
     }
 
     @Test func sessionGoneProducesEndedAndFailureKeepsItsKind() {

@@ -6,8 +6,9 @@ import Foundation
 ///
 /// An event equal on `(sessionKey, kind, at)` to one already held is skipped, so the same change seen by the hooks
 /// and by the `claude agents` merge, or by the first pass and the replay, is logged once. A failure's category is not
-/// part of that identity (`ActivityEvent.ID`): a `failed(kind)` meeting a held `failed(nil)` replaces it, so the
-/// category the replay cannot know is kept.
+/// part of that identity (`ActivityEvent.ID`), nor is an approval's tool: a `failed(kind)` meeting a held
+/// `failed(nil)`, or a `needsApproval(_, tool:)` meeting a held one without a tool, replaces it, so what the replay
+/// cannot know is kept.
 public struct ActivityLog: Equatable, Sendable {
     public private(set) var events: [ActivityEvent] = []
 
@@ -58,13 +59,15 @@ public struct ActivityLog: Equatable, Sendable {
            !after.state.isWaiting || previous.since == after.state.since {
             return nil
         }
-        return ActivityKind(entering: after.state, failure: failure)
+        return ActivityKind(entering: after.state, failure: failure, tool: after.lastAction)
     }
 
     /// Keeps `events` newest first; among equal times the later insert counts as newer. Over capacity the oldest go.
     private mutating func insert(_ event: ActivityEvent) {
         if let held = events.firstIndex(where: { $0.id == event.id }) {
-            if events[held].kind == .failed(nil), event.kind != .failed(nil) { events[held] = event }
+            if events[held].kind.isLessSpecific, event.kind != events[held].kind, !event.kind.isLessSpecific {
+                events[held] = event
+            }
             return
         }
         let index = events.firstIndex { $0.at <= event.at } ?? events.endIndex

@@ -3,8 +3,9 @@ import Foundation
 /// What happened to a session, as one line of the Activity Stream (design §3). Privacy: the only text it carries is a
 /// tool name; a failure keeps its `StopFailureKind` category, never the failure text.
 public enum ActivityKind: Hashable, Sendable {
-    /// Waits for an authorization: permission, sandbox, plan (`WaitReason.isApproval`).
-    case needsApproval(WaitReason)
+    /// Waits for an authorization: permission, sandbox, plan (`WaitReason.isApproval`). `tool` is the tool that asks,
+    /// when known.
+    case needsApproval(WaitReason, tool: String?)
     /// Waits for an answer: question, dialog.
     case needsAnswer(WaitReason)
     case answerReady
@@ -78,15 +79,31 @@ extension ActivityKind {
         }
     }
 
-    /// The kind as an event's identity: a failure without its category, every other kind as it is.
+    /// The kind as an event's identity: a failure without its category and an approval without its tool (the replay
+    /// and the `claude agents` merge may not know them), every other kind as it is.
     var identity: ActivityKind {
-        if case .failed = self { .failed(nil) } else { self }
+        switch self {
+        case .failed: .failed(nil)
+        case .needsApproval(let reason, _): .needsApproval(reason, tool: nil)
+        default: self
+        }
+    }
+
+    /// Whether `self` holds less than `other`, an event of the same identity: a failure without its category, an
+    /// approval without its tool.
+    var isLessSpecific: Bool {
+        switch self {
+        case .failed(let failure): failure == nil
+        case .needsApproval(_, let tool): tool == nil
+        default: false
+        }
     }
 
     /// The line a session entering `state` gives; nil for `.unknown`, which says nothing.
-    init?(entering state: SessionState, failure: StopFailureKind?) {
+    init?(entering state: SessionState, failure: StopFailureKind?, tool: String? = nil) {
         switch state {
-        case .waiting(let reason, _): self = reason.isApproval ? .needsApproval(reason) : .needsAnswer(reason)
+        case .waiting(let reason, _):
+            self = reason.isApproval ? .needsApproval(reason, tool: tool.flatMap { $0.isEmpty ? nil : $0 }) : .needsAnswer(reason)
         case .working: self = .startedWorking
         case .ready: self = .answerReady
         case .idle: self = .idle

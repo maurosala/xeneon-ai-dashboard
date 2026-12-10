@@ -17,7 +17,8 @@ public struct ArchiveFigures: Equatable, Sendable {
     public var daily: [DailyTokens]
     /// Every project of today, not cut to a top N: `TopProjects.rank` does that for the providers shown.
     public var topProjectsToday: [ProjectShare]
-    /// Effective tokens of today per session, keyed "provider:sessionId" (`SessionSnapshot.ID`).
+    /// Effective tokens of today per session, keyed "provider:sessionId" (`SessionSnapshot.ID`), by the same formula as
+    /// the day total (`TokenUsage.effectiveTotal`).
     public var sessionTokensToday: [String: Int]
     /// Every reading per provider (one per source); a provider without readings is absent.
     public var limits: [Provider: [ProviderLimits]]

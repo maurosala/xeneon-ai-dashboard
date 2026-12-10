@@ -28,7 +28,7 @@ private func write(_ lines: [String], to url: URL) throws {
             (s2, .ended, 1_796_719_200),
             (s1, .startedWorking, 1_796_715_706),   // PostToolUse after the answer: working again, same tool
             (s1, .answerReady, 1_796_715_705),
-            (s1, .needsApproval(.permission), 1_796_715_703),   // the "waiting for your input" reminder adds nothing
+            (s1, .needsApproval(.permission, tool: "Bash"), 1_796_715_703),   // the "waiting for your input" reminder adds nothing
             (s1, .toolChanged("Bash"), 1_796_715_702.25),
             (s1, .startedWorking, 1_796_715_701.5),
             (s2, .idle, 1_796_715_600),

@@ -45,7 +45,9 @@ public enum ActivityLine {
 
     private static func text(_ kind: ActivityKind) -> String {
         switch kind {
-        case .needsApproval(let reason): reason == .plan ? ActivityCopy.proposesPlan : ActivityCopy.needsApproval
+        case .needsApproval(.plan, _): ActivityCopy.proposesPlan
+        case .needsApproval(_, let tool):
+            tool.map { "\(ActivityCopy.needsApproval)\(ActivityCopy.detailSeparator)\($0)" } ?? ActivityCopy.needsApproval
         case .needsAnswer: ActivityCopy.needsAnswer
         case .answerReady: ActivityCopy.answerReady
         case .startedWorking: ActivityCopy.working

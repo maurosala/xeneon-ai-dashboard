@@ -939,7 +939,7 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
 
         // The first pass and the launch replay read the same lines: each transition is logged once.
         var state = try await engine.refresh(now: now)
-        #expect(state.activity.map(\.kind) == [.needsApproval(.permission), .toolChanged("Bash"), .startedWorking])
+        #expect(state.activity.map(\.kind) == [.needsApproval(.permission, tool: "Bash"), .toolChanged("Bash"), .startedWorking])
         #expect(state.activity.map(\.at) == [-10, -20, -30].map { now.addingTimeInterval($0) })
         #expect(state.activity.allSatisfy { $0.source == .hooks && $0.sessionKey == "claude:s1" && $0.project == "s1" })
 
@@ -949,6 +949,22 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(state.activity.count == 4)
         // A rebuild records nothing new.
         #expect(try await engine.rebuild(now: now.addingTimeInterval(7)).activity == state.activity)
+    }
+
+    /// A Claude `PermissionRequest` for Bash puts the tool on the approval line.
+    @Test func permissionRequestNamesTheToolInActivity() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("PermissionRequest", session: "s1", at: now.addingTimeInterval(-10), extra: bash),
+        ])
+        let engine = try box.makeEngine()
+
+        let state = try await engine.refresh(now: now)
+        #expect(state.activity.map(\.kind).first == .needsApproval(.permission, tool: "Bash"))
+        #expect(state.activity.filter { $0.kind.identity == .needsApproval(.permission, tool: nil) }.count == 1)
     }
 
     @Test func claudeAgentsChangeFeedsActivityOnce() async throws {
@@ -965,7 +981,7 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
 
         let event = try #require(state.activity.first)
         #expect(state.activity.count == 1)
-        #expect(event.kind == .needsApproval(.permission))
+        #expect(event.kind == .needsApproval(.permission, tool: nil))
         #expect(event.source == .claudeAgents)
         #expect(event.at == now.addingTimeInterval(2))
         #expect(event.sessionKey == "claude:solo")

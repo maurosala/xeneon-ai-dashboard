@@ -8,7 +8,8 @@ public struct DashboardState: Equatable, Sendable {
     public let todayTotal: Int
     /// Every project of today with its tokens per provider; the top N for display comes from `VisibleProjection`.
     public let topProjectsToday: [ProjectShare]
-    /// Effective tokens of today per session ("provider:sessionId", `SessionSnapshot.ID`).
+    /// Effective tokens of today per session ("provider:sessionId", `SessionSnapshot.ID`), by the same formula as the
+    /// day total (`TokenUsage.effectiveTotal`), so the sessions add up to it.
     public let sessionTokensToday: [SessionSnapshot.ID: Int]
     public let ingestionError: String?
     /// Whether each provider can be read; see `IntegrationStatus.defaults`.

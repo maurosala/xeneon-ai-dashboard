@@ -32,7 +32,7 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
 @Suite struct ActivityLineTests {
     @Test func tickerListsNewestPrimaryEvents() {
         let events = [
-            event(.needsApproval(.permission), at: romeTime(day: 10, hour: 14, minute: 5)),
+            event(.needsApproval(.permission, tool: nil), at: romeTime(day: 10, hour: 14, minute: 5)),
             event(.answerReady, at: romeTime(day: 10, hour: 13, minute: 40), provider: .codex, key: "codex:s2"),
         ]
         #expect(ticker(events) == "14:05 // CLAUDE NEEDS YOU // 13:40 // CODEX ANSWER READY")
@@ -69,7 +69,7 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
 
     @Test func tickerKindWords() {
         let kinds: [(ActivityKind, String)] = [
-            (.needsApproval(.plan), "NEEDS YOU"), (.needsAnswer(.question), "NEEDS YOU"), (.answerReady, "ANSWER READY"),
+            (.needsApproval(.plan, tool: nil), "NEEDS YOU"), (.needsAnswer(.question), "NEEDS YOU"), (.answerReady, "ANSWER READY"),
             (.startedWorking, "WORKING"), (.failed(.rateLimit), "ERROR"), (.failed(nil), "ERROR"),
             (.idle, "IDLE"), (.ended, "ENDED"),
         ]
@@ -80,8 +80,9 @@ private func counts(working: Int, needsYou: Int, ready: Int) -> DashboardState {
 
     @Test func rowTextForEachKind() {
         let cases: [(ActivityKind, String)] = [
-            (.needsApproval(.permission), "Needs approval"), (.needsApproval(.sandbox), "Needs approval"),
-            (.needsApproval(.plan), "Proposes a plan"), (.needsAnswer(.question), "Needs answer"),
+            (.needsApproval(.permission, tool: nil), "Needs approval"), (.needsApproval(.sandbox, tool: nil), "Needs approval"),
+            (.needsApproval(.permission, tool: "Bash"), "Needs approval · Bash"),
+            (.needsApproval(.plan, tool: nil), "Proposes a plan"), (.needsApproval(.plan, tool: "ExitPlanMode"), "Proposes a plan"), (.needsAnswer(.question), "Needs answer"),
             (.needsAnswer(.dialog), "Needs answer"), (.answerReady, "Answer ready"), (.startedWorking, "Working"),
             (.toolChanged("Read"), "Using Read"), (.failed(.rateLimit), "Error · Usage limit reached"),
             (.failed(nil), "Error"), (.idle, "Idle"), (.ended, "Ended"),
