@@ -205,7 +205,7 @@ Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cam
 
 ## Privacy
 
-Tutto resta sul Mac, con due eccezioni.
+Tutto resta sul Mac, con tre eccezioni.
 
 **Anthropic.** Ogni 5 minuti l'app fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il tuo token. Il token viene letto dal Portachiavi (voce di Claude Code) a ogni richiesta, non viene mai salvato su disco, nei log o altrove, e non viene mai usato il refresh token. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta da `api.anthropic.com`; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare la lettura togli la spunta a "Leggi limiti da Anthropic" nel menu: da quel momento l'app non legge il Portachiavi e non fa richieste a Anthropic.
 
