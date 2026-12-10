@@ -17,7 +17,7 @@ struct AntigravitySummaryReader: Sendable {
         guard !ids.isEmpty, FileManager.default.fileExists(atPath: url.path) else { return [:] }
         do {
             return try read(ids, query: Keys.readOnlyQuery)
-        } catch let error as UsageStoreError where error.code & 0xFF == Keys.cantOpenCode {
+        } catch let error as UsageStoreError where error.code & Keys.primaryResultCodeMask == Keys.cantOpenCode {
             return (try? read(ids, query: Keys.immutableQuery)) ?? [:]
         } catch {
             return [:]

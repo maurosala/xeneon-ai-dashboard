@@ -16,6 +16,8 @@ enum AntigravitySummariesKeys {
     static let readOnlyQuery = "?mode=ro&readonly_shm=1"
     static let immutableQuery = "?immutable=1"
     static let cantOpenCode = SQLITE_CANTOPEN
+    /// An extended result code keeps its primary code (such as `cantOpenCode`) in the low byte.
+    static let primaryResultCodeMask: Int32 = 0xFF
     /// Short: the read runs inside the engine, and a busy DB is simply read again at the next refresh.
     static let busyTimeoutMilliseconds: Int32 = 200
 
