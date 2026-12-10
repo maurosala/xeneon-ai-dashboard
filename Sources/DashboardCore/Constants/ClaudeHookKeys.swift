@@ -9,6 +9,11 @@ public enum ClaudeHookKeys {
     /// An exact list: Claude Code reads a matcher made only of letters, digits, `_` and `|` as tool names.
     public static let requestToolsMatcher = "\(askUserQuestion)|\(exitPlanMode)"
 
+    // Notification types (`notification_type`) that change a session; every other type is ignored
+    public static let permissionPromptNotification = "permission_prompt"
+    public static let questionNotifications: Set<String> = ["idle_prompt", "agent_needs_input"]
+    public static let dialogNotifications: Set<String> = ["elicitation_dialog", "elicitation_url_dialog"]
+
     // settings.json: group and handler keys
     public static let matcher = "matcher"
     public static let async = "async"

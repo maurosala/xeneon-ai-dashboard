@@ -6,13 +6,15 @@ public enum WaitReason: String, Codable, Sendable {
     case question
     case sandbox
     case dialog
+    /// The session proposes a plan (`ExitPlanMode`) and waits for it to be approved (Ruling P4-1).
+    case plan
 }
 
 extension WaitReason {
-    /// The session asks for an authorization (permission, sandbox) rather than for an answer (question, dialog).
+    /// The session asks for an authorization (permission, sandbox, plan) rather than for an answer (question, dialog).
     public var isApproval: Bool {
         switch self {
-        case .permission, .sandbox: true
+        case .permission, .sandbox, .plan: true
         case .question, .dialog: false
         }
     }

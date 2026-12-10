@@ -157,6 +157,7 @@ extension Copy {
         case .question: "ha una domanda"
         case .sandbox: "chiede accesso sandbox"
         case .dialog: "ha un dialogo aperto"
+        case .plan: "propone un piano"
         }
     }
 }

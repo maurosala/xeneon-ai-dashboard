@@ -39,6 +39,31 @@ struct ClaudeSessionMergerTests {
         expectAgentsIdentity(session)
     }
 
+    @Test func hookQuestionBeatsAgentsPermission() throws {
+        let since = now.addingTimeInterval(-60)
+        for reason in [WaitReason.question, .plan] {
+            let session = try merge(hook: hook(.waiting(reason, since: since)), agents: agents(.waiting(.permission, since: now)))
+            #expect(session.state == .waiting(reason, since: since))
+            #expect(!session.waitObservedOnly)
+        }
+        let permission = try merge(hook: hook(.waiting(.permission, since: since)), agents: agents(.waiting(.question, since: now)))
+        #expect(permission.state == .waiting(.question, since: now))
+    }
+
+    @Test func hookFailedBeatsAgentsIdleWhileAlive() throws {
+        let failedSince = now.addingTimeInterval(-300)
+        let session = try merge(hook: hook(.failed(since: failedSince)), agents: agents(.idle(since: now)))
+        #expect(session.state == .failed(since: failedSince))
+        expectAgentsIdentity(session)
+    }
+
+    @Test func agentsIdleWinsOverFailedOnceProcessEnded() throws {
+        var dead = agents(.idle(since: now))
+        dead.liveness = .noProcess(since: now)
+        let session = try merge(hook: hook(.failed(since: now.addingTimeInterval(-300))), agents: dead)
+        #expect(session.state == .idle(since: now))
+    }
+
     @Test func hookReadyStillExpiresAfterTheFinishedWaitExpiry() throws {
         let readySince = now.addingTimeInterval(-AppConstants.finishedWaitExpiry)
         let session = try merge(hook: hook(.ready(since: readySince)), agents: agents(.idle(since: now)))

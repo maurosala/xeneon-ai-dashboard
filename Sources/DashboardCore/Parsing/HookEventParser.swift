@@ -57,19 +57,53 @@ public enum HookEventParser {
         return (kind, !(payload.agent_id ?? "").isEmpty)
     }
 
-    /// The events added in phase 4 (`PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure`) are
-    /// subscribed but not mapped yet: they parse to nil.
+    /// `AskUserQuestion` and `ExitPlanMode` are waits however they arrive (`PreToolUse`, `PermissionRequest`); their
+    /// `PostToolUse` / `PostToolUseFailure` is the answer, so the session works again with its last action unchanged.
     private static func claudeKind(for event: ClaudeHookEvent, payload: RawPayload) -> SessionEvent.Kind? {
         switch event {
         case .userPromptSubmit: return .promptSubmitted
-        case .preToolUse: return .toolStarted(payload.tool_name ?? "")
-        case .notification:
-            return .notification(isPermission(payload) ? .permission : .question)
+        case .preToolUse: return requestWait(payload) ?? .toolStarted(payload.tool_name ?? "")
+        case .permissionRequest: return requestWait(payload) ?? .notification(.permission)
+        case .postToolUse, .postToolUseFailure:
+            return ClaudeHookKeys.requestTools.contains(payload.tool_name ?? "")
+                ? .promptSubmitted : .toolStarted(payload.tool_name ?? "")
+        case .notification: return notificationKind(payload)
         case .stop: return .stopped
+        case .stopFailure: return .failed
         case .sessionStart: return .started
         case .sessionEnd: return .ended
-        case .permissionRequest, .postToolUse, .postToolUseFailure, .stopFailure: return nil
         }
+    }
+
+    private static func requestWait(_ payload: RawPayload) -> SessionEvent.Kind? {
+        switch payload.tool_name {
+        case ClaudeHookKeys.askUserQuestion: .notification(.question)
+        case ClaudeHookKeys.exitPlanMode: .notification(.plan)
+        default: nil
+        }
+    }
+
+    /// With a `notification_type`, only the types that block the session map to a wait and the others are ignored.
+    /// Without one (older Claude Code) the message text decides, as it always did.
+    private static func notificationKind(_ payload: RawPayload) -> SessionEvent.Kind? {
+        guard let type = payload.notification_type else {
+            return .notification(hasPermissionKeyword(payload) ? .permission : .question)
+        }
+        if type == ClaudeHookKeys.permissionPromptNotification {
+            if let tool = tools(named: payload.message) { return .notification(tool) }
+            return .notification(.permission)
+        }
+        if ClaudeHookKeys.questionNotifications.contains(type) { return .notification(.question) }
+        if ClaudeHookKeys.dialogNotifications.contains(type) { return .notification(.dialog) }
+        return nil
+    }
+
+    /// "Claude needs your permission to use AskUserQuestion" is a question, not a permission wait.
+    private static func tools(named message: String?) -> WaitReason? {
+        guard let message else { return nil }
+        if message.contains(ClaudeHookKeys.askUserQuestion) { return .question }
+        if message.contains(ClaudeHookKeys.exitPlanMode) { return .plan }
+        return nil
     }
 
     /// `PostToolUse` means the approved tool ran, so the session is working again. The `request_permissions` tool is
@@ -100,10 +134,8 @@ public enum HookEventParser {
         return CodexHooksKeys.requestPermissionsTool
     }
 
-    /// `notification_type` (recent Claude Code versions) or, failing that, the message text.
-    private static func isPermission(_ payload: RawPayload) -> Bool {
-        payload.notification_type == ClaudeIntegrationKeys.permissionNotificationType
-            || payload.message?.localizedCaseInsensitiveContains(ClaudeIntegrationKeys.permissionKeyword) == true
+    private static func hasPermissionKeyword(_ payload: RawPayload) -> Bool {
+        payload.message?.localizedCaseInsensitiveContains(ClaudeIntegrationKeys.permissionKeyword) == true
     }
 }
 

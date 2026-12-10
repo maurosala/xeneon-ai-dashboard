@@ -70,6 +70,42 @@ struct SessionStateMachineTests {
         #expect(machine.snapshots(at: t0.addingTimeInterval(31)).first?.state == .waiting(.permission, since: t0))
     }
 
+    @Test func questionWaitThenAnswered() {
+        let waitingMachine = machine(
+            event(.toolStarted("Read")), event(.notification(.question), at: 1), event(.notification(.question), at: 2))
+        let waiting = waitingMachine.snapshots(at: t0.addingTimeInterval(3)).first
+        #expect(waiting?.state == .waiting(.question, since: t0.addingTimeInterval(1)))
+        let answeredMachine = machine(
+            event(.toolStarted("Read")), event(.notification(.question), at: 1), event(.promptSubmitted, at: 5))
+        let answered = answeredMachine.snapshots(at: t0.addingTimeInterval(6)).first
+        #expect(answered?.state == .working(since: t0.addingTimeInterval(5)))
+        #expect(answered?.lastAction == "Read")
+    }
+
+    @Test func planWaitIsApproval() {
+        let waiting = machine(event(.toolStarted("Read")), event(.notification(.plan), at: 1))
+        #expect(waiting.snapshots(at: t0.addingTimeInterval(2)).first?.state.statusKind == .awaitingApproval)
+        #expect(WaitReason.plan.isApproval)
+        let rejected = machine(event(.notification(.plan)), event(.promptSubmitted, at: 4))
+        #expect(rejected.snapshots(at: t0.addingTimeInterval(5)).first?.state == .working(since: t0.addingTimeInterval(4)))
+    }
+
+    @Test func stopFailureFails() {
+        let failed = machine(event(.toolStarted("Read")), event(.failed, at: 1))
+        #expect(failed.snapshots(at: t0.addingTimeInterval(2)).first?.state == .failed(since: t0.addingTimeInterval(1)))
+        let retried = machine(event(.failed), event(.promptSubmitted, at: 3))
+        #expect(retried.snapshots(at: t0.addingTimeInterval(4)).first?.state == .working(since: t0.addingTimeInterval(3)))
+    }
+
+    @Test func subagentPermissionRequestDoesNotEndMainWait() {
+        for reason in [WaitReason.question, .plan] {
+            let machine = machine(
+                event(.notification(reason)),
+                subagent(.notification(.permission), at: 1), subagent(.promptSubmitted, at: 2), subagent(.failed, at: 3))
+            #expect(machine.snapshots(at: t0.addingTimeInterval(4)).first?.state == .waiting(reason, since: t0))
+        }
+    }
+
     @Test func sessionStartIsIdleNotWorking() {
         let machine = machine(event(.started))
         #expect(machine.snapshots(at: t0.addingTimeInterval(1)).first?.state == .idle(since: t0))

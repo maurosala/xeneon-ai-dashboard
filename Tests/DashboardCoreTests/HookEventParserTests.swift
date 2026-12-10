@@ -37,6 +37,82 @@ struct HookEventParserTests {
         #expect(HookEventParser.parse(line: idle)?.kind == .notification(.question))
     }
 
+    // MARK: Claude 2.1.339 hooks
+
+    private func claudeHookLines() throws -> [String] {
+        let url = try #require(Bundle.module.url(
+            forResource: "hook-lines-2.1.339", withExtension: "jsonl", subdirectory: "Fixtures/claude"))
+        return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+    }
+
+    @Test func claudeMappingTable() throws {
+        let l = try claudeHookLines()
+        let kinds = l.map { HookEventParser.parse(line: $0)?.kind }
+        #expect(kinds[0] == .notification(.question))     // permission_prompt "…use AskUserQuestion"
+        #expect(kinds[1] == .notification(.question))     // idle_prompt
+        #expect(kinds[2] == nil)                          // auth_success
+        #expect(kinds[3] == .notification(.question))     // PreToolUse AskUserQuestion
+        #expect(kinds[4] == .notification(.permission))   // PermissionRequest Bash
+        #expect(kinds[5] == .notification(.question))     // PermissionRequest AskUserQuestion
+        #expect(kinds[6] == .notification(.plan))         // PermissionRequest ExitPlanMode
+        #expect(kinds[7] == .promptSubmitted)             // PostToolUse AskUserQuestion
+        #expect(kinds[8] == .promptSubmitted)             // PostToolUseFailure ExitPlanMode
+        #expect(kinds[9] == .failed)                      // StopFailure
+        #expect(kinds[10] == .notification(.dialog))      // elicitation_dialog
+        #expect(kinds[11] == nil)                         // agent_completed
+    }
+
+    private func claudeLine(_ event: String, _ fields: String) -> String {
+        #"{"ts":1,"event":"\#(event)","payload":{"session_id":"s",\#(fields)}}"#
+    }
+
+    @Test func claudeMappingTableOtherRows() {
+        func kind(_ event: String, _ fields: String) -> SessionEvent.Kind? {
+            HookEventParser.parse(line: claudeLine(event, fields))?.kind
+        }
+        #expect(kind("PreToolUse", #""tool_name":"ExitPlanMode""#) == .notification(.plan))
+        #expect(kind("PreToolUse", #""tool_name":"Read""#) == .toolStarted("Read"))
+        #expect(kind("PostToolUse", #""tool_name":"Read""#) == .toolStarted("Read"))
+        #expect(kind("PostToolUseFailure", #""tool_name":"Bash""#) == .toolStarted("Bash"))
+        #expect(kind("PostToolUse", #""tool_name":"ExitPlanMode""#) == .promptSubmitted)
+        #expect(kind("Notification", #""notification_type":"permission_prompt","message":"needs permission to use ExitPlanMode""#)
+            == .notification(.plan))
+        #expect(kind("Notification", #""notification_type":"permission_prompt","message":"needs permission to use Bash""#)
+            == .notification(.permission))
+        #expect(kind("Notification", #""notification_type":"permission_prompt""#) == .notification(.permission))
+        #expect(kind("Notification", #""notification_type":"agent_needs_input""#) == .notification(.question))
+        #expect(kind("Notification", #""notification_type":"elicitation_url_dialog""#) == .notification(.dialog))
+        for ignored in ["auth_storage_failure", "elicitation_complete", "quota_auto_resume_fired", "plugin_notification", "brand_new_type"] {
+            #expect(kind("Notification", #""notification_type":"\#(ignored)","message":"permission""#) == nil)
+        }
+        #expect(kind("Notification", #""message":"Claude needs your permission""#) == .notification(.permission))
+        #expect(kind("Notification", #""message":"Claude is waiting""#) == .notification(.question))
+    }
+
+    @Test func recordedNotificationsMapAsExpected() throws {
+        let l = try claudeHookLines()
+        var machine = SessionStateMachine()
+        func apply(_ index: Int) throws {
+            if let event = HookEventParser.parse(line: l[index]) { machine.apply(event) }
+        }
+        let now = Date(timeIntervalSince1970: 1_796_800_100)
+        try apply(0)
+        #expect(machine.snapshots(at: now).first?.state.statusKind == .awaitingAnswer)
+
+        var afterStop = SessionStateMachine()
+        for kind in [SessionEvent.Kind.toolStarted("Read"), .stopped, .notification(.question)] {
+            afterStop.apply(SessionEvent(provider: .claude, sessionId: "s", project: "p", timestamp: now, kind: kind))
+        }
+        #expect(afterStop.snapshots(at: now).first?.state == .ready(since: now))
+
+        let before = machine.snapshots(at: now)
+        try apply(2)
+        try apply(11)
+        #expect(machine.snapshots(at: now) == before)
+        #expect(HookEventParser.parse(line: l[2]) == nil)
+        #expect(HookEventParser.parse(line: l[11]) == nil)
+    }
+
     @Test func nonEmptyAgentIdMarksASubagentEvent() {
         let subagent = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","agent_id":"a1","tool_name":"Read"}}"#
         let empty = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","agent_id":"","tool_name":"Read"}}"#
@@ -58,7 +134,7 @@ struct HookEventParserTests {
 
     @Test func ignoresUnknownMalformedAndNonObjectPayloads() throws {
         let l = try lines()
-        #expect(HookEventParser.parse(line: l[7]) == nil)   // PostToolUse: not tracked
+        #expect(HookEventParser.parse(line: l[7])?.kind == .toolStarted("Bash"))   // PostToolUse of another tool
         #expect(HookEventParser.parse(line: l[8]) == nil)   // payload stored as plain string
         #expect(HookEventParser.parse(line: l[9]) == nil)   // truncated line
         #expect(HookEventParser.parse(line: "") == nil)
@@ -125,7 +201,7 @@ struct HookEventParserTests {
         let line = #"{"ts":1,"event":"Stop","payload":{"session_id":"s"}}"#
         #expect(HookEventParser.parse(line: line)?.provider == .claude)
         // A Codex-only event name is not a Claude event.
-        #expect(HookEventParser.parse(line: #"{"ts":1,"event":"PermissionRequest","payload":{"session_id":"s"}}"#) == nil)
+        #expect(HookEventParser.parse(line: #"{"ts":1,"event":"SubagentStart","payload":{"session_id":"s"}}"#) == nil)
     }
 
     /// `reason` is dropped too (Ruling R6): on a `PermissionRequest` it may quote commands or paths.

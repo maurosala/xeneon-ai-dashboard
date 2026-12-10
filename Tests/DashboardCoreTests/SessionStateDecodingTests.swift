@@ -32,13 +32,21 @@ struct SessionStateDecodingTests {
     @Test func everyStateRoundTrips() throws {
         let states: [SessionState] = [
             .waiting(.permission, since: t0), .waiting(.question, since: t0), .waiting(.sandbox, since: t0),
-            .waiting(.dialog, since: t0), .working(since: t0), .ready(since: t0), .idle(since: t0),
+            .waiting(.dialog, since: t0), .waiting(.plan, since: t0), .working(since: t0), .ready(since: t0), .idle(since: t0),
             .failed(since: t0), .unknown(since: t0),
         ]
         for state in states {
             let data = try JSONEncoder().encode(state)
             #expect(try JSONDecoder().decode(SessionState.self, from: data) == state)
         }
+    }
+
+    @Test func planWaitRoundTrips() throws {
+        let machine = SessionStateMachine.planWaiting(at: t0)
+        let decoded = try JSONDecoder().decode(SessionStateMachine.self, from: JSONEncoder().encode(machine))
+        #expect(decoded.snapshots(at: t0.addingTimeInterval(1)).first?.state == .waiting(.plan, since: t0))
+        let state = try JSONDecoder().decode(SessionState.self, from: Data(#"{"waiting":{"_0":"plan","since":5}}"#.utf8))
+        #expect(state == .waiting(.plan, since: Date(timeIntervalSinceReferenceDate: 5)))
     }
 
     @Test func unknownWaitReasonFailsToDecode() {
@@ -52,5 +60,13 @@ struct SessionStateDecodingTests {
         #expect(try decoder.decode(Provider.self, from: Data(#""codex""#.utf8)) == .codex)
         #expect(try decoder.decode(Provider.self, from: Data(#""antigravity""#.utf8)) == .antigravity)
         #expect(Provider.antigravity.rawValue == "antigravity")
+    }
+}
+
+private extension SessionStateMachine {
+    static func planWaiting(at date: Date) -> SessionStateMachine {
+        var machine = SessionStateMachine()
+        machine.apply(SessionEvent(provider: .claude, sessionId: "s", project: "p", timestamp: date, kind: .notification(.plan)))
+        return machine
     }
 }
