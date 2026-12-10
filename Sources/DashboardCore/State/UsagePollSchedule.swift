@@ -1,7 +1,8 @@
 import Foundation
 
 /// When to ask Anthropic for the limits: not without a valid credential, not again with a token that was rejected
-/// until Claude Code renews it, and slower after failures (doubling up to a cap, back to normal after a success).
+/// until it is renewed (by Claude Code or `ClaudeTokenRenewer`), and slower after failures (doubling up to a cap,
+/// back to normal after a success).
 /// A 429 with `Retry-After` waits that long instead, kept within [poll interval, cap].
 public struct UsagePollSchedule: Sendable {
     private var delay = AppConstants.usagePollInterval

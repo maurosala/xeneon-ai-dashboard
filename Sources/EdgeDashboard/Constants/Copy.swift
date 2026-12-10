@@ -29,6 +29,12 @@ enum Copy {
     static let settingsTitle = "Impostazioni"
     static let appearanceSection = "Aspetto"
     static let providersSection = "Provider"
+    static let anthropicSection = "Limiti Anthropic"
+    static let anthropicRenewalNote = """
+        Legge i limiti da \(AnthropicUsageKeys.host) con il login di Claude Code. Quando il token di Claude Code nel \
+        Portachiavi scade, la dashboard lo rinnova da \(ClaudeOAuthKeys.tokenHost), come fa Claude Code. Togli la \
+        spunta per non leggere i limiti e non rinnovare il token.
+        """
     /// Window mode picker (settings) and the menu section of the mode items.
     static let windowSetting = "Finestra"
     static let fullOpacity = "Opacità piena"

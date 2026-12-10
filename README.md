@@ -173,14 +173,15 @@ Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 
 - Tutto schermo (⌃⌘F), solo in Standard e Flottante
 - Schermi sempre accesi (attiva/sospende il blocco dello spegnimento schermo)
 - Aggiorna ora
-- Leggi limiti da Anthropic (attiva/disattiva la lettura dei limiti, vedi Privacy), con sotto lo stato della lettura:
+- Leggi limiti da Anthropic (attiva/disattiva la lettura dei limiti e il rinnovo del token di Claude Code, vedi Privacy), con sotto lo stato della lettura:
   - `aggiornati alle 09:05` (oppure `ieri alle 23:59`, `il 30/11 alle 14:07` se non e' di oggi);
   - `in attesa…` prima della prima lettura, `disattivati` con la spunta tolta;
   - `token di Claude Code non trovato`, `token scaduto` o `accesso rifiutato`: avvia `claude` per rinnovare il login;
+  - `accesso da rinnovare, esegui claude nel Terminale e accedi`: Anthropic ha rifiutato il rinnovo automatico del token (vedi Privacy);
   - `rete non disponibile, riprovo` (rete assente, server occupato o troppe richieste) e `risposta non riconosciuta`.
 
   Se una lettura fallisce dopo una riuscita compare una seconda riga, `Ultimo aggiornamento alle ...`, cosi' si vede quanto sono vecchi i limiti mostrati. Dopo il risveglio dal riposo l'app aspetta 5 secondi prima di leggere, e se la rete non e' ancora pronta riprova una volta dopo 30 secondi.
-- Impostazioni… (⌘,): aspetto, modalita' della finestra e provider mostrati (vedi Aspetto)
+- Impostazioni… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Aspetto) e limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato)
 - Esci
 
 Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra della dashboard o delle impostazioni e' in primo piano.
@@ -207,7 +208,7 @@ Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cam
 
 Tutto resta sul Mac, con tre eccezioni.
 
-**Anthropic.** Ogni 5 minuti l'app fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il tuo token. Il token viene letto dal Portachiavi (voce di Claude Code) a ogni richiesta, non viene mai salvato su disco, nei log o altrove, e non viene mai usato il refresh token. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta da `api.anthropic.com`; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare la lettura togli la spunta a "Leggi limiti da Anthropic" nel menu: da quel momento l'app non legge il Portachiavi e non fa richieste a Anthropic.
+**Anthropic.** L'app contatta solo due indirizzi di Anthropic, sempre in HTTPS: `api.anthropic.com` per i limiti e `platform.claude.com` per rinnovare il login. Ogni 5 minuti fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il token di Claude Code, letto dal Portachiavi a ogni richiesta. **Rinnovo del token:** quando il token di Claude Code e' scaduto, o scade entro 5 minuti, e serve per leggere i limiti, la dashboard lo rinnova da sola come fa Claude Code: rilegge la voce del Portachiavi (se nel frattempo `claude` l'ha gia' rinnovata usa quella), invia il refresh token con una richiesta POST a `platform.claude.com`, riscrive nella voce "Claude Code-credentials" solo il nuovo token, il nuovo refresh token e la nuova scadenza (tutto il resto resta com'e') con `security -i`, e usa il nuovo token solo dopo averlo riletto dal Portachiavi. Un rinnovo alla volta; dopo un errore riprova non prima di 15 minuti (subito dopo il risveglio dal riposo); se Anthropic rifiuta il rinnovo il menu dice `accesso da rinnovare, esegui claude nel Terminale e accedi` e l'app non riprova finche' la voce non cambia. In caso di errore non scrive mai nel Portachiavi. Token e refresh token stanno solo nella voce del Portachiavi: mai in file, log, argomenti o variabili d'ambiente dei processi; a `security` arrivano solo sullo standard input. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta dall'indirizzo chiamato; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare lettura e rinnovo togli la spunta a "Leggi limiti da Anthropic" nel menu o nelle Impostazioni: da quel momento l'app non legge il Portachiavi, non rinnova il token e non fa richieste ad Anthropic.
 
 **OpenAI (Codex).** Per leggere le quote di Codex l'app avvia un proprio `codex app-server`, che contatta OpenAI con l'accesso gia' fatto in Codex: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. L'app non legge ne' salva le credenziali di Codex, non chiede mai di rinnovarle e usa solo la lettura dell'account e dei limiti (mai sessioni o richieste al modello). Se Codex non e' installato non parte nulla.
 

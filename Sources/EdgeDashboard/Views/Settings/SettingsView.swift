@@ -1,8 +1,8 @@
 import SwiftUI
 import DashboardCore
 
-/// The settings window (spec "Pannello Impostazioni"): the dashboard appearance, the window mode and the providers
-/// shown. Changes apply at once. `onWindow` receives the settings window, so the controller can bring it to the front.
+/// The settings window (spec "Pannello Impostazioni"): the dashboard appearance, the window mode, the providers
+/// shown and the Anthropic limits (the menu's toggle, with what it allows). Changes apply at once. `onWindow` receives the settings window, so the controller can bring it to the front.
 struct SettingsView: View {
     let controller: AppController
     let onWindow: @MainActor (NSWindow) -> Void
@@ -17,6 +17,12 @@ struct SettingsView: View {
             }
             Section(Copy.providersSection) {
                 ProviderVisibilityToggles(store: controller.preferences)
+            }
+            Section(Copy.anthropicSection) {
+                Toggle(Copy.anthropicLimitsToggle, isOn: Bindable(controller.usagePoller).isEnabled)
+                Text(Copy.anthropicRenewalNote)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
