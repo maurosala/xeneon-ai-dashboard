@@ -9,6 +9,11 @@ public enum ClaudeIntegrationKeys {
     public static let installSubcommand = "install"
     public static let uninstallSubcommand = "uninstall"
 
+    // Guard around every command written into settings.json / hooks.json (run through `/bin/sh -c`):
+    // `[ -x <bin> ] || exit 0; exec <bin> <arguments>`, a silent success once the binary is gone.
+    static let commandGuardOpening = "[ -x"
+    static let commandGuardClosing = "] || exit 0; exec"
+
     // Lines appended to hook-events.jsonl
     static let lineTimestamp = "ts"
     static let lineEvent = "event"

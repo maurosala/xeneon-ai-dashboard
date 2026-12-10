@@ -21,6 +21,12 @@ struct ClaudeSettingsPatcherTests {
         ]
     }
 
+    /// The guarded form we write: a no-op once the binary is gone.
+    private func guarded(_ binary: String, _ arguments: String) -> String {
+        let quoted = ShellSyntax.quoted(binary)
+        return "[ -x \(quoted) ] || exit 0; exec \(quoted) \(arguments)"
+    }
+
     private func equal(_ a: Any?, _ b: Any?) -> Bool {
         guard let a = a as? NSObject, let b = b as? NSObject else { return a == nil && b == nil }
         return a.isEqual(b)
@@ -34,18 +40,18 @@ struct ClaudeSettingsPatcherTests {
     @Test func installAddsHooksWithoutTouchingExisting() throws {
         let patched = ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)
         for event in events {
-            #expect(commands(patched, event).contains("'\(bin)' hook \(event)"), "\(event)")
+            #expect(commands(patched, event).contains(guarded(bin, "hook \(event)")), "\(event)")
         }
         let preToolUse = try #require((patched["hooks"] as? [String: Any])?["PreToolUse"] as? [[String: Any]])
         #expect(preToolUse.count == 2)
         #expect(equal(preToolUse[0], foreignPreToolUse))
         let ours = try #require(preToolUse[1]["hooks"] as? [[String: Any]])
-        #expect(equal(ours, [["type": "command", "command": "'\(bin)' hook PreToolUse", "timeout": 5]]))
+        #expect(equal(ours, [["type": "command", "command": guarded(bin, "hook PreToolUse"), "timeout": 5]]))
         #expect(equal(patched["model"], "opus"))
         #expect(equal(patched["permissions"], initial["permissions"]))
         let statusLine = try #require(patched["statusLine"] as? [String: Any])
         #expect(statusLine["type"] as? String == "command")
-        #expect(statusLine["command"] as? String == "'\(bin)' statusline")
+        #expect(statusLine["command"] as? String == guarded(bin, "statusline"))
         #expect(statusLine["padding"] as? Int == 0)
         #expect(ClaudeSettingsPatcher.isWrapperStatusLine(patched["statusLine"]))
         #expect(!ClaudeSettingsPatcher.isWrapperStatusLine(initial["statusLine"]))
@@ -84,7 +90,7 @@ struct ClaudeSettingsPatcherTests {
         let mixed: [String: Any] = ["hooks": ["Stop": [[
             "hooks": [
                 ["type": "command", "command": "say done"],
-                ["type": "command", "command": "'\(bin)' hook Stop", "timeout": 5],
+                ["type": "command", "command": guarded(bin, "hook Stop"), "timeout": 5],
             ],
         ]]]]
         let restored = ClaudeSettingsPatcher.uninstall(from: mixed, originalStatusLine: nil)
@@ -94,7 +100,8 @@ struct ClaudeSettingsPatcherTests {
     @Test func quotesBinaryPathForTheShell() {
         let odd = "/tmp/it's here/edge-dashboard-hook"
         let patched = ClaudeSettingsPatcher.install(into: [:], hookBinary: odd)
-        #expect(commands(patched, "Stop") == [#"'/tmp/it'\''s here/edge-dashboard-hook' hook Stop"#])
+        let quoted = #"'/tmp/it'\''s here/edge-dashboard-hook'"#
+        #expect(commands(patched, "Stop") == ["[ -x \(quoted) ] || exit 0; exec \(quoted) hook Stop"])
     }
 
     // MARK: path-independent recognition (fix C1)
@@ -123,11 +130,11 @@ struct ClaudeSettingsPatcherTests {
         let fromB = ClaudeSettingsPatcher.install(into: fromA, hookBinary: bin)
         for event in events {
             let ours = commands(fromB, event).filter(ClaudeSettingsPatcher.isDashboardCommand)
-            #expect(ours == ["'\(bin)' hook \(event)"], "\(event)")
+            #expect(ours == [guarded(bin, "hook \(event)")], "\(event)")
         }
         #expect(commands(fromB, "PreToolUse").first == "/usr/local/bin/guard.sh")
         let statusLine = try #require(fromB["statusLine"] as? [String: Any])
-        #expect(statusLine["command"] as? String == "'\(bin)' statusline")
+        #expect(statusLine["command"] as? String == guarded(bin, "statusline"))
         #expect(statusLine["padding"] as? Int == 0)
         #expect(equal(fromB, ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)))
     }
@@ -142,6 +149,71 @@ struct ClaudeSettingsPatcherTests {
         let patched = ClaudeSettingsPatcher.install(into: ["model": "opus"], hookBinary: bin)
         let staleOriginal: [String: Any] = ["type": "command", "command": "'\(otherBin)' statusline"]
         let restored = ClaudeSettingsPatcher.uninstall(from: patched, originalStatusLine: staleOriginal)
+        #expect(restored["statusLine"] == nil)
+    }
+
+    // MARK: guarded commands (no-ops once the binary is gone) and the legacy unguarded form
+
+    /// The settings an older version left: the same entries, written without the guard.
+    private func legacyInstall(into settings: [String: Any], hookBinary: String) -> [String: Any] {
+        var result = settings
+        var hooks = settings["hooks"] as? [String: Any] ?? [:]
+        for event in events {
+            let entry: [String: Any] = ["type": "command", "command": "'\(hookBinary)' hook \(event)", "timeout": 5]
+            hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [entry]]]
+        }
+        result["hooks"] = hooks
+        result["statusLine"] = ["type": "command", "command": "'\(hookBinary)' statusline", "padding": 0]
+        return result
+    }
+
+    @Test func recognisesGuardedCommandsRegardlessOfPath() {
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "statusline")))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded(otherBin, "hook Stop")))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/tmp/it's here/edge-dashboard-hook", "hook codex Stop")))
+        #expect(ClaudeSettingsPatcher.isDashboardCommand(guarded("/opt/bin/edge-dashboard-hook", "hook claude PreToolUse")))
+    }
+
+    @Test func neverMistakesAForeignGuardedCommandForOurs() {
+        let foreign = "/usr/local/bin/other-tool"
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(foreign, "hook Stop")))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded("/usr/local/bin/my-edge-dashboard-hook", "statusline")))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "install")))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand(guarded(bin, "")))
+        // The guard checks one binary and runs another: not a command we ever write.
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("[ -x '\(bin)' ] || exit 0; exec '\(foreign)' hook Stop"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("[ -x '\(foreign)' ] || exit 0; exec '\(bin)' hook Stop"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("[ -x '\(bin)' ] && say done"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("[ -x '\(bin)' ] || exit 0; echo '\(bin)' hook Stop"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("say done"))
+        #expect(!ClaudeSettingsPatcher.isDashboardCommand("[ -x"))
+    }
+
+    @Test func installReplacesLegacyUnguardedEntries() throws {
+        let legacy = legacyInstall(into: initial, hookBinary: bin)
+        let migrated = ClaudeSettingsPatcher.install(into: legacy, hookBinary: bin)
+        for event in events {
+            let ours = commands(migrated, event).filter(ClaudeSettingsPatcher.isDashboardCommand)
+            #expect(ours == [guarded(bin, "hook \(event)")], "\(event)")
+        }
+        #expect(commands(migrated, "PreToolUse").first == "/usr/local/bin/guard.sh")
+        let statusLine = try #require(migrated["statusLine"] as? [String: Any])
+        #expect(statusLine["command"] as? String == guarded(bin, "statusline"))
+        #expect(equal(migrated, ClaudeSettingsPatcher.install(into: initial, hookBinary: bin)))
+    }
+
+    @Test func uninstallRemovesLegacyAndGuardedEntries() {
+        let legacy = legacyInstall(into: initial, hookBinary: otherBin)
+        let both = ClaudeSettingsPatcher.install(into: legacy, hookBinary: bin)
+        #expect(ClaudeSettingsPatcher.isWrapperStatusLine(legacy["statusLine"]))
+        #expect(equal(ClaudeSettingsPatcher.uninstall(from: legacy, originalStatusLine: originalStatusLine), initial))
+        #expect(equal(ClaudeSettingsPatcher.uninstall(from: both, originalStatusLine: originalStatusLine), initial))
+    }
+
+    @Test func uninstallNeverRestoresAGuardedWrapperAsOriginal() {
+        let legacy = legacyInstall(into: ["model": "opus"], hookBinary: bin)
+        let staleOriginal: [String: Any] = ["type": "command", "command": guarded(otherBin, "statusline")]
+        let restored = ClaudeSettingsPatcher.uninstall(from: legacy, originalStatusLine: staleOriginal)
         #expect(restored["statusLine"] == nil)
     }
 }

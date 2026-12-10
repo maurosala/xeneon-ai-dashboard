@@ -62,7 +62,7 @@ Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applicat
 
 Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
 
-Disinstallare: **prima** `edge-dashboard-hook teardown`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log.
+Disinstallare: **prima** `edge-dashboard-hook teardown`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code e Codex continuano a funzionare: gli hook non fanno nulla, ma la status line resta vuota invece di tornare alla tua.
 
 Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.edge-dashboard`) e si contenderebbero l'avvio.
 
@@ -105,7 +105,7 @@ scripts/uninstall.sh
 
 Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex (con `edge-dashboard-hook teardown --only codex`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se il teardown di Codex non riesce lo script avvisa e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
 
-**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e `hooks.json` di Codex puntano al binario dentro l'app. Senza l'app la status line originale non viene piu' mostrata e Codex lancia un binario che non esiste a ogni evento, finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario).
+**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e `hooks.json` di Codex puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `edge-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
 
 La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
 
@@ -124,7 +124,7 @@ edge-dashboard-hook teardown [--only claude|codex] [--dry-run] [--yes]
 
 Prima della prima modifica il file viene copiato una sola volta in `<file>.edge-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
 
-In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
+In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. Se l'app viene rimossa i comandi non fanno nulla (escono con codice 0, senza output). `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
 
 Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninstall` (descritte sotto), ma mostrando prima il diff.
 
@@ -134,6 +134,7 @@ In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashb
 
 - aggiunge un hook per ciascuno di questi eventi: `UserPromptSubmit`, `PreToolUse`, `Notification`, `Stop`, `SessionStart`, `SessionEnd` (comando `edge-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0);
 - incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
+- i comandi sono protetti: se l'app viene rimossa senza disinstallare non fanno nulla (escono con codice 0, senza output) e Claude Code continua a funzionare, con la status line vuota;
 - non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.
 
 `~/.codex/config.toml` non viene toccato e `~/.codex/hooks.json` cambia solo con `setup` / `teardown` (anche quello lanciato da `scripts/uninstall.sh`); `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.

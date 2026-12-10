@@ -11,6 +11,12 @@ struct CodexHooksPatcherTests {
     private let foreignStop: [String: Any] = ["hooks": [["type": "command", "command": "say done"]]]
     private var foreign: [String: Any] { ["description": "mine", "hooks": ["Stop": [foreignStop]]] }
 
+    /// The guarded form we write: a no-op once the binary is gone.
+    private func guarded(_ binary: String, _ event: String) -> String {
+        let quoted = ShellSyntax.quoted(binary)
+        return "[ -x \(quoted) ] || exit 0; exec \(quoted) hook codex \(event)"
+    }
+
     private func equal(_ a: Any?, _ b: Any?) -> Bool {
         guard let a = a as? NSObject, let b = b as? NSObject else { return a == nil && b == nil }
         return a.isEqual(b)
@@ -35,7 +41,7 @@ struct CodexHooksPatcherTests {
             let isSessionEnd = event == "SessionEnd"
             let isCapped = isSessionEnd || event == "Interrupt"  // Codex clamps these two to 3 s
             let expected: [String: Any] = [
-                "type": "command", "command": "'\(bin)' hook codex \(event)",
+                "type": "command", "command": guarded(bin, event),
                 "async": !isSessionEnd, "timeout": isCapped ? 3 : 5,
             ]
             #expect(equal(handlers(patched, event), [expected]), "\(event)")
@@ -54,7 +60,7 @@ struct CodexHooksPatcherTests {
         let stop = groups(patched, "Stop")
         #expect(stop.count == 2)
         #expect(equal(stop.first, foreignStop))
-        #expect(handlers(patched, "Stop").last?["command"] as? String == "'\(bin)' hook codex Stop")
+        #expect(handlers(patched, "Stop").last?["command"] as? String == guarded(bin, "Stop"))
     }
 
     @Test func staleBinaryPathIsReplaced() {
@@ -63,7 +69,7 @@ struct CodexHooksPatcherTests {
         for event in events {
             let commands = handlers(patched, event).compactMap { $0["command"] as? String }
             #expect(!commands.contains { $0.contains("/old place/") }, "\(event)")
-            #expect(commands.filter { $0 == "'\(bin)' hook codex \(event)" }.count == 1, "\(event)")
+            #expect(commands.filter { $0 == guarded(bin, event) }.count == 1, "\(event)")
         }
         #expect(equal(groups(patched, "Stop").first, foreignStop))
     }
@@ -82,9 +88,47 @@ struct CodexHooksPatcherTests {
     @Test func uninstallKeepsForeignEntryInsideAMixedGroup() {
         let mixed: [String: Any] = ["hooks": ["Stop": [["hooks": [
             ["type": "command", "command": "say done"],
-            ["type": "command", "command": "'\(bin)' hook codex Stop"],
+            ["type": "command", "command": guarded(bin, "Stop")],
         ]]]]]
         let restored = CodexHooksPatcher.uninstall(from: mixed)
         #expect(equal(handlers(restored, "Stop"), [["type": "command", "command": "say done"]]))
+    }
+
+    // MARK: legacy unguarded entries
+
+    /// The hooks.json an older version left: the same handlers, written without the guard.
+    private func legacyInstall(into config: [String: Any], hookBinary: String) -> [String: Any] {
+        var result = config
+        var hooks = config["hooks"] as? [String: Any] ?? [:]
+        for event in events {
+            let handler: [String: Any] = ["type": "command", "command": "'\(hookBinary)' hook codex \(event)", "async": true, "timeout": 5]
+            hooks[event] = (hooks[event] as? [Any] ?? []) + [["hooks": [handler]]]
+        }
+        result["hooks"] = hooks
+        return result
+    }
+
+    @Test func installReplacesLegacyUnguardedEntries() {
+        let legacy = legacyInstall(into: foreign, hookBinary: bin)
+        let migrated = CodexHooksPatcher.install(into: legacy, hookBinary: bin)
+        for event in events {
+            let commands = handlers(migrated, event).compactMap { $0["command"] as? String }
+            #expect(!commands.contains("'\(bin)' hook codex \(event)"), "\(event)")
+            #expect(commands.filter { $0 == guarded(bin, event) }.count == 1, "\(event)")
+        }
+        #expect(equal(migrated, CodexHooksPatcher.install(into: foreign, hookBinary: bin)))
+    }
+
+    @Test func uninstallRemovesLegacyAndGuardedEntries() {
+        let legacy = legacyInstall(into: foreign, hookBinary: "/old place/edge-dashboard-hook")
+        let both = CodexHooksPatcher.install(into: legacy, hookBinary: bin)
+        #expect(equal(CodexHooksPatcher.uninstall(from: legacy), foreign))
+        #expect(equal(CodexHooksPatcher.uninstall(from: both), foreign))
+    }
+
+    @Test func uninstallKeepsAForeignGuardedCommand() {
+        let lookalike = "[ -x '/usr/local/bin/other-tool' ] || exit 0; exec '/usr/local/bin/other-tool' hook codex Stop"
+        let config: [String: Any] = ["hooks": ["Stop": [["hooks": [["type": "command", "command": lookalike]]]]]]
+        #expect(equal(CodexHooksPatcher.uninstall(from: config), config))
     }
 }

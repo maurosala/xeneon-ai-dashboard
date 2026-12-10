@@ -42,8 +42,10 @@ public enum CodexHooksPatcher {
     }
 
     static func hookCommand(hookBinary: String, event: CodexHookEvent) -> String {
-        [ShellSyntax.quoted(hookBinary), ClaudeIntegrationKeys.hookSubcommand, HookRelayKeys.codexArgument, event.rawValue]
-            .joined(separator: " ")
+        DashboardCommandLine.guarded(
+            hookBinary: hookBinary,
+            arguments: [ClaudeIntegrationKeys.hookSubcommand, HookRelayKeys.codexArgument, event.rawValue]
+        )
     }
 
     /// Async with a short timeout, so a slow dashboard never holds Codex up; `SessionEnd` runs in line. Events

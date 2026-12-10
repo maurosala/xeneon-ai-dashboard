@@ -71,7 +71,8 @@ cask "edge-dashboard" do
     Mostra le modifiche a ~/.claude/settings.json e ~/.codex/hooks.json e chiede conferma prima di scriverle.
     Poi apri Codex ed esegui /hooks per approvare i suoi hook.
 
-    Prima di disinstallare togli gli hook, altrimenti Claude Code e Codex puntano a un binario che non esiste piu':
+    Prima di disinstallare togli gli hook e ripristina la tua status line (senza teardown gli hook
+    non fanno nulla, ma la status line di Claude Code resta vuota):
       edge-dashboard-hook teardown
       brew uninstall --cask edge-dashboard
   EOS

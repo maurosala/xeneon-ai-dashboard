@@ -8,7 +8,6 @@ import Foundation
 public enum ClaudeSettingsPatcher {
     private typealias K = ClaudeIntegrationKeys
     private typealias Object = [String: Any]
-    private static let dashboardSubcommands: Set<String> = [K.hookSubcommand, K.statusLineSubcommand]
 
     /// Removes our entries from other locations, appends one hook group per `ClaudeHookEvent` (unless the
     /// exact command is already there) and points `statusLine` at the wrapper. Save the original `statusLine`
@@ -53,21 +52,18 @@ public enum ClaudeSettingsPatcher {
         return isDashboardCommand(command)
     }
 
-    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, quoted or not: `hook <Event>`,
-    /// `hook claude <Event>` and `hook codex <Event>` alike.
+    /// True for `<any path>/edge-dashboard-hook hook|statusline …`, guarded or in the legacy unguarded form, quoted
+    /// or not: `hook <Event>`, `hook claude <Event>` and `hook codex <Event>` alike (`DashboardCommandLine`).
     public static func isDashboardCommand(_ command: String) -> Bool {
-        let words = ShellSyntax.leadingWords(of: command, count: 2)
-        guard words.count == 2 else { return false }
-        return URL(fileURLWithPath: words[0]).lastPathComponent == K.executableName
-            && dashboardSubcommands.contains(words[1])
+        DashboardCommandLine.isDashboardCommand(command)
     }
 
     static func hookCommand(hookBinary: String, event: ClaudeHookEvent) -> String {
-        [ShellSyntax.quoted(hookBinary), K.hookSubcommand, event.rawValue].joined(separator: " ")
+        DashboardCommandLine.guarded(hookBinary: hookBinary, arguments: [K.hookSubcommand, event.rawValue])
     }
 
     static func statusLineCommand(hookBinary: String) -> String {
-        [ShellSyntax.quoted(hookBinary), K.statusLineSubcommand].joined(separator: " ")
+        DashboardCommandLine.guarded(hookBinary: hookBinary, arguments: [K.statusLineSubcommand])
     }
 
     // MARK: - Helpers (shared with CodexHooksPatcher: hooks.json has the same event → groups → entries shape)

@@ -76,6 +76,12 @@ final class HookCommandTests {
         return copy.resolvingSymlinksInPath()
     }
 
+    /// The guarded command `setup` / `install` write: a no-op once the binary is gone.
+    private func guarded(_ binary: String, _ arguments: String) -> String {
+        let quoted = ShellSyntax.quoted(binary)
+        return "[ -x \(quoted) ] || exit 0; exec \(quoted) \(arguments)"
+    }
+
     private func object(at url: URL) throws -> NSDictionary {
         try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? NSDictionary)
     }
@@ -245,7 +251,7 @@ final class HookCommandTests {
         let installed = try object(at: settings)
         let statusLine = try #require(installed["statusLine"] as? [String: Any])
         let binary = try Self.binaryURL().resolvingSymlinksInPath().path
-        #expect(statusLine["command"] as? String == "'\(binary)' statusline")
+        #expect(statusLine["command"] as? String == guarded(binary, "statusline"))
 
         #expect(try run(["install"]).status == 0)
         #expect(try object(at: settings) == installed)
@@ -320,7 +326,7 @@ final class HookCommandTests {
         #expect(Set(hooks.keys) == Set(codexEvents))
         let binary = try Self.binaryURL().resolvingSymlinksInPath().path
         let stop = try #require((hooks["Stop"] as? [[String: Any]])?.first?["hooks"] as? [[String: Any]])
-        #expect(stop.first?["command"] as? String == "'\(binary)' hook codex Stop")
+        #expect(stop.first?["command"] as? String == guarded(binary, "hook codex Stop"))
 
         let again = try run(["setup", "--only", "codex", "--yes"])
         #expect(again.status == 0)
@@ -394,7 +400,7 @@ final class HookCommandTests {
         let installed = try object(at: settings)
         let text = String(decoding: try JSONSerialization.data(withJSONObject: installed), as: UTF8.self)
         #expect(!text.contains("A dir"))
-        #expect((installed["statusLine"] as? [String: Any])?["command"] as? String == "'\(pathB.path)' statusline")
+        #expect((installed["statusLine"] as? [String: Any])?["command"] as? String == guarded(pathB.path, "statusline"))
 
         #expect(try run(["uninstall"], executable: pathB).status == 0)
         #expect(try object(at: settings) == original as NSDictionary)
@@ -407,6 +413,55 @@ final class HookCommandTests {
         #expect(result.status == 0)
         #expect(result.stdout.isEmpty)
         #expect(Date().timeIntervalSince(start) < 1.5)
+    }
+
+    @Test func statuslineRefusesGuardedWrapperOriginal() throws {
+        try saveOriginalStatusLine(command: guarded(try Self.binaryURL().path, "statusline"))
+        let start = Date()
+        let result = try run(["statusline"], stdin: try fixture("statusline-input"))
+        #expect(result.status == 0)
+        #expect(result.stdout.isEmpty)
+        #expect(Date().timeIntervalSince(start) < 1.5)
+    }
+
+    /// Files written by an older version, with unguarded commands: `setup` rewrites them guarded, `teardown` removes them.
+    @Test func setupMigratesLegacyUnguardedCommandsAndTeardownRemovesThem() throws {
+        let binary = try Self.binaryURL().resolvingSymlinksInPath().path
+        let legacySettings: [String: Any] = [
+            "hooks": ["Stop": [["hooks": [
+                ["type": "command", "command": "say done"],
+                ["type": "command", "command": "'\(binary)' hook Stop", "timeout": 5],
+            ]]]],
+            "statusLine": ["type": "command", "command": "'\(binary)' statusline"],
+        ]
+        try JSONSerialization.data(withJSONObject: legacySettings).write(to: settings)
+        try saveOriginalStatusLine(command: "~/.claude/statusline.sh")
+        try FileManager.default.createDirectory(at: codexHooks.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let legacyCodex: [String: Any] = ["hooks": ["Stop": [["hooks": [
+            ["type": "command", "command": "'\(binary)' hook codex Stop", "async": true, "timeout": 5],
+        ]]]]]
+        try JSONSerialization.data(withJSONObject: legacyCodex).write(to: codexHooks)
+
+        #expect(try run(["setup", "--yes"]).status == 0)
+        let claude = try object(at: settings)
+        #expect((claude["statusLine"] as? [String: Any])?["command"] as? String == guarded(binary, "statusline"))
+        let stop = try #require((claude["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]])
+        let stopCommands = stop.flatMap { ($0["hooks"] as? [[String: Any]] ?? []).compactMap { $0["command"] as? String } }
+        #expect(stopCommands == ["say done", guarded(binary, "hook Stop")])
+        let codex = try #require(try object(at: codexHooks)["hooks"] as? [String: Any])
+        let codexStop = try #require(codex["Stop"] as? [[String: Any]])
+        let codexCommands = codexStop.flatMap { ($0["hooks"] as? [[String: Any]] ?? []).compactMap { $0["command"] as? String } }
+        #expect(codexCommands == [guarded(binary, "hook codex Stop")])
+        #expect(try object(at: dataDir.appendingPathComponent("original-statusline.json"))["command"] as? String
+            == "~/.claude/statusline.sh")
+
+        #expect(try run(["teardown", "--yes"]).status == 0)
+        let restored = try object(at: settings)
+        #expect((restored["statusLine"] as? [String: Any])?["command"] as? String == "~/.claude/statusline.sh")
+        let restoredStop = (restored["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]] ?? []
+        #expect(restoredStop.flatMap { ($0["hooks"] as? [[String: Any]] ?? []).compactMap { $0["command"] as? String } }
+            == ["say done"])
+        #expect(!FileManager.default.fileExists(atPath: codexHooks.path))
     }
 
     @Test func statuslineStopsNestedRelayViaEnvironmentMarker() throws {
