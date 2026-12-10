@@ -819,9 +819,12 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
             askLine("PreToolUse", session: "s1", at: asked),
             hookLine("StopFailure", session: "s2", at: asked),
         ])
+        // An unreadable saved state makes the engine log a line, so the capture below is known to work.
+        try Data("not json".utf8).write(to: box.paths.sessionState)
+        let logged = Mutex<[String]>([])
         let engine = DashboardEngine(
             paths: box.paths, store: try UsageStore(databaseURL: box.paths.database),
-            calendar: Calendar(identifier: .gregorian), log: { _ in }
+            calendar: Calendar(identifier: .gregorian), log: { line in logged.withLock { $0.append(line) } }
         )
         let loud = [RequestQuestion(header: marker, question: marker, options: [marker, marker], multiSelect: true)]
         _ = try await engine.refresh(now: now)
@@ -843,5 +846,9 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(scanned >= 3)
         #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
         #expect(FileManager.default.fileExists(atPath: box.paths.claudeAgentsState.path))
+
+        let lines = logged.withLock { $0 }
+        #expect(!lines.isEmpty)
+        #expect(lines.allSatisfy { !$0.contains(marker) }, "the engine log holds request text")
     }
 }

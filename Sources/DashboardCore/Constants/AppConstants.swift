@@ -102,6 +102,10 @@ public enum AppConstants {
     public static let unixSocketPathLimit = 103
     /// Owner read and write only.
     static let requestSocketPermissions: mode_t = 0o600
+    /// The data dir that holds the socket: owner only (`RequestSocketDirectory`).
+    static let requestSocketDirectoryPermissions: mode_t = 0o700
+    /// The permission bits of `st_mode` (owner, group, other).
+    static let permissionBits: mode_t = 0o777
     /// A refusing socket file is probed this many times before it counts as stale: a live listener with a full
     /// backlog, or one that has bound but not yet called `listen`, refuses for a moment too.
     static let requestSocketProbeAttempts = 3

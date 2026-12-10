@@ -6,5 +6,7 @@ enum SocketOperation {
     static let listen = "listen"
     static let connect = "connect"
     static let lstat = "lstat"
+    static let stat = "stat"
+    static let mkdir = "mkdir"
     static let unlink = "unlink"
 }
