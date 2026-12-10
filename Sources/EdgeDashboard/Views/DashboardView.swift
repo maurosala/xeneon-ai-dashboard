@@ -19,7 +19,7 @@ struct DashboardView: View {
     /// Resolved by `DetailSelection` on `state`.
     var detail = DetailContent.statistics
     var detailMode = DetailMode.follow
-    /// The user's last choice of what to see (`DashboardViewModel.attention`); `nil`: no request is unseen.
+    /// The requests on screen at the user's last choice (`DashboardViewModel.attention`); `nil`: no request is unseen.
     var attention: RequestAttention?
     var isImporting = false
     /// Opacity of the HUD base fill (below 1 with the translucent background); grid, scan and content stay full.
@@ -100,7 +100,7 @@ struct DashboardView: View {
 
     /// The requests the user has not seen, flagged only in MANUAL or with the detail off screen
     /// (`RequestAttention.isActive`). A session counts as seen only while the detail shows it on screen, so with the
-    /// medium / narrow detail closed every request that arrived since the last choice stays unseen.
+    /// medium / narrow detail closed every request not on screen at the last choice stays unseen.
     private func unseenRequests(mode: LayoutMode) -> Set<SessionSnapshot.ID> {
         let isDetailVisible = isDetailShown(mode: mode)
         guard let attention, RequestAttention.isActive(mode: detailMode, isDetailVisible: isDetailVisible) else {

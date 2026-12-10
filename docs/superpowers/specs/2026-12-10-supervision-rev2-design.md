@@ -114,8 +114,8 @@ Funzione pura che classifica ogni sessione visibile:
   La sessione mostrata non cambia mai da sola. Il marcatore si toglie quando la sessione viene mostrata o quando esce da P0.
 
   *Scelta mia:*
-  - è "nuova" una richiesta il cui `since` è successivo all'ultimo momento in cui l'utente ha scelto cosa vedere (tocco su una riga, pulsante, ritorno ad AUTO). Le richieste già in attesa in quel momento non sono nuove: l'utente le aveva davanti;
-  - con la preferenza spenta vale la stessa regola, contando anche l'avvio dell'app come momento di scelta. Una richiesta resta evidenziata finché non viene vista o risolta: è voluto, perché richiede attenzione;
+  - a ogni scelta di cosa vedere (tocco su una riga, pulsante, ritorno ad AUTO) si registra l'insieme delle richieste P0 visibili in quel momento (sessione e inizio dell'attesa). È "nuova" una richiesta P0, non mostrata, che non è in quell'insieme: l'utente aveva davanti solo quelle. Decide l'insieme, non l'ora: una richiesta iniziata appena prima della scelta ma comparsa sullo schermo dopo resta nuova. Una nuova attesa della stessa sessione è una richiesta nuova;
+  - all'avvio dell'app lo stato non è ancora caricato, quindi le richieste iniziate prima dell'avvio contano come viste; con la preferenza spenta vale la stessa regola. Una richiesta resta evidenziata finché non viene vista o risolta: è voluto, perché richiede attenzione;
   - il pulsante mostra la più vecchia tra le richieste, nuove e non nuove, e azzera le evidenze.
 - **`SHOW MOST URGENT` senza P0 né P1** (*scelta mia*): sceglie come AUTO (P2, poi P3), altrimenti il riepilogo. È sempre attivo.
 - **Medium e narrow** (*scelta mia*): l'indicatore AUTO e il pulsante stanno nell'header del dettaglio, che lì è un overlay. Chiudere l'overlay riporta ad AUTO, come oggi. Il contatore della barra in alto con l'evidenza ambra è l'unico segnale che resta visibile a dettaglio chiuso.
@@ -175,9 +175,11 @@ Funzione pura che classifica ogni sessione visibile:
   - nessuna anteprima.
 - **Errore (P1):** tipo di errore (`StopFailureKind`), ora, `OPEN SESSION`.
 - **Nessuna candidata: riepilogo `SYSTEM OPERATIONAL`.** Sostituisce il ripiego attuale su `.statistics` in AUTO e mostra:
-  - conteggi al lavoro, pronte, inattive;
+  - conteggi al lavoro, pronte, inattive (lo stesso numero di "Inactive and ended (N)" nell'elenco, sessioni terminate comprese);
   - errori di collegamento delle integrazioni (`IntegrationStatus`), oppure "All sources connected";
-  - gli ultimi 5 eventi.
+  - gli ultimi 5 cambi di stato (senza i cambi di strumento, che restano nel `RECENT ACTIVITY` della sessione).
+
+  Se ci sono richieste o errori recenti (MANUAL, oppure supervisione spenta), il titolo diventa `ATTENTION REQUIRED` in ambra e i conteggi iniziano con `N NEEDS YOU` (ambra) e `N ERRORS` (corallo).
 
   Le statistiche restano raggiungibili dal pulsante STATISTICS.
 
@@ -251,6 +253,6 @@ Restano decisioni di chi implementa, purché coerenti con lo stile HUD:
 - Occupazione del contesto: nessuna fonte.
 - Anteprima della risposta: esclusa per privacy.
 - Fonte degli eventi Codex da app-server e di `claude agents`: la granularità dipende dal polling, quindi un evento può arrivare in ritardo fino all'intervallo di lettura.
-- La ricostruzione all'avvio parte da una macchina a stati vuota. Per questo, per una sessione iniziata prima della finestra letta può aggiungere una prima riga, per esempio "Working", che dal vivo non sarebbe comparsa. È un'approssimazione accettata e riguarda solo eventi a bassa attenzione.
+- La ricostruzione all'avvio parte da una macchina a stati vuota. Per questo, per una sessione iniziata prima della finestra letta può aggiungere una prima riga, per esempio "Working", che dal vivo non sarebbe comparsa. È un'approssimazione accettata e riguarda solo eventi a bassa o media attenzione.
 - Per le sessioni note agli hook, da `claude agents` si registra solo la fine del processo. Interruzioni e ripartenze viste soltanto da `claude agents` non compaiono nello stream, per evitare righe doppie o con lo stato sbagliato.
 - Dopo un riavvio, lo stream ha cronologia solo per gli eventi hook: le sessioni che arrivano solo da app-server o da `claude agents` ripartono dal primo cambio osservato.

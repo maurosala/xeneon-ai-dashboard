@@ -2,9 +2,11 @@ import SwiftUI
 import DashboardCore
 
 /// "— SYSTEM OPERATIONAL" over "◆ 2 WORKING  ◆ 1 READY  ◇ 3 INACTIVE" (design §4, `SystemOverview`): the detail when
-/// nothing needs attention, or with supervision off. The counts have their own line, as a session's state does, so
-/// a narrow panel never drops the title. Then the sources (each integration problem in the quota card's words, or
-/// "All sources connected"), this Mac's tokens of today and the latest events, whose rows pin their session on tap.
+/// it follows no session (nothing to supervise, supervision off). While a request or a recent error waits the title
+/// is "ATTENTION REQUIRED" in amber and "◆ 1 NEEDS YOU  ◆ 1 ERROR" come first. The counts have their own line, as a
+/// session's state does, so a narrow panel never drops the title. Then the sources (each integration problem in the
+/// quota card's words, or "All sources connected"), this Mac's tokens of today and the latest state changes, whose
+/// rows pin their session on tap.
 /// The statistics stay one STATISTICS press away. Everything comes from the projected state: a hidden provider is in
 /// none of it.
 struct OverviewDetail: View {
@@ -16,7 +18,11 @@ struct OverviewDetail: View {
     var body: some View {
         let overview = SystemOverview.make(state, now: now)
         VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
-            SectionLabel(Copy.systemOperational, scale: scale)
+            if overview.needsAttention {
+                SectionLabel(Copy.attentionRequired, tone: .hot, scale: scale)
+            } else {
+                SectionLabel(Copy.systemOperational, scale: scale)
+            }
             OverviewCounts(overview: overview, scale: scale)
             ZoneScroll {
                 VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
@@ -52,8 +58,8 @@ struct OverviewDetail: View {
     }
 }
 
-/// "◆ 2 WORKING  ◆ 1 READY  ◇ 3 INACTIVE", each count in its state's colour, on one line or one per line when the
-/// panel is narrow.
+/// "◆ 1 NEEDS YOU  ◆ 1 ERROR  ◆ 2 WORKING  ◆ 1 READY  ◇ 3 INACTIVE", each count in its state's colour, on one line
+/// or one per line when the panel is narrow. Requests and errors only when there are some.
 private struct OverviewCounts: View {
     let overview: SystemOverview
     let scale: CGFloat
@@ -67,6 +73,8 @@ private struct OverviewCounts: View {
 
     @ViewBuilder
     private var counts: some View {
+        if overview.requests > 0 { count(.awaitingApproval, Copy.needsYouCount(overview.requests)) }
+        if overview.errors > 0 { count(.failed, Copy.sessionCount(SessionCount(.failed, overview.errors))) }
         count(.working, Copy.sessionCount(SessionCount(.working, overview.working)))
         count(.ready, Copy.sessionCount(SessionCount(.ready, overview.ready)))
         count(.idle, Copy.inactiveCount(overview.inactive))

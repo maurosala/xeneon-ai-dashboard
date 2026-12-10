@@ -106,7 +106,7 @@ private struct DetailHeaderBar: View {
         case .auto:
             Text(Copy.autoSupervising)
                 .hudMono(
-                    Theme.Detail.followFont, tracking: Theme.Detail.followTracking, scale: scale,
+                    Theme.Detail.supervisionFont, tracking: Theme.Detail.supervisionTracking, scale: scale,
                     weight: increaseContrast ? Theme.Weight.highContrastLabel : .regular
                 )
                 .textCase(.uppercase)

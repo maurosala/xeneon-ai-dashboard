@@ -1026,6 +1026,23 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(ended.at == now.addingTimeInterval(2))
     }
 
+    /// A session only `claude agents` knows logs `ended` when its process goes away, at that time, once.
+    @Test func agentsOnlyDepartureLogsEndedOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.applyClaudeAgents(.success([agent("solo", .busy)]), now: now)
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(2))
+        _ = try await engine.applyClaudeAgents(.success([]), now: now.addingTimeInterval(4))
+        let state = try await engine.rebuild(now: now.addingTimeInterval(5))
+
+        #expect(state.activity.map(\.kind) == [.ended])
+        let ended = try #require(state.activity.first)
+        #expect(ended.source == .claudeAgents)
+        #expect(ended.sessionKey == "claude:solo")
+        #expect(ended.at == now.addingTimeInterval(2))
+    }
+
     /// A session the hooks saw end is not ended again, nor turned idle, by `claude agents` seeing its process go.
     @Test func hookEndedSessionNotEndedAgainByAgents() async throws {
         let box = try EngineSandbox()

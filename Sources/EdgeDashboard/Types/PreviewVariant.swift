@@ -14,8 +14,8 @@ struct PreviewVariant {
     var detailMode = DetailMode.follow
     /// The "Supervision" preference the snapshot runs with.
     var supervisionEnabled = ConsolePreferences.defaultSupervisionEnabled
-    /// The user's last choice of what to see: by default just made, so no request is unseen.
-    var attention = RequestAttention(lastChoiceAt: PreviewData.referenceDate)
+    /// What the user has seen: by default the dashboard just started, so no request is unseen.
+    var attention = RequestAttention(launchedAt: PreviewData.referenceDate)
     /// The "Inactive and ended" group open (its saved state, collapsed by default in the app).
     var expandsInactiveGroup = true
     /// The detail's TECHNICAL section open (its saved state, collapsed by default in the app).

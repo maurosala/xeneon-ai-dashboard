@@ -172,6 +172,14 @@ struct InactiveGroupHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityName)
+        .accessibilityValue(Copy.disclosureValue(isExpanded: isExpanded))
         .accessibilityAddTraits(isExpanded ? .isSelected : [])
+    }
+
+    /// "Inactive and ended (3), 1 error": the header's text without the disclosure mark (the label replaces what the
+    /// row's texts would read), the counts included.
+    private var accessibilityName: String {
+        ([Copy.inactiveGroup(count)] + counts.map(Copy.sessionCount)).joined(separator: Copy.accessibilityListSeparator)
     }
 }

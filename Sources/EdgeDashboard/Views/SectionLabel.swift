@@ -2,18 +2,21 @@ import SwiftUI
 
 /// HUD section heading: a luminous dash, then uppercase mono text with wide tracking.
 /// "SESSIONS ON THIS MAC // 1 WAITING · 1 READY · 2 WORKING": `title`, then the `counts`, each in its tone
-/// (amber only for "waiting"). Both parts are optional; the title goes first when the line does not fit.
+/// (amber only for "waiting"). Both parts are optional; the title goes first when the line does not fit. The title
+/// is plain cyan unless `titleTone` says otherwise ("ATTENTION REQUIRED" in amber).
 struct SectionLabel: View {
     let title: String?
+    let titleTone: LabelTone
     let counts: [LabelCount]
     let scale: CGFloat
 
-    init(_ title: String, scale: CGFloat) {
-        self.init(title: title, scale: scale)
+    init(_ title: String, tone: LabelTone = .plain, scale: CGFloat) {
+        self.init(title: title, titleTone: tone, scale: scale)
     }
 
-    init(title: String?, counts: [LabelCount] = [], scale: CGFloat) {
+    init(title: String?, titleTone: LabelTone = .plain, counts: [LabelCount] = [], scale: CGFloat) {
         self.title = title
+        self.titleTone = titleTone
         self.counts = counts
         self.scale = scale
     }
@@ -52,7 +55,7 @@ struct SectionLabel: View {
     /// fit (narrow zones): the counts matter more than the zone's name.
     private func segments(withTitle: Bool) -> [Segment] {
         let showsTitle = withTitle || counts.isEmpty
-        var segments: [Segment] = showsTitle ? title.map { [.text($0, .plain)] } ?? [] : []
+        var segments: [Segment] = showsTitle ? title.map { [.text($0, titleTone)] } ?? [] : []
         for (index, count) in counts.enumerated() {
             if index > 0 {
                 segments.append(.separator(Copy.separator))

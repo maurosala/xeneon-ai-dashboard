@@ -1,6 +1,8 @@
 import Foundation
 
-/// The Activity Stream's events, newest first, at most `AppConstants.activityLogCapacity` (the oldest go). Never
+/// The Activity Stream's events, newest first, at most `AppConstants.activityLogCapacity`: over it the oldest tool
+/// change goes, and the oldest state change only when no tool change is left, so a busy session's tools never push
+/// the state changes out. Never
 /// `Codable`: it lives in memory only. `DashboardEngine` feeds it from each session's snapshots before and after a
 /// change (`record`) and seeds it with the launch replay (`seed`).
 ///
@@ -62,7 +64,8 @@ public struct ActivityLog: Equatable, Sendable {
         return ActivityKind(entering: after.state, failure: failure, tool: after.lastAction)
     }
 
-    /// Keeps `events` newest first; among equal times the later insert counts as newer. Over capacity the oldest go.
+    /// Keeps `events` newest first; among equal times the later insert counts as newer. Over capacity the oldest
+    /// secondary line goes first, the oldest primary one only when no secondary is left.
     private mutating func insert(_ event: ActivityEvent) {
         if let held = events.firstIndex(where: { $0.id == event.id }) {
             if events[held].kind.isLessSpecific, event.kind != events[held].kind, !event.kind.isLessSpecific {
@@ -72,6 +75,8 @@ public struct ActivityLog: Equatable, Sendable {
         }
         let index = events.firstIndex { $0.at <= event.at } ?? events.endIndex
         events.insert(event, at: index)
-        if events.count > AppConstants.activityLogCapacity { events.removeLast(events.count - AppConstants.activityLogCapacity) }
+        while events.count > AppConstants.activityLogCapacity {
+            events.remove(at: events.lastIndex { !$0.isPrimary } ?? events.index(before: events.endIndex))
+        }
     }
 }

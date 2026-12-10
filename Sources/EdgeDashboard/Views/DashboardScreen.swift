@@ -26,6 +26,7 @@ struct DashboardScreen: View {
         .environment(\.stopsMotion, !AnimationPolicy.allowsEventTransitions(
             reduceMotion: accessibility.reduceMotion, style: controller.appearance.settings.animation
         ))
+        .environment(\.requestHighlights, model.requestHighlights)
         .environment(\.reduceTransparency, accessibility.reduceTransparency)
         .environment(\.increaseContrast, accessibility.increaseContrast)
     }

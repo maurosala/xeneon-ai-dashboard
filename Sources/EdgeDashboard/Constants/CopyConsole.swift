@@ -97,6 +97,10 @@ extension Copy {
     static let groupCollapsed = "▸"
     static let groupExpanded = "▾"
     static func disclosure(isExpanded: Bool) -> String { isExpanded ? groupExpanded : groupCollapsed }
+    /// Accessibility value of those headers and of TECHNICAL, read instead of the marks.
+    static let collapsedValue = "Collapsed"
+    static let expandedValue = "Expanded"
+    static func disclosureValue(isExpanded: Bool) -> String { isExpanded ? expandedValue : collapsedValue }
     /// The group of the sessions that failed in the last `AppConstants.readyPriorityWindow`, under the requests.
     static let errorsGroup = "Errors"
     /// Tag of a request that arrived after the user last chose what to see ("NEW").
@@ -154,6 +158,8 @@ extension Copy {
     static let showMostUrgent = "Show most urgent"
     /// The overview's title (uppercased by `SectionLabel`: "SYSTEM OPERATIONAL").
     static let systemOperational = "System operational"
+    /// The overview's title while a request or a recent error waits, in amber ("ATTENTION REQUIRED").
+    static let attentionRequired = "Attention required"
     /// The overview's sources line when no integration has a problem.
     static let allSourcesConnected = "All sources connected"
     static let factSources = "Sources"
@@ -205,7 +211,7 @@ extension Copy {
         "\(needsYou)\(separator)\(sessionState(kind))"
     }
 
-    /// The overview's count of the live sessions in "Inactive and ended": "3 inactive".
+    /// The overview's count of the sessions in "Inactive and ended", the number its header shows: "3 inactive".
     static func inactiveCount(_ count: Int) -> String { "\(count) inactive" }
 
     /// An overview sources line: the quota card's status line, or "data not updated: timeout" for a failing read.

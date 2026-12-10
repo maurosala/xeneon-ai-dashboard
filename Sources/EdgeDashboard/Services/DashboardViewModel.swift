@@ -15,8 +15,9 @@ import DashboardCore
 /// - `visibleState` is `state` for `visibleProviders` (`VisibleProjection`); `detail` is resolved on it by
 ///   `DetailSelection`, which also unpins a session that vanished or whose provider was hidden. The clock tick
 ///   re-resolves it too, so AUTO crosses `AppConstants.readyPriorityWindow` even when nothing else changes.
-/// - `attention` records the user's last choice of what to see (`RequestAttention`): a row tap, STATISTICS,
-///   SHOW MOST URGENT, a return to AUTO, the app start.
+/// - `attention` records the requests on screen at the user's last choice of what to see (`RequestAttention`): a
+///   row tap, STATISTICS, SHOW MOST URGENT, a return to AUTO; the requests already waiting at the app start count as
+///   seen. `requestHighlights` remembers which NEW tags already glowed, in memory only.
 @MainActor
 @Observable
 final class DashboardViewModel {
@@ -47,8 +48,10 @@ final class DashboardViewModel {
         supervisionEnabled: ConsolePreferences.defaultSupervisionEnabled
     )
     private(set) var detail: DetailContent = .statistics
-    /// The user's last choice of what to see: the requests that arrived after it are unseen until shown.
-    private(set) var attention = RequestAttention(lastChoiceAt: Date())
+    /// The requests the user has seen: those that arrived after the last choice are unseen until shown.
+    private(set) var attention = RequestAttention(launchedAt: Date())
+    /// The NEW tags that already glowed, so a rebuilt row does not glow again. Read by the tags, never observed.
+    @ObservationIgnored let requestHighlights = RequestHighlightLedger()
 
     @ObservationIgnored private var engine: DashboardEngine?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
@@ -70,7 +73,7 @@ final class DashboardViewModel {
             state = state.withIngestionError(ErrorText.short(error))
             return
         }
-        attention.userChose(at: Date())
+        attention = RequestAttention(launchedAt: Date())
         requestRefresh()
         startClock()
     }
@@ -168,9 +171,9 @@ final class DashboardViewModel {
         choose(mode, keepsShown: false)
     }
 
-    /// A choice of what to see: stored, resolved, and the requests waiting until now count as seen.
+    /// A choice of what to see: stored, resolved, and the requests on screen now count as seen.
     private func choose(_ mode: DetailMode, keepsShown: Bool = true) {
-        attention.userChose(at: Date())
+        attention.userChose(seeing: visibleState.sessions, now: now)
         detailMode = mode
         resolveDetail(shown: keepsShown ? shownSessionID : nil)
     }

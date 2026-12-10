@@ -104,7 +104,7 @@ enum PreviewSettings {
         PreviewVariant(
             size: size, suffix: "-manual-alert", state: DashboardState.sampleAlert.withRequests(PreviewData.requests),
             detailMode: .pinned(sessionID: PreviewData.workingID),
-            attention: RequestAttention(lastChoiceAt: PreviewData.alertLastChoiceAt)
+            attention: PreviewData.alertAttention
         )
     }
 }

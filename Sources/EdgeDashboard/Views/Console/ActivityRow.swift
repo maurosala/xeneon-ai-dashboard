@@ -10,8 +10,9 @@ struct ActivityRow: View {
     /// The session the event belongs to, while it still exists.
     let session: SessionSnapshot?
     let now: Date
-    /// Longest the title may grow before truncating, so the phrase keeps room.
-    let titleMaxWidth: CGFloat
+    /// Longest the title may grow before truncating, so the phrase keeps room; `nil` without a title
+    /// (`showsSession` off).
+    var titleMaxWidth: CGFloat?
     var showsSession = true
     let scale: CGFloat
 
@@ -107,8 +108,8 @@ struct DetailRecentActivity: View {
                         )
                     } else {
                         ActivityRow(
-                            event: event, session: byID[event.sessionKey], now: now, titleMaxWidth: 0,
-                            showsSession: false, scale: scale
+                            event: event, session: byID[event.sessionKey], now: now, showsSession: false,
+                            scale: scale
                         )
                     }
                 }

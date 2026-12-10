@@ -79,11 +79,14 @@ private struct ActivityHeader: View {
                 Text(Copy.disclosure(isExpanded: isExpanded))
                     .hudMono(Theme.FontSize.label, tracking: Theme.Tracking.label, scale: scale)
                     .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
+                    .accessibilityHidden(true)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Copy.recentActivity)
+        .accessibilityValue(Copy.disclosureValue(isExpanded: isExpanded))
         .accessibilityAddTraits(isExpanded ? [.isHeader, .isSelected] : .isHeader)
     }
 }

@@ -27,6 +27,7 @@ struct TechnicalSection: View {
             HStack(spacing: Theme.Detail.disclosureGap * scale) {
                 DetailFactLabel(text: Copy.technical, scale: scale)
                 DetailFactLabel(text: Copy.disclosure(isExpanded: isExpanded), scale: scale)
+                    .accessibilityHidden(true)
                 Spacer(minLength: 0)
             }
             .padding(.vertical, Theme.Detail.disclosureTouchInset * scale)
@@ -34,6 +35,8 @@ struct TechnicalSection: View {
         }
         .buttonStyle(.plain)
         .padding(.vertical, -Theme.Detail.disclosureTouchInset * scale)
+        .accessibilityLabel(Copy.technical)
+        .accessibilityValue(Copy.disclosureValue(isExpanded: isExpanded))
         .accessibilityAddTraits(isExpanded ? [.isHeader, .isSelected] : .isHeader)
     }
 

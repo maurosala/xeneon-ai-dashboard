@@ -20,6 +20,12 @@ extension PreviewData {
     /// The MANUAL snapshot's last choice: after the two oldest requests, before the plan and the Antigravity question,
     /// which are therefore unseen (NEW).
     static let alertLastChoiceAt = ago(3 * minute + 30)
+    /// What the MANUAL snapshot's user has seen: the requests on screen at `alertLastChoiceAt`.
+    static var alertAttention: RequestAttention {
+        var attention = RequestAttention(launchedAt: .distantPast)
+        attention.userChose(seeing: alertSessions.filter { $0.state.since <= alertLastChoiceAt }, now: referenceDate)
+        return attention
+    }
 
     /// The permission request the detail follows; the question pinned by the detail-request snapshot.
     static let requestID = "claude:worker.zero-parser"

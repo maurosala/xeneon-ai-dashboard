@@ -19,8 +19,12 @@ public enum AppConstants {
     public static let activityLogCapacity = 200
     /// Events the ticker lists (primary ones, newest first).
     public static let tickerEventCount = 10
-    /// Events the detail lists under "RECENT ACTIVITY" (a session's) and the overview (everyone's), newest first.
+    /// Events the detail lists under "RECENT ACTIVITY" (a session's, tool changes included) and the overview
+    /// (everyone's state changes), newest first.
     public static let detailRecentEventCount = 5
+    /// Requests whose NEW tag already glowed, remembered so a rebuilt row does not glow again (`RequestHighlights`);
+    /// over it the oldest are forgotten. In memory only.
+    public static let requestHighlightMemory = 256
     /// At launch the stream is rebuilt from at most this many bytes at the end of the hook log (512 KB), the rotated
     /// file included when the current one is shorter (`ActivityReplay`).
     public static let activityReplayBytes = 524_288

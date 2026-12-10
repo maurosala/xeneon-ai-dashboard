@@ -129,6 +129,26 @@ func reflectedStrings(in value: Any) -> [String] {
         #expect(log.events.map(\.at) == log.events.map(\.at).sorted(by: >))
     }
 
+    /// Over capacity the oldest tool change goes first: a busy session's tools never push state changes out. A
+    /// primary line goes only when no secondary one is left.
+    @Test func capacityDropsOldestSecondaryFirst() {
+        var log = ActivityLog()
+        let start = session(.idle(since: t0), id: "first")
+        log.record(before: nil, after: start, at: t0, source: .hooks)
+        let busy = session(.working(since: t0 + 1), id: "busy")
+        log.record(before: nil, after: busy, at: t0 + 1, source: .hooks)
+        for index in 0..<AppConstants.activityLogCapacity {
+            log.record(before: busy, after: session(.working(since: t0 + 1), tool: "Tool\(index)", id: "busy"),
+                       at: t0 + 2 + TimeInterval(index), source: .hooks)
+        }
+        #expect(log.events.count == AppConstants.activityLogCapacity)
+        #expect(log.events.filter(\.isPrimary).map(\.kind) == [.startedWorking, .idle], "both state changes kept")
+        #expect(log.events.first?.kind == .toolChanged("Tool\(AppConstants.activityLogCapacity - 1)"))
+        #expect(!log.events.contains { $0.kind == .toolChanged("Tool0") }, "the oldest tool change went")
+        #expect(!log.events.contains { $0.kind == .toolChanged("Tool1") })
+        #expect(log.events.map(\.at) == log.events.map(\.at).sorted(by: >))
+    }
+
     @Test func duplicateAcrossSourcesSkipped() {
         var log = ActivityLog()
         let before = session(.working(since: t0))

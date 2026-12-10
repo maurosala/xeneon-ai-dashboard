@@ -1,3 +1,5 @@
+import Foundation
+
 /// The state a session row and the detail name, always as text as well as colour (Global Constraints): `Working`,
 /// `Waiting for answer`, `Waiting for approval`, `Answer ready`, `Idle`, `Error`, `Not updated`.
 public enum SessionStatusKind: Equatable, Sendable, CaseIterable {
@@ -51,4 +53,19 @@ public enum DetailHeader: Equatable, Sendable {
     case manual(isAlerting: Bool)
     /// The pinned statistics, or no provider visible: nothing.
     case hidden
+}
+
+/// One request: a session and the start of its wait. A new wait of the same session is another request.
+public struct RequestKey: Hashable, Sendable {
+    public let sessionID: SessionSnapshot.ID
+    public let since: Date
+
+    public init(sessionID: SessionSnapshot.ID, since: Date) {
+        self.sessionID = sessionID
+        self.since = since
+    }
+
+    public init(_ session: SessionSnapshot) {
+        self.init(sessionID: session.id, since: session.state.since)
+    }
 }

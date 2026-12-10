@@ -71,8 +71,8 @@ extension Theme {
         static let commandBorderOpacity = 0.6
         static let commandFillOpacity = 0.1
         /// "AUTO · SUPERVISING".
-        static let followFont: CGFloat = 13
-        static let followTracking: CGFloat = 0.12
+        static let supervisionFont: CGFloat = 13
+        static let supervisionTracking: CGFloat = 0.12
         static let titleGlow: CGFloat = 6
         static let factLines = 3
         /// The panel over the sessions (medium layout): its shadow on what it covers.

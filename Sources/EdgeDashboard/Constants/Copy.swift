@@ -13,6 +13,8 @@ enum Copy {
     static let middleDot = "·"
     /// Between a section title and its counts: "Sessions // 2 waiting".
     static let labelSeparator = " // "
+    /// Between the parts of an accessibility label, read as a pause: "Inactive and ended (3), 1 error".
+    static let accessibilityListSeparator = ", "
 
     // App shell
     static let appName = "Edge Agent Dashboard"

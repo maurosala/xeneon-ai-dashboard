@@ -1,9 +1,9 @@
-/// A set of ids that keeps at most `limit`, forgetting the oldest first.
-struct BoundedIDSet: Sendable {
+/// A set that keeps at most `limit` members, forgetting the oldest first.
+struct BoundedSet<Element: Hashable & Sendable>: Sendable {
     let limit: Int
-    private var members: Set<String> = []
+    private var members: Set<Element> = []
     /// Insertion order, oldest first.
-    private var order: [String] = []
+    private var order: [Element] = []
 
     init(limit: Int) {
         self.limit = limit
@@ -11,11 +11,17 @@ struct BoundedIDSet: Sendable {
 
     var count: Int { members.count }
 
-    func contains(_ id: String) -> Bool { members.contains(id) }
+    func contains(_ member: Element) -> Bool { members.contains(member) }
 
-    mutating func insert(_ id: String) {
-        guard members.insert(id).inserted else { return }
-        order.append(id)
+    /// - Returns: whether `member` was not held yet.
+    @discardableResult
+    mutating func insert(_ member: Element) -> Bool {
+        guard members.insert(member).inserted else { return false }
+        order.append(member)
         while order.count > limit { members.remove(order.removeFirst()) }
+        return true
     }
 }
+
+/// The ids a ledger already handled (`TitleLookupLedger`).
+typealias BoundedIDSet = BoundedSet<String>

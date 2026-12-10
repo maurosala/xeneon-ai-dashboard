@@ -112,7 +112,7 @@ struct SessionLine: View {
 
     @ViewBuilder
     private var newTag: some View {
-        if isUnseen { NewRequestTag(scale: scale) }
+        if isUnseen { NewRequestTag(request: RequestKey(session), scale: scale) }
     }
 
     @ViewBuilder

@@ -215,7 +215,8 @@ public actor DashboardEngine {
 
     /// What `claude agents` alone can tell, logged between the last state and this one (source claude agents):
     /// - the sessions only `claude agents` knows (no hook snapshot) have no events: a state change is logged at the new
-    ///   state's `since`. A first sight logs nothing (no history, design §3);
+    ///   state's `since`, their process going away (`noProcess`) as `ended` at that time. A first sight logs nothing
+    ///   (no history, design §3);
     /// - the sessions the hooks know are logged from their events, so a poll that sees a change before the hook log
     ///   does cannot log it twice, at two times or (a question reported as a permission prompt) as two kinds. Only
     ///   their process going away (`noProcess`) is logged, as `ended` at that time.
@@ -228,11 +229,12 @@ public actor DashboardEngine {
         for session in merged where listedIds.contains(session.id) {
             let isHookKnown = hookIds.contains(session.id)
             if isHookKnown { hookKnown[session.id] = session } else { agentsOnly[session.id] = session }
-            guard !activity.hasEnded(session.id) else { continue }
-            if isHookKnown, let previous = lastHookKnownAgents[session.id], !previous.hasEndedProcess,
-               case .noProcess(let since) = session.liveness {
+            guard !activity.hasEnded(session.id),
+                  let previous = isHookKnown ? lastHookKnownAgents[session.id] : lastAgentsOnly[session.id]
+            else { continue }
+            if !previous.hasEndedProcess, case .noProcess(let since) = session.liveness {
                 activity.recordStateChange(before: previous, after: nil, at: since, source: .claudeAgents)
-            } else if !isHookKnown, let previous = lastAgentsOnly[session.id], previous.state != session.state {
+            } else if !isHookKnown, previous.state != session.state {
                 activity.recordStateChange(before: previous, after: session, at: session.state.since, source: .claudeAgents)
             }
         }

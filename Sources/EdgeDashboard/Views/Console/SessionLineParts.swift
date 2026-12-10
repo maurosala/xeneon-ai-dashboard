@@ -90,14 +90,18 @@ struct SelectionOutline: View {
     }
 }
 
-/// "NEW" on a request the user has not seen: an amber outlined tag, like the provider tag. When it appears it glows
-/// once (`HUDTiming.arrivalGlowDuration`), only where event transitions run: with Still, Reduce Motion and in the
-/// snapshots it is the tag alone.
+/// "NEW" on a request the user has not seen: an amber outlined tag, like the provider tag. It glows once per request
+/// (`HUDTiming.arrivalGlowDuration`), the first time the tag shows it: a row rebuilt by a layout change or a reopened
+/// detail does not glow again (`\.requestHighlights`). Only where event transitions run: with Still, Reduce Motion and
+/// in the snapshots it is the tag alone.
 struct NewRequestTag: View {
+    /// The request tagged: its session and the start of its wait.
+    let request: RequestKey
     let scale: CGFloat
 
     @Environment(\.stopsMotion) private var stopsMotion
     @Environment(\.isSnapshot) private var isSnapshot
+    @Environment(\.requestHighlights) private var requestHighlights
     @State private var highlights = 0
 
     var body: some View {
@@ -109,7 +113,14 @@ struct NewRequestTag: View {
                 CubicKeyframe(Theme.Pulse.arrivalPeakOpacity, duration: HUDTiming.eventTransition)
                 CubicKeyframe(0, duration: HUDTiming.arrivalGlowDuration - HUDTiming.eventTransition)
             }
-            .onAppear { if !stopsMotion, !isSnapshot { highlights += 1 } }
+            .onAppear(perform: glowIfNew)
+            .onChange(of: request) { glowIfNew() }
+    }
+
+    /// Claims the request even when motion is stopped, so turning Live on later does not glow an old request.
+    private func glowIfNew() {
+        guard !isSnapshot, let requestHighlights, requestHighlights.claim(request), !stopsMotion else { return }
+        highlights += 1
     }
 }
 

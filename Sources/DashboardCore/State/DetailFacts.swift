@@ -3,15 +3,17 @@ import Foundation
 /// The facts the detail panel reads from the projected state beyond the session itself (design §4): the overview,
 /// a session's latest events and the category of its failure. Pure.
 extension SystemOverview {
-    /// Counts as the session list groups them at `now`, the integration problems, the latest events.
+    /// Counts as the session list groups them at `now`, the integration problems, the latest state changes.
     public static func make(_ state: DashboardState, now: Date) -> SystemOverview {
         let groups = SessionGroups.make(state.sessions, now: now)
         return SystemOverview(
+            requests: groups.requests.count,
+            errors: groups.errors.count,
             working: groups.working.count,
             ready: groups.ready.count,
-            inactive: groups.inactive.filter { !$0.hasEndedProcess }.count,
+            inactive: groups.inactive.count,
             problems: IntegrationProblem.list(state.integrations),
-            recent: Array(state.activity.prefix(AppConstants.detailRecentEventCount))
+            recent: Array(state.activity.lazy.filter(\.isPrimary).prefix(AppConstants.detailRecentEventCount))
         )
     }
 }
