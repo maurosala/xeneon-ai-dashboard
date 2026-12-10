@@ -40,17 +40,10 @@ extension PreviewData {
     static let recentErrorID = "codex:ledger-sync"
     /// Today's tokens of two sessions ("SESSION TOKENS TODAY"); the others have none, so their detail shows no line.
     static let sessionTokensToday: [SessionSnapshot.ID: Int] = [workingID: 182_400, readyID: 640_000]
-    /// The host app the snapshots offer for every live pid ("OPEN SESSION · Terminal").
-    private static let hostName = "Terminal"
-
     /// The snapshots show Standard; their controls do nothing.
-    static let actions: ConsoleActions = {
-        var actions = ConsoleActions(
-            showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.window)
-        )
-        actions.hostApplication = { _ in HostApplication(name: hostName) {} }
-        return actions
-    }()
+    static let actions = ConsoleActions(
+        showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.window)
+    )
 
     private static func makeSessions(freshness claudeFreshness: SessionFreshness) -> [SessionSnapshot] {
         func claude(

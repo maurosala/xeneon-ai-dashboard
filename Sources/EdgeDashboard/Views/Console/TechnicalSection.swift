@@ -45,7 +45,7 @@ struct TechnicalSection: View {
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: Theme.Detail.factGap * scale) {
-            if let pid = session.openablePID {
+            if let pid = session.livePID {
                 DetailFact(
                     label: Copy.factProcess,
                     text: Copy.process(pid: pid, startedAt: session.processStartedAt, now: now), scale: scale

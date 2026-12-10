@@ -18,12 +18,6 @@ struct WindowModeChoice {
     }
 }
 
-/// The app a session runs under ("OPEN SESSION"): its name, and bringing it to the front (a click only).
-struct HostApplication {
-    let name: String
-    let activate: @MainActor () -> Void
-}
-
 /// What the console's controls do, handed down from `AppController`; the snapshots use `.inert`.
 struct ConsoleActions {
     /// STATISTICS: pins the detail on the statistics (`togglingStatistics` turns a second press into "back").
@@ -42,8 +36,6 @@ struct ConsoleActions {
     var followAutomatically: @MainActor () -> Void = {}
     /// SHOW MOST URGENT (the MANUAL detail header): AUTO again, or with supervision off the most urgent session pinned.
     var showMostUrgent: @MainActor () -> Void = {}
-    /// The app hosting a process (`ProcessAncestry`), if any: no app, no "OPEN SESSION" button.
-    var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
 
     /// A session row tap: `pinSession`, or after `togglingPin` the toggle.
     var pin: @MainActor (String) -> Void { pinToggle ?? pinSession }
@@ -64,7 +56,6 @@ struct ConsoleActions {
         copy.pinToggle = pinToggle
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
-        copy.hostApplication = hostApplication
         return copy
     }
 
@@ -92,7 +83,6 @@ struct ConsoleActions {
         copy.pinSession = { id in pinSession(id); extra() }
         copy.followAutomatically = followAutomatically
         copy.showMostUrgent = showMostUrgent
-        copy.hostApplication = hostApplication
         return copy
     }
 }

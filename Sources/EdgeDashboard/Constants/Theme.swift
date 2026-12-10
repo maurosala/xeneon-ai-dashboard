@@ -135,7 +135,6 @@ enum Theme {
         static let swapWindow = "arrow.left.arrow.right"
         /// ⟳ after the time of a quota card's reading.
         static let readingTime = "arrow.triangle.2.circlepath"
-        static let openInApp = "arrow.up.forward.app"
         /// "‹ Sessions" (single-column detail) and ✕ (the detail panel over the sessions).
         static let back = "chevron.left"
         static let close = "xmark"

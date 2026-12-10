@@ -17,19 +17,16 @@ extension ButtonStyle where Self == ConsoleButtonStyle {
     static func consoleCompact(isAlerting: Bool) -> ConsoleButtonStyle {
         ConsoleButtonStyle(size: .compact, tone: isAlerting ? .alerting : .plain)
     }
-
-    /// The detail's main action at the bottom, full width with a working-colour border ("OPEN SESSION · Terminal").
-    static var consoleAction: ConsoleButtonStyle { ConsoleButtonStyle(size: .fullWidth, tone: .action) }
 }
 
 /// How much room a console button takes.
 enum ConsoleButtonSize {
-    case regular, compact, square, fullWidth
+    case regular, compact, square
 }
 
-/// What a console button says about itself: nothing, the mode shown, an alert, the panel's main action.
+/// What a console button says about itself: nothing, the mode shown, an alert.
 enum ConsoleButtonTone {
-    case plain, active, alerting, action
+    case plain, active, alerting
 }
 
 struct ConsoleButtonStyle: ButtonStyle {
@@ -60,10 +57,9 @@ struct ConsoleButtonFace<Label: View>: View {
             .foregroundStyle(textColor)
             .padding(.horizontal, paddingH * scale)
             .padding(.vertical, paddingV * scale)
-            .frame(maxWidth: size == .fullWidth ? .infinity : nil)
             .background {
                 ZStack {
-                    shape.fill(Theme.Palette.cardFollowedBase.opacity(surfaceOpacity))
+                    shape.fill(Theme.Palette.cardFollowedBase.opacity(Theme.ConsoleButton.surfaceOpacity))
                     shape.fill(accent.opacity(fillOpacity))
                 }
             }
@@ -73,12 +69,12 @@ struct ConsoleButtonFace<Label: View>: View {
             ))
             .shadow(color: glowColor, radius: Theme.ConsoleButton.alertGlow * scale)
             .contentShape(shape)
-            .fixedSize(horizontal: size != .fullWidth, vertical: true)
+            .fixedSize()
     }
 
     private var paddingH: CGFloat {
         switch size {
-        case .regular, .compact, .fullWidth: Theme.ConsoleButton.paddingH
+        case .regular, .compact: Theme.ConsoleButton.paddingH
         case .square: Theme.ConsoleButton.paddingV
         }
     }
@@ -91,12 +87,12 @@ struct ConsoleButtonFace<Label: View>: View {
         size == .compact ? Theme.ConsoleButton.compactPaddingV : Theme.ConsoleButton.paddingV
     }
 
-    /// Working colour for the mode and the action, amber for the alert.
+    /// Working colour for the mode, amber for the alert.
     private var accent: Color { tone == .alerting ? Theme.Palette.waiting : Theme.Palette.working }
 
     private var textColor: Color {
         switch tone {
-        case .plain, .action: Theme.Palette.textPrimary
+        case .plain: Theme.Palette.textPrimary
         case .active: Theme.Palette.working
         case .alerting: Theme.Palette.waiting
         }
@@ -108,21 +104,17 @@ struct ConsoleButtonFace<Label: View>: View {
             increaseContrast
                 ? Theme.Palette.borderBase.opacity(Theme.Component.highContrastBorderOpacity)
                 : Theme.Palette.borderBase.opacity(Theme.ConsoleButton.borderOpacity)
-        case .active, .action:
+        case .active:
             accent.opacity(increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.ConsoleButton.accentBorderOpacity)
         case .alerting:
             accent
         }
     }
 
-    private var surfaceOpacity: Double {
-        tone == .action ? Theme.ConsoleButton.actionSurfaceOpacity : Theme.ConsoleButton.surfaceOpacity
-    }
-
     private var fillOpacity: Double {
         if isPressed { return Theme.ConsoleButton.pressedFillOpacity }
         switch tone {
-        case .plain, .action: return 0
+        case .plain: return 0
         case .active: return Theme.ConsoleButton.activeFillOpacity
         case .alerting: return Theme.ConsoleButton.alertFillOpacity
         }

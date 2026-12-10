@@ -3,14 +3,13 @@ import DashboardCore
 
 /// A session waiting for the user: the title with its provider tag, the state pill with how long it has waited, then
 /// under a divider the reason, the request itself when the Claude relay sent it (`RequestTextFacts`), else the tool
-/// when the hook gave one, else where to find the content, then the folder; "OPEN SESSION" at the bottom. The facts
+/// when the hook gave one, else where to find the content, then the folder. The facts
 /// scroll when they overflow. No approve or answer controls: the dashboard only observes.
 struct RequestDetail: View {
     let session: SessionSnapshot
     /// The request text kept in memory (`DashboardState.requests`), if any.
     let request: RequestText?
     let now: Date
-    let actions: ConsoleActions
     let scale: CGFloat
 
     var body: some View {
@@ -28,7 +27,6 @@ struct RequestDetail: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            OpenSessionButton(pid: session.openablePID, actions: actions, scale: scale)
         }
     }
 

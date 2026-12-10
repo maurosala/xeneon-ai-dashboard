@@ -176,8 +176,6 @@ extension Copy {
     static let closeDetail = "Close"
     /// Back from the full-height detail of the single-column layout.
     static let backToSessions = "Sessions"
-    /// Brings the session's host app forward (`ProcessAncestry`): "OPEN SESSION · Terminal".
-    static let openSession = "Open session"
     /// Before a request's state in the detail: "NEEDS YOU · WAITING FOR APPROVAL".
     static let needsYou = "Needs you"
     /// The detail's collapsible section with the process, the folder and the liveness ("TECHNICAL ▸").

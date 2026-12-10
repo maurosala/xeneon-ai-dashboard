@@ -162,17 +162,17 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(working.requestTool == nil)
 }
 
-@Test func openablePIDNeedsALiveOrUnknownProcess() {
+@Test func livePIDNeedsALiveOrUnknownProcess() {
     var snapshot = session(.claude, "a", .working(since: t0))
-    #expect(snapshot.openablePID == nil)
+    #expect(snapshot.livePID == nil)
     snapshot.pid = 4242
-    #expect(snapshot.openablePID == 4242)
+    #expect(snapshot.livePID == 4242)
     snapshot.pid = nil
     snapshot.liveness = .processAlive(pid: 777, startedAt: t0)
-    #expect(snapshot.openablePID == 777)
+    #expect(snapshot.livePID == 777)
     #expect(snapshot.processStartedAt == t0)
     snapshot.pid = 777
     snapshot.liveness = .noProcess(since: t0)
-    #expect(snapshot.openablePID == nil, "the process is gone: nothing to open")
+    #expect(snapshot.livePID == nil, "the process is gone: no pid to show")
     #expect(snapshot.processStartedAt == nil)
 }

@@ -23,7 +23,7 @@ extension Theme {
         static let alertGlow: CGFloat = 8
     }
 
-    /// The mockup's console buttons (top bar, detail header, OPEN SESSION): rounded surface and border, label in
+    /// The mockup's console buttons (top bar, detail header): rounded surface and border, label in
     /// Space Grotesk at 13 × 1.3.
     enum ConsoleButton {
         static let paddingH: CGFloat = 20.8
@@ -36,11 +36,10 @@ extension Theme {
         static let tracking: CGFloat = 0.03
         static let iconGap: CGFloat = 6.5
         static let iconSize: CGFloat = 18.2
-        /// The surface (`#242B2D`) of a button and of the detail's main action.
+        /// The surface (`#242B2D`) of a button.
         static let surfaceOpacity = 0.7
-        static let actionSurfaceOpacity = 0.85
         static let borderOpacity = 0.6
-        /// STATISTICS pressed and OPEN SESSION: the working colour's border and fill.
+        /// STATISTICS pressed: the working colour's border and fill.
         static let accentBorderOpacity = 0.5
         static let activeFillOpacity = 0.1
         static let pressedFillOpacity = 0.2
@@ -144,8 +143,6 @@ extension Theme {
     enum Activity {
         /// Least leftover for the stream to open by default (two-line rows are taller: five of them leave about 160).
         static let minimumHeight: CGFloat = 150
-        /// Tallest the open stream grows: a taller column stays empty under it.
-        static let maximumHeight: CGFloat = 300
         /// What a stream opened by hand always leaves the list: its header and about one row.
         static let listFloor: CGFloat = 110
         /// The least an open stream takes: its header and one row (its ideal height when measured).

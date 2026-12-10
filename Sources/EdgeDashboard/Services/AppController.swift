@@ -146,7 +146,6 @@ final class AppController {
         actions.pinSession = { [weak self] id in self?.viewModel.pin(id) }
         actions.followAutomatically = { [weak self] in self?.viewModel.followAutomatically() }
         actions.showMostUrgent = { [weak self] in self?.viewModel.showMostUrgent() }
-        actions.hostApplication = HostApplicationLocator.hostApplication(for:)
         return actions
     }
 
