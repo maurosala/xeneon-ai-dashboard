@@ -66,15 +66,19 @@ public enum HookEventParser {
         }
     }
 
-    /// `PostToolUse` means the approved tool ran, so the session is working again. Subagent start and stop only
-    /// show life: they never move the main session out of a wait.
+    /// `PostToolUse` means the approved tool ran, so the session is working again. The `request_permissions` tool is
+    /// an approval wait (`PreToolUse`), and its `PostToolUse` the user's answer: working again with the last action
+    /// unchanged. Subagent start and stop only show life: they never move the main session out of a wait.
     private static func codex(_ name: String, _ payload: RawPayload) -> (SessionEvent.Kind, Bool)? {
         guard let event = CodexHookEvent(rawValue: name) else { return nil }
+        let tool = payload.tool_name ?? ""
+        let isPermissionTool = tool == CodexHooksKeys.requestPermissionsTool
         switch event {
         case .sessionStart: return (.started, false)
         case .sessionEnd: return (.ended, false)
         case .userPromptSubmit: return (.promptSubmitted, false)
-        case .preToolUse, .postToolUse: return (.toolStarted(payload.tool_name ?? ""), false)
+        case .preToolUse: return (isPermissionTool ? .notification(.permission) : .toolStarted(tool), false)
+        case .postToolUse: return (isPermissionTool ? .promptSubmitted : .toolStarted(tool), false)
         case .permissionRequest: return (.notification(.permission), false)
         case .stop: return (.stopped, false)
         case .interrupt: return (.interrupted, false)

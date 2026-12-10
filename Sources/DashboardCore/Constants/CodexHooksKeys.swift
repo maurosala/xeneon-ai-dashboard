@@ -24,4 +24,9 @@ enum CodexHooksKeys {
     static let cappedTimeoutSeconds = 3
     /// Events whose timeout Codex caps at `cappedTimeoutSeconds`.
     static let cappedTimeoutEvents: Set<CodexHookEvent> = [.sessionEnd, .interrupt]
+
+    // MARK: Values the mapping reads
+    /// The tool Codex runs while it waits for an approval: verified live on 0.174, it sends `PreToolUse` with it (and
+    /// no `PermissionRequest`), then `PostToolUse` once the user answered.
+    static let requestPermissionsTool = "request_permissions"
 }

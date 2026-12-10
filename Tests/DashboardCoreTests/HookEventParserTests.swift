@@ -88,6 +88,22 @@ struct HookEventParserTests {
         #expect(events.allSatisfy { $0.sessionId == "00000000-0000-4000-8000-000000000001" })
     }
 
+    /// L1: the `request_permissions` tool is Codex's approval wait; its `PostToolUse` resumes work and names no action.
+    /// `PermissionRequest` keeps its own mapping.
+    @Test func codexRequestPermissionsToolIsAPermissionWait() {
+        func kind(_ event: String, tool: String) -> SessionEvent.Kind? {
+            HookEventParser.parse(line: #"{"ts":1,"event":"\#(event)","provider":"codex","payload":{"session_id":"s","tool_name":"\#(tool)"}}"#)?.kind
+        }
+        #expect(kind("PreToolUse", tool: "request_permissions") == .notification(.permission))
+        #expect(kind("PostToolUse", tool: "request_permissions") == .promptSubmitted)
+        #expect(kind("PreToolUse", tool: "Bash") == .toolStarted("Bash"))
+        #expect(kind("PostToolUse", tool: "Bash") == .toolStarted("Bash"))
+        #expect(kind("PermissionRequest", tool: "Bash") == .notification(.permission))
+        // Claude has no such tool: a tool of that name is just a tool.
+        let claude = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","tool_name":"request_permissions"}}"#
+        #expect(HookEventParser.parse(line: claude)?.kind == .toolStarted("request_permissions"))
+    }
+
     @Test func everyCodexHookEventMapsToSomething() throws {
         for event in CodexHookEvent.allCases {
             let line = #"{"ts":1,"event":"\#(event.rawValue)","provider":"codex","payload":{"session_id":"s"}}"#
