@@ -8,6 +8,9 @@ final class HookCommandTests {
     private struct Run {
         let status: Int32
         let stdout: Data
+        let stderr: Data
+        /// From launch to exit.
+        let elapsed: TimeInterval
         var text: String { String(decoding: stdout, as: UTF8.self) }
     }
 
@@ -37,7 +40,12 @@ final class HookCommandTests {
         return try #require(found, "build the package first: \(candidates.map(\.path))")
     }
 
-    private func run(_ arguments: [String], stdin: Data = Data(), dataDir: URL? = nil, executable: URL? = nil) throws -> Run {
+    /// stderr goes to a file under `root` (never under a data dir a test scans). `keepsStdinOpen` leaves stdin open
+    /// until the process has exited, as a hung agent would.
+    private func run(
+        _ arguments: [String], stdin: Data = Data(), dataDir: URL? = nil, executable: URL? = nil,
+        keepsStdinOpen: Bool = false
+    ) throws -> Run {
         let process = Process()
         process.executableURL = try executable ?? Self.binaryURL()
         process.arguments = arguments
@@ -48,15 +56,25 @@ final class HookCommandTests {
         environment["EDGE_DASHBOARD_ANTIGRAVITY_HOOKS"] = antigravityHooks.path
         process.environment = environment
         let input = Pipe(), output = Pipe()
+        let errorFile = root.appendingPathComponent("stderr-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data().write(to: errorFile)
+        let errorHandle = try FileHandle(forWritingTo: errorFile)
         process.standardInput = input
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        process.standardError = errorHandle
+        let start = Date()
         try process.run()
+        try errorHandle.close()
         try input.fileHandleForWriting.write(contentsOf: stdin)
-        try input.fileHandleForWriting.close()
+        if !keepsStdinOpen { try input.fileHandleForWriting.close() }
         let stdout = try output.fileHandleForReading.readToEnd() ?? Data()
         process.waitUntilExit()
-        return Run(status: process.terminationStatus, stdout: stdout)
+        let elapsed = Date().timeIntervalSince(start)
+        if keepsStdinOpen { try input.fileHandleForWriting.close() }
+        let stderr = try Data(contentsOf: errorFile)
+        try FileManager.default.removeItem(at: errorFile)
+        return Run(status: process.terminationStatus, stdout: stdout, stderr: stderr, elapsed: elapsed)
     }
 
     private func fixture(_ name: String) throws -> Data {
@@ -131,8 +149,9 @@ final class HookCommandTests {
         #expect(raw["ts"] is Double)
     }
 
-    private func recordedLines() throws -> [[String: Any]] {
-        let text = try String(contentsOf: dataDir.appendingPathComponent("hook-events.jsonl"), encoding: .utf8)
+    private func recordedLines(in dataDir: URL? = nil) throws -> [[String: Any]] {
+        let file = (dataDir ?? self.dataDir).appendingPathComponent("hook-events.jsonl")
+        let text = try String(contentsOf: file, encoding: .utf8)
         return try text.split(separator: "\n").map { try #require(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) }
     }
 
@@ -192,6 +211,159 @@ final class HookCommandTests {
                              dataDir: blocker.appendingPathComponent("data"))
         #expect(result.status == 0)
         #expect(result.stdout.isEmpty)
+    }
+
+    // MARK: hook claude: request text over the socket (phase 4)
+
+    private static let questionSession = "33333333-cccc-4ddd-8eee-000000000003"
+
+    private func claudeStdin(_ name: String) throws -> Data {
+        let url = try #require(Bundle.module.url(
+            forResource: name, withExtension: "json", subdirectory: "Fixtures/claude/hook-stdin"))
+        return try Data(contentsOf: url)
+    }
+
+    private func claudeStdin(_ object: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["session_id": Self.questionSession].merging(object) { $1 })
+    }
+
+    private static func socket(in directory: ShortTempDirectory) -> URL {
+        directory.url.appendingPathComponent(AppConstants.requestSocketFileName)
+    }
+
+    private static func startedListener(in directory: ShortTempDirectory, into inbox: Inbox) throws -> RequestTextListener {
+        let listener = RequestTextListener(socket: socket(in: directory)) { inbox.add($0) }
+        try listener.start()
+        return listener
+    }
+
+    /// Review Focus 1: whatever goes wrong, `hook PermissionRequest` prints nothing, exits 0 and ends in time.
+    @Test func permissionRequestNeverDecides() throws {
+        let request = try claudeStdin("permission-request-bash")
+        let big = Data(#"{"session_id":"s1","tool_name":"Bash","tool_input":{"command":""#.utf8)
+            + Data(repeating: 0x61, count: 2 * 1024 * 1024) + Data(#""}}"#.utf8)
+        let blocker = root.appendingPathComponent("not-a-directory")
+        try Data("x".utf8).write(to: blocker)
+        let noSocket = try ShortTempDirectory()
+        let silentDirectory = try ShortTempDirectory()
+        let silent = try SilentListener(at: Self.socket(in: silentDirectory))
+        defer { silent.close() }
+        let arguments = ["hook", "PermissionRequest"]
+        let cases: [(name: String, run: Run)] = [
+            ("2 MiB stdin", try run(arguments, stdin: big, dataDir: noSocket.url)),
+            ("invalid JSON", try run(arguments, stdin: Data("{ not json".utf8), dataDir: noSocket.url)),
+            ("unwritable data dir", try run(arguments, stdin: request, dataDir: blocker.appendingPathComponent("data"))),
+            ("no socket", try run(arguments, stdin: request, dataDir: noSocket.url)),
+            ("listener that never reads", try run(arguments, stdin: request, dataDir: silentDirectory.url)),
+            ("stdin never closes", try run(arguments, stdin: request, dataDir: noSocket.url, keepsStdinOpen: true)),
+        ]
+        for (name, result) in cases {
+            #expect(result.status == 0, "\(name)")
+            #expect(result.stdout.isEmpty, "\(name)")
+            #expect(result.elapsed < AppConstants.hookRelayDeadline + 1, "\(name)")
+        }
+    }
+
+    @Test func relayDeliversQuestionTextToListener() async throws {
+        let directory = try ShortTempDirectory()
+        let inbox = Inbox()
+        let listener = try Self.startedListener(in: directory, into: inbox)
+        defer { listener.stop() }
+
+        let result = try run(["hook", "PreToolUse"], stdin: claudeStdin("pre-tool-ask-user-question"), dataDir: directory.url)
+        #expect(result.status == 0)
+        #expect(result.stdout.isEmpty)
+
+        let text = try #require(await inbox.wait(for: 1).first)
+        #expect(text.kind == .question)
+        #expect(text.sessionId == Self.questionSession)
+        #expect(text.questions.map(\.question) == ["Which database should the service use?", "Which extras do you want?"])
+        let line = try #require(try recordedLines(in: directory.url).first)
+        let recordedAt = try #require(line["ts"] as? Double)
+        #expect(abs(text.observedAt.timeIntervalSince1970 - recordedAt) < 1e-6)   // one `now` for both
+    }
+
+    @Test func otherToolPreToolUseSendsNothing() async throws {
+        let directory = try ShortTempDirectory()
+        let inbox = Inbox()
+        let listener = try Self.startedListener(in: directory, into: inbox)
+        defer { listener.stop() }
+
+        let read = try claudeStdin(["tool_name": "Read", "tool_input": ["file_path": "/a/b.swift"]])
+        #expect(try run(["hook", "PreToolUse"], stdin: read, dataDir: directory.url).status == 0)
+        // A question afterwards proves the channel works, so the absence above means something.
+        #expect(try run(["hook", "PreToolUse"], stdin: claudeStdin("pre-tool-ask-user-question"), dataDir: directory.url).status == 0)
+
+        _ = await inbox.wait(for: 1)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(inbox.all.map(\.kind) == [.question])
+        #expect(try recordedLines(in: directory.url).count == 2)
+    }
+
+    /// Review Focus 2: the request text reaches the listener, never a file or stderr; the lines keep only kept fields.
+    @Test func requestTextNeverReachesDiskOrStderr() async throws {
+        let marker = "MARKER-5e1f0c"
+        let stdins: [(event: String, stdin: Data)] = [
+            ("PreToolUse", try claudeStdin([
+                "tool_name": "AskUserQuestion",
+                "tool_input": ["questions": [[
+                    "question": "Pick \(marker)?", "header": "H \(marker)",
+                    "options": [["label": "L \(marker)", "description": "d"]],
+                ]]],
+            ])),
+            ("PermissionRequest", try claudeStdin(["tool_name": "ExitPlanMode", "tool_input": ["plan": "# Plan \(marker)"]])),
+            ("PermissionRequest", try claudeStdin(["tool_name": "Bash", "tool_input": ["command": "echo \(marker)"]])),
+            ("StopFailure", try claudeStdin(["error": "rate_limit", "error_details": "429 \(marker)"])),
+        ]
+        let directory = try ShortTempDirectory()
+        let inbox = Inbox()
+        let listener = try Self.startedListener(in: directory, into: inbox)
+        defer { listener.stop() }
+        let blocker = root.appendingPathComponent("not-a-directory")
+        try Data("x".utf8).write(to: blocker)
+
+        var stderr = Data()
+        for (event, stdin) in stdins {
+            stderr += try run(["hook", event], stdin: stdin, dataDir: directory.url).stderr
+            stderr += try run(["hook", event], stdin: stdin, dataDir: blocker.appendingPathComponent("data")).stderr
+        }
+
+        let received = await inbox.wait(for: stdins.count)
+        #expect(received.count == stdins.count)
+        let encoder = JSONEncoder()
+        for text in received {   // the channel did carry the marker: its absence below is meaningful
+            #expect(String(decoding: try encoder.encode(text), as: UTF8.self).contains(marker))
+        }
+        #expect(!stderr.isEmpty)   // the unwritable runs warned
+        #expect(!String(decoding: stderr, as: UTF8.self).contains(marker))
+        let files = try #require(FileManager.default.enumerator(at: directory.url, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+        #expect(files.map(\.lastPathComponent) == ["hook-events.jsonl"])
+        for file in files {
+            #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains(marker), "\(file.lastPathComponent)")
+        }
+        for line in try recordedLines(in: directory.url) {
+            let payload = try #require(line["payload"] as? [String: Any])
+            #expect(Set(payload.keys).isSubset(of: ClaudeIntegrationKeys.keptPayloadFields))
+        }
+    }
+
+    @Test func relayExitsWithinDeadlineWhenStdinStaysOpen() throws {
+        let directory = try ShortTempDirectory()
+        let claude = try run(["hook", "PermissionRequest"], stdin: claudeStdin("permission-request-bash"),
+                             dataDir: directory.url, keepsStdinOpen: true)
+        #expect(claude.status == 0)
+        #expect(claude.stdout.isEmpty)
+        #expect(claude.elapsed >= AppConstants.hookRelayDeadline)   // it was the deadline, not stdin's end
+        #expect(claude.elapsed < 3)
+
+        // Antigravity still gets its answer (the relay never blocks one of its tools).
+        let antigravity = try run(["hook", "antigravity", "PreToolUse"], stdin: Data(Self.antigravityPreToolUse.utf8),
+                                  dataDir: directory.url, keepsStdinOpen: true)
+        #expect(antigravity.status == 0)
+        #expect(antigravity.text == Self.antigravityAllow)
+        #expect(antigravity.elapsed < 3)
     }
 
     // MARK: hook antigravity

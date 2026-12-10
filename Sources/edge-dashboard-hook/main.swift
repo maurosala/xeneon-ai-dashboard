@@ -3,7 +3,9 @@ import Foundation
 
 // Called by Claude Code, Codex and Antigravity hooks and by Claude's status line. `hook` and `statusline` always exit 0 and
 // never write anything to stdout but the relayed status line or the hook response: a broken dashboard must not
-// break the agent. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install scripts.
+// break the agent. `hook` ends by `AppConstants.hookRelayDeadline` whatever happens. Nothing written to stderr ever
+// includes stdin or request text. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install
+// scripts.
 
 signal(SIGPIPE, SIG_IGN)
 
@@ -24,6 +26,30 @@ func readHookInput() -> Data {
         while let chunk = try? input.read(upToCount: AppConstants.hookStdinLimit), !chunk.isEmpty {}
     }
     return data
+}
+
+/// One `hook` call:
+/// 1. the deadline is armed;
+/// 2. stdin is read;
+/// 3. the response goes out, before recording: whatever the stdin or the data dir, Antigravity always gets its
+///    answer (`PreToolUse` is never blocked), and Codex its `{}`; Claude gets nothing (the relay never decides);
+/// 4. `now` is taken once;
+/// 5. the line is recorded with that `now`;
+/// 6. for Claude, the request text (stamped with the same `now`) goes to the app's socket; no app, no text.
+func relayHook(_ invocation: HookInvocation) {
+    let response = HookRelayResponse(body: invocation.responseBody)
+    let deadline = HookRelayDeadline.arm(response: response)
+    let input = readHookInput()
+    response.writeOnce()
+    let now = Date()
+    do {
+        try HookEventRecorder.record(provider: invocation.provider, event: invocation.event, stdin: input, paths: paths, now: now)
+    } catch { warn("\(error)") }
+    if invocation.provider == .claude,
+       let text = ClaudeRequestExtractor.request(event: invocation.event, stdin: input, now: now) {
+        RequestTextSender.send(text, to: paths.requestSocket)
+    }
+    deadline.cancel()
 }
 
 func warn(_ message: String) {
@@ -73,14 +99,8 @@ func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
 
 switch arguments.first {
 case ClaudeIntegrationKeys.hookSubcommand:
-    // The response goes out before recording: whatever the stdin or the data dir, Antigravity always gets its
-    // answer (`PreToolUse` is never blocked), and Codex its `{}`.
     if let invocation = HookInvocation.parse(arguments) {
-        let input = readHookInput()
-        try? FileHandle.standardOutput.write(contentsOf: invocation.responseBody)
-        do {
-            try HookEventRecorder.record(provider: invocation.provider, event: invocation.event, stdin: input, paths: paths)
-        } catch { warn("\(error)") }
+        relayHook(invocation)
     } else {
         warn(usage)
         try? FileHandle.standardOutput.write(contentsOf: HookInvocation.fallbackResponseBody(for: arguments))

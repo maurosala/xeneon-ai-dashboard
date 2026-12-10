@@ -32,6 +32,8 @@ public struct SourcePaths: Sendable {
     public var claudeLimits: URL { dataDir.appendingPathComponent(AppConstants.claudeLimitsFileName) }
     public var sessionState: URL { dataDir.appendingPathComponent(AppConstants.sessionStateFileName) }
     public var claudeAgentsState: URL { dataDir.appendingPathComponent(AppConstants.claudeAgentsStateFileName) }
+    /// The request-text socket (`RequestTextListener`, `RequestTextSender`).
+    public var requestSocket: URL { dataDir.appendingPathComponent(AppConstants.requestSocketFileName) }
     public var originalStatusLine: URL { dataDir.appendingPathComponent(AppConstants.originalStatusLineFileName) }
     public var claudeSettingsBackup: URL {
         URL(fileURLWithPath: claudeSettings.path + ClaudeIntegrationKeys.settingsBackupSuffix)

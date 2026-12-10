@@ -88,6 +88,29 @@ public enum AppConstants {
     /// Request texts the app keeps in memory (`PendingRequestStore`); over it, the oldest go.
     public static let pendingRequestCap = 64
 
+    // Request-text socket between the hook relay and the app (seconds, bytes)
+    /// Every `hook` call ends this long after it started (exit 0, its response written): async Claude hooks get no
+    /// timeout from Claude.
+    public static let hookRelayDeadline: TimeInterval = 2
+    /// One `RequestText` JSON object per connection, at most this long; a longer or undecodable one is dropped.
+    public static let requestTextMessageLimit = 65_536
+    /// The relay gives the whole send (connect and write) up after this long: the app is not reading.
+    public static let requestSendTimeout: TimeInterval = 0.25
+    /// The listener drops a client that has not sent its whole message and closed within this long.
+    public static let requestReadTimeout: TimeInterval = 0.5
+    /// Longest socket path, in bytes: `sockaddr_un.sun_path` holds 104 with the terminating NUL.
+    public static let unixSocketPathLimit = 103
+    /// Owner read and write only.
+    static let requestSocketPermissions: mode_t = 0o600
+    /// Connections the kernel queues before the listener accepts them.
+    static let requestSocketBacklog: Int32 = 16
+    /// Bytes read from a client at a time.
+    static let requestSocketReadChunk = 16 * 1024
+    /// The serial queue the listener accepts and reads on, off the main actor.
+    static let requestSocketQueueLabel = "com.maurosala.edge-dashboard.request-socket"
+    /// The queue the relay's deadline fires on (the main thread may be blocked reading stdin).
+    static let hookRelayDeadlineQueueLabel = "com.maurosala.edge-dashboard.hook-deadline"
+
     // `codex app-server` connection (seconds, bytes)
     public static let codexRequestTimeout: TimeInterval = 15
     /// Longest stdout line taken from the server; a longer one is dropped as `lineTooLong`.
@@ -123,6 +146,8 @@ public enum AppConstants {
     public static let claudeAgentsStateFileName = "claude-agents.json"
     /// Version of the `claude-agents.json` format; a file with another version is ignored (start empty).
     public static let claudeAgentsStateVersion = 1
+    /// The local socket the relay sends request text to; the app creates it, owner-only.
+    public static let requestSocketFileName = "requests.sock"
 
     // Ingestion
     public static let jsonlExtension = "jsonl"
