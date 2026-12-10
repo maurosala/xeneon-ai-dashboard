@@ -86,6 +86,10 @@ Per provare gli script senza toccare il sistema si possono spostare tutte le des
 
 Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "First import of the logs…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
 
+### Font e licenze
+
+I font stanno in `resources/fonts/` e `scripts/build-app.sh` li copia in `Contents/Resources/Fonts/`: l'app non scarica nulla. Se mancano, l'app scrive su stderr `fonts: bundled fonts unavailable, using system fonts` e usa i font di sistema. Sono Space Grotesk e Space Mono (SIL Open Font License, `OFL-SpaceGrotesk.txt` e `OFL-SpaceMono.txt`) e Ubuntu (Ubuntu Font Licence, `UFL.txt`); i testi delle licenze viaggiano con i file.
+
 ## Rilasciare una versione
 
 1. Aggiorna `VERSION` (SemVer `MAJOR.MINOR.PATCH`, senza `v`) e fai il merge su `main`.

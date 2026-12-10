@@ -24,6 +24,7 @@ enum PreviewRenderer {
     }
 
     private static func renderAll(to directory: URL) throws {
+        FontRegistry.registerBundledFonts()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for variant in PreviewSettings.variants {
             try render(variant, to: directory.appending(path: fileName(variant.size, suffix: variant.suffix)))

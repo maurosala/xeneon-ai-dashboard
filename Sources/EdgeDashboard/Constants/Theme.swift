@@ -1,45 +1,48 @@
 import SwiftUI
 import DashboardCore
 
-/// Colors, opacities and type of the holographic HUD (mockup "B · Vivo"). Sizes live in `ThemeGeometry.swift`;
+/// Colors, opacities and type of the console look (Stitch mockups). Sizes live in `ThemeGeometry.swift`;
 /// they are for the 2560×720 Edge strip at scale 1 and views multiply them by `LayoutMetrics.scale`.
 enum Theme {
     enum Palette {
         // Base colors
-        static let background = Color(hex: 0x02070D)
+        static let background = Color(hex: 0x0E1416)
         /// Radial glow rising from the bottom center of the background.
-        static let backgroundGlow = Color(hex: 0x06283A)
-        static let cyan = Color(hex: 0x2FD8FF)
-        static let ice = Color(hex: 0x8FF3FF)
-        static let violet = Color(hex: 0xA98BFF)
-        /// Amber yellow, reserved for "waiting" (Mauro's choice, live test 2026-12-10: the old orange read as
-        /// Claude's). The family keeps the relationships of the first palette (base 0xFF9A3C): per RGB channel,
-        /// `hotPulse` is the base deepened (green × 0.91, blue × 0.67), `hotBracket` the base 53 % toward white,
-        /// `hotText` 71 % toward white.
-        static let hot = Color(hex: 0xFFC940)
+        static let backgroundGlow = Color(hex: 0x131B1D)
+        /// Top bar and ticker bars.
+        static let bar = Color(hex: 0x090F11)
+        /// Card surface and the followed card's brighter surface.
+        static let cardSurface = Color(hex: 0x1A2122).opacity(Opacity.cardSurface)
+        static let cardFollowed = Color(hex: 0x242B2D).opacity(Opacity.cardFollowed)
+        static let border = Color(hex: 0x3C494C).opacity(Opacity.border)
+        static let cyan = Color(hex: 0x22D3EE)
+        static let ice = Color(hex: 0x67E8F9)
+        static let violet = Color(hex: 0xA78BFA)
+        /// Amber, reserved for "waiting" (the old orange read as Claude's).
+        static let hot = Color(hex: 0xFBBF24)
         static let hotGlow = hotPulse.opacity(Opacity.hotGlow)
         /// Pulsing glow around a waiting row.
-        static let hotPulse = Color(hex: 0xFFB72B)
+        static let hotPulse = Color(hex: 0xF5B312)
         /// Corner brackets of a waiting panel.
-        static let hotBracket = Color(hex: 0xFFE6A5)
+        static let hotBracket = Color(hex: 0xFDE68A)
         /// Action text of a waiting row.
-        static let hotText = Color(hex: 0xFFEFC8)
+        static let hotText = Color(hex: 0xFEF3C7)
         /// Project name of a waiting row.
         static let hotTitle = Color.white
         static let scanlineShade = Color.black
 
         // Text
-        static let textPrimary = Color(hex: 0xDFF9FF)
-        static let textMuted = Color(hex: 0xBEEBFF).opacity(Opacity.secondaryText)
+        static let textPrimary = Color(hex: 0xDDE4E5)
+        static let textMuted = Color(hex: 0xBBC9CD).opacity(Opacity.secondaryText)
         /// `textMuted` under "Aumenta contrasto".
-        static let textMutedHighContrast = Color(hex: 0xBEEBFF).opacity(Opacity.secondaryTextHighContrast)
+        static let textMutedHighContrast = Color(hex: 0xDDE4E5).opacity(Opacity.secondaryTextHighContrast)
         /// Section labels and the counts beside them.
         static let label = cyan
         static let labelGlow = cyan.opacity(Opacity.labelGlow)
         static let ticker = cyan.opacity(Opacity.ticker)
 
         // HUD pieces
-        static let gridLine = cyan.opacity(Opacity.gridLine)
+        static let gridLine = Color(hex: 0x3C494C).opacity(Opacity.gridLine)
         static let bracket = ice
         static let scanBand = cyan.opacity(Opacity.scanBand)
         /// Empty segments of the weekly bar.
@@ -52,19 +55,19 @@ enum Theme {
 
         // Meaning
         /// Provider colours (Mauro's choice): Claude's brand orange, Codex violet, Antigravity Google blue.
-        static let claude = Color(hex: 0xD97757)
+        static let claude = Color(hex: 0xFF7A45)
         static let codex = violet
-        static let antigravity = Color(hex: 0x6EA8FF)
+        static let antigravity = Color(hex: 0x38BDF8)
         /// Opaque panel surface under "Riduci trasparenza" (design token "Superficie pannelli").
-        static let panelSolid = Color(hex: 0x0B1726)
+        static let panelSolid = Color(hex: 0x1A2122)
         /// The top bar's discreet degraded-data note: cool, never warm (amber is for "waiting", coral for errors).
         static let staleNote = ice
         static let working = cyan
         static let waiting = hot
         /// "Answer ready": green and static, not a request (design token "conclusa").
-        static let ready = Color(hex: 0x6DE3B1)
+        static let ready = Color(hex: 0x34D399)
         /// A confirmed error: coral, never pulsing; pinker and brighter than Claude's orange.
-        static let error = Color(hex: 0xFF6D7A)
+        static let error = Color(hex: 0xFB7185)
         /// "Not updated": cool, like the degraded-data note.
         static let unknownState = ice
         /// Outline around the pinned session row.
@@ -88,12 +91,15 @@ enum Theme {
 
     /// Opacities of the mockup's rgba() colors and layers.
     enum Opacity {
-        static let secondaryText = 0.55
-        static let secondaryTextHighContrast = 0.9
+        static let secondaryText = 1.0
+        static let secondaryTextHighContrast = 1.0
         static let labelGlow = 0.35
         static let hotGlow = 0.55
         static let ticker = 0.45
-        static let gridLine = 0.10
+        static let gridLine = 0.14
+        static let cardSurface = 0.6
+        static let cardFollowed = 0.78
+        static let border = 0.5
         /// The grid layer as a whole, on top of the line color.
         static let gridLayer = 0.45
         static let scanBand = 0.07
@@ -123,11 +129,23 @@ enum Theme {
         /// Coloured labels that carry a state (ERRORS, AUTO · SUPERVISING) under "Aumenta contrasto": same colour,
         /// heavier strokes.
         static let highContrastLabel: Font.Weight = .semibold
+
+        private static let boldWeights: Set<Font.Weight> = [.semibold, .bold, .heavy, .black]
+
+        /// `.semibold` and heavier: the bundled faces only come in two weights.
+        static func isBold(_ weight: Font.Weight) -> Bool { boldWeights.contains(weight) }
+
+        static func isMediumOrBold(_ weight: Font.Weight) -> Bool { weight == .medium || isBold(weight) }
     }
 
     enum FontName {
-        /// DIN Alternate ships only in Bold on macOS.
-        static let display = "DINAlternate-Bold"
+        /// Space Grotesk ships Medium and Bold (no SemiBold upstream): Medium for names, Bold for emphasised values.
+        static let display = "SpaceGrotesk-Medium"
+        static let displayBold = "SpaceGrotesk-Bold"
+        static let mono = "SpaceMono-Regular"
+        static let monoBold = "SpaceMono-Bold"
+        static let body = "Ubuntu-Regular"
+        static let bodyMedium = "Ubuntu-Medium"
     }
 
     enum FontSize {
@@ -225,14 +243,20 @@ enum Theme {
 }
 
 extension Font {
-    /// DIN Alternate Bold, for names and large numbers.
-    static func hudDisplay(size: CGFloat, scale: CGFloat) -> Font {
-        .custom(Theme.FontName.display, fixedSize: size * scale)
+    /// Space Grotesk, for names and large numbers: Bold from `.semibold` up, Medium below.
+    static func hudDisplay(size: CGFloat, scale: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .custom(Theme.Weight.isBold(weight) ? Theme.FontName.displayBold : Theme.FontName.display, fixedSize: size * scale)
     }
 
-    /// SF Mono, for labels, tags, metadata and times (uppercase, tracked: see `Theme.Tracking`).
+    /// Space Mono, for labels, tags, metadata and times (uppercase, tracked: see `Theme.Tracking`). Regular and
+    /// Bold only: `.semibold` and heavier map to Bold.
     static func hudMono(size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: size * scale, weight: weight, design: .monospaced)
+        .custom(Theme.Weight.isBold(weight) ? Theme.FontName.monoBold : Theme.FontName.mono, fixedSize: size * scale)
+    }
+
+    /// Ubuntu, for long text (reason, question, plan): Medium from `.medium` up, Regular below.
+    static func consoleBody(size: CGFloat, scale: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom(Theme.Weight.isMediumOrBold(weight) ? Theme.FontName.bodyMedium : Theme.FontName.body, fixedSize: size * scale)
     }
 }
 

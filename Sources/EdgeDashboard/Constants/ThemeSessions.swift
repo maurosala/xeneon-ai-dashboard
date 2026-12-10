@@ -6,9 +6,9 @@ import DashboardCore
 extension Theme {
     /// Zone widths: fractions of the width left after the paddings and the gaps between zones.
     enum Zones {
-        static let wideQuotas: CGFloat = 0.20
+        static let wideQuotas: CGFloat = 0.25
         static let wideSessions: CGFloat = 0.50
-        static let wideDetail: CGFloat = 0.30
+        static let wideDetail: CGFloat = 0.25
         /// Medium layout: quotas | sessions (the detail slides over the sessions).
         static let mediumQuotas: CGFloat = 0.36
     }
