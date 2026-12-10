@@ -925,3 +925,105 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(lines.allSatisfy { !$0.contains(marker) }, "the engine log holds request text")
     }
 }
+
+@Suite struct DashboardEngineActivityTests {
+    @Test func ingestFeedsActivity() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-30)),
+            hookLine("PreToolUse", session: "s1", at: now.addingTimeInterval(-20), extra: #","tool_name":"Bash""#),
+            permissionLine(session: "s1", at: now.addingTimeInterval(-10)),
+        ])
+        let engine = try box.makeEngine()
+
+        // The first pass and the launch replay read the same lines: each transition is logged once.
+        var state = try await engine.refresh(now: now)
+        #expect(state.activity.map(\.kind) == [.needsApproval(.permission), .toolChanged("Bash"), .startedWorking])
+        #expect(state.activity.map(\.at) == [-10, -20, -30].map { now.addingTimeInterval($0) })
+        #expect(state.activity.allSatisfy { $0.source == .hooks && $0.sessionKey == "claude:s1" && $0.project == "s1" })
+
+        try box.appendHookEvents([hookLine("Stop", session: "s1", at: now.addingTimeInterval(5))])
+        state = try await engine.refresh(now: now.addingTimeInterval(6))
+        #expect(state.activity.map(\.kind).first == .answerReady)
+        #expect(state.activity.count == 4)
+        // A rebuild records nothing new.
+        #expect(try await engine.rebuild(now: now.addingTimeInterval(7)).activity == state.activity)
+    }
+
+    @Test func claudeAgentsChangeFeedsActivityOnce() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+
+        var state = try await engine.applyClaudeAgents(.success([agent("solo", .busy)]), now: now)
+        #expect(state.activity.isEmpty)   // first sight: no history for an agents-only session
+        let waiting = [agent("solo", .waiting, waitingFor: .permissionPrompt)]
+        state = try await engine.applyClaudeAgents(.success(waiting), now: now.addingTimeInterval(2))
+        state = try await engine.applyClaudeAgents(.success(waiting), now: now.addingTimeInterval(4))
+        state = try await engine.rebuild(now: now.addingTimeInterval(5))
+
+        let event = try #require(state.activity.first)
+        #expect(state.activity.count == 1)
+        #expect(event.kind == .needsApproval(.permission))
+        #expect(event.source == .claudeAgents)
+        #expect(event.at == now.addingTimeInterval(2))
+        #expect(event.sessionKey == "claude:solo")
+    }
+
+    /// Review Focus 3: a hidden provider's events stay in memory but are not shown.
+    @Test func hiddenProviderActivityProjected() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: now.addingTimeInterval(-20)),
+            codexHookLine("UserPromptSubmit", at: now.addingTimeInterval(-10)),
+        ])
+        let state = try await box.makeEngine().refresh(now: now)
+        #expect(Set(state.activity.map(\.provider)) == [.claude, .codex])
+
+        #expect(VisibleProjection.project(state, visible: [.claude]).activity.map(\.provider) == [.claude])
+        #expect(VisibleProjection.project(state, visible: [.codex]).activity.map(\.provider) == [.codex])
+        #expect(VisibleProjection.project(state, visible: []).activity.isEmpty)
+    }
+
+    /// The activity log lives in memory only: no new file, and request texts reach neither a file nor the log.
+    @Test func activityNeverSaved() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let marker = "SECRET-MARKER-\(UUID().uuidString)"
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([
+            hookLine("UserPromptSubmit", session: "s1", at: asked.addingTimeInterval(-5)),
+            askLine("PreToolUse", session: "s1", at: asked),
+            hookLine("StopFailure", session: "s2", at: asked),
+        ])
+        try Data("not json".utf8).write(to: box.paths.sessionState)
+        let logged = Mutex<[String]>([])
+        let engine = DashboardEngine(
+            paths: box.paths, store: try UsageStore(databaseURL: box.paths.database),
+            calendar: Calendar(identifier: .gregorian), log: { line in logged.withLock { $0.append(line) } }
+        )
+        _ = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, text: marker), now: now)
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: asked, text: marker, failure: .serverError), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .busy)]), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .idle)]), now: now.addingTimeInterval(1))
+        let state = try await engine.refresh(now: now.addingTimeInterval(2))
+        #expect(state.activity.contains { $0.source == .hooks })
+        #expect(state.activity.contains { $0.source == .claudeAgents })
+
+        // The database may come with its `-wal` / `-shm` companions.
+        let known = Set([box.paths.hookEvents, box.paths.sessionState, box.paths.claudeAgentsState, box.paths.database]
+            .map(\.lastPathComponent))
+        for subpath in try FileManager.default.subpathsOfDirectory(atPath: box.root.path) {
+            let url = box.root.appendingPathComponent(subpath)
+            if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true { continue }
+            let name = url.lastPathComponent
+            #expect(known.contains { name.hasPrefix($0) }, "\(name) is a new file")
+            #expect(!(try Data(contentsOf: url)).contains(Data(marker.utf8)), "\(name) holds request text")
+        }
+        let lines = logged.withLock { $0 }
+        #expect(!lines.isEmpty)
+        #expect(lines.allSatisfy { !$0.contains(marker) }, "the engine log holds request text")
+    }
+}

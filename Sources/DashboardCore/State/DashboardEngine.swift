@@ -31,6 +31,10 @@ import Foundation
 ///   from collection).
 /// - Request texts: `applyRequestText(_:now:)` keeps each text in memory (`PendingRequestStore`), fed too by every
 ///   ingested event; they are shown in `DashboardState.requests` and never saved anywhere.
+/// - Activity Stream (`ActivityLog`, memory only, never saved): each ingested event logs its session's change (source
+///   hooks); sessions only `claude agents` knows log the state changes seen between two states (source claude
+///   agents). The first pass also runs, off the actor and beside the pass, a one-time replay of the hook log's tail
+///   (`ActivityReplay`), whose events seed the log; duplicates are skipped.
 /// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents`, by
 ///   the last Codex app-server read (`applyCodexQuota(_:now:)`) and by `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
@@ -44,6 +48,13 @@ public actor DashboardEngine {
     private var claudeAgents: ClaudeAgentsRecord
     /// Request texts (`RequestTextListener`'s socket texts): memory only, never saved, so a restart forgets them.
     private var requests = PendingRequestStore()
+    /// The Activity Stream: memory only, never saved.
+    private var activity = ActivityLog()
+    /// The sessions only `claude agents` knew at the last state, to find their state changes.
+    private var lastAgentsOnly: [SessionSnapshot.ID: SessionSnapshot] = [:]
+    private let hookLogURL: URL
+    private let rotatedHookLogURL: URL
+    private var hasStartedActivityReplay = false
     /// In memory only: a successful read that changed nothing is not saved.
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
@@ -79,6 +90,8 @@ public actor DashboardEngine {
         figures = ArchiveFiguresCache(store: store, calendar: calendar)
         sessionStateURL = paths.sessionState
         claudeAgentsURL = paths.claudeAgentsState
+        hookLogURL = paths.hookEvents
+        rotatedHookLogURL = paths.rotatedHookEvents
         self.log = log
         sessions = JSONStateFile.load(SessionStateMachine.self, from: paths.sessionState, log: log) ?? SessionStateMachine()
         claudeAgents = Self.loadClaudeAgents(from: paths.claudeAgentsState, log: log)
@@ -186,6 +199,7 @@ public actor DashboardEngine {
         let merged = ClaudeSessionMerger.merge(
             hook: hookSessions, activity: sessions.activity, agents: Array(claudeAgents.sessions.values), now: now
         )
+        recordAgentsOnlyChanges(merged: merged, hook: hookSessions)
         let withData = Self.providersWithData(figures: figures, sessions: hookSessions)
         let integrations = IntegrationStatus.defaults(providersWithData: withData)
             .merging(reportedIntegrations) { _, reported in reported }
@@ -194,6 +208,23 @@ public actor DashboardEngine {
                                           disabledSources: disabledSources, titles: titles)
             .withIngestionError(ingestionError)
             .withRequests(requests.shown(for: merged))
+            .withActivity(activity.events)
+    }
+
+    /// The sessions only `claude agents` knows (no hook snapshot) have no events: a state change between the last state
+    /// and this one is logged at the new state's `since`. A first sight logs nothing (no history, design §3). The
+    /// sessions the hooks know are logged from their events only, so a poll that sees a change before the hook log
+    /// does cannot log it twice, at two times or (a question reported as a permission prompt) as two kinds.
+    private func recordAgentsOnlyChanges(merged: [SessionSnapshot], hook: [SessionSnapshot]) {
+        let hookIds = Set(hook.map(\.id))
+        var current: [SessionSnapshot.ID: SessionSnapshot] = [:]
+        for session in merged where !hookIds.contains(session.id) {
+            current[session.id] = session
+            if let previous = lastAgentsOnly[session.id], previous.state != session.state {
+                activity.recordStateChange(before: previous, after: session, at: session.state.since, source: .claudeAgents)
+            }
+        }
+        lastAgentsOnly = current
     }
 
     /// The providers with any limit, token or session known.
@@ -209,16 +240,14 @@ public actor DashboardEngine {
     /// The actor is free while the pass runs.
     public func ingest(now: Date, scope: IngestionScope = .all) async {
         readFiguresBeforeFirstPass(now: now)
+        let replay = startActivityReplay(now: now)
         passesInFlight += 1
         let pass = await ingestion.run(scope)
         passesInFlight -= 1
         let before = sessions
         do {
             let events = SessionEventFilter.recent(try pass.events.get(), now: now)
-            for event in events {
-                sessions.apply(event)
-                requests.apply(event)
-            }
+            for event in events { apply(event) }
             ingestionError = Self.summary(of: pass.errors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
@@ -230,6 +259,29 @@ public actor DashboardEngine {
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         record(pass.changes)
         refreshTitles(now: now)
+        if let replay { activity.seed(with: await replay.value) }
+    }
+
+    /// One event to the sessions and request texts, and the change it made to the activity log.
+    private func apply(_ event: SessionEvent) {
+        let key = event.sessionKey
+        let before = sessions.snapshot(for: key, at: event.timestamp)
+        sessions.apply(event)
+        requests.apply(event)
+        activity.record(
+            before: before, after: sessions.snapshot(for: key, at: event.timestamp), at: event.timestamp, source: .hooks,
+            failure: requests.failure(for: key)
+        )
+    }
+
+    /// The launch replay of the hook log's tail, started by the first pass only. It runs detached, beside the pass,
+    /// so the actor stays free and the first states are never held up; the pass seeds the log with it when both end.
+    private func startActivityReplay(now: Date) -> Task<[ActivityEvent], Never>? {
+        guard !hasStartedActivityReplay else { return nil }
+        hasStartedActivityReplay = true
+        let hookLog = hookLogURL
+        let rotated = rotatedHookLogURL
+        return Task.detached(priority: .utility) { ActivityReplay.events(hookLog: hookLog, rotated: rotated, now: now) }
     }
 
     /// Keeps the titles of the sessions the machine still holds, then reads the Antigravity summaries of the

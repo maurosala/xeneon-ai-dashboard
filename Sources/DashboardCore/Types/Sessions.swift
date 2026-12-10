@@ -86,6 +86,11 @@ public struct SessionEvent: Equatable, Sendable {
     }
 }
 
+extension SessionEvent {
+    /// The `SessionSnapshot.ID` of the session the event belongs to.
+    var sessionKey: SessionSnapshot.ID { "\(provider.rawValue):\(sessionId)" }
+}
+
 /// A tool named by an event, and when (`ClaudePermissionPairing`). Codable: it is part of the saved session state.
 struct ToolMark: Equatable, Codable, Sendable {
     let name: String

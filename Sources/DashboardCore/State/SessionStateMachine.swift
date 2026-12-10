@@ -70,10 +70,16 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
             .sorted(by: SessionSnapshot.isOrderedBefore)
     }
 
+    /// One session as `snapshots(at:)` shows it; nil when unknown or no longer shown. The activity log compares it
+    /// before and after each event.
+    func snapshot(for key: SessionSnapshot.ID, at now: Date) -> SessionSnapshot? {
+        entries[key].flatMap { Self.snapshot(of: $0, at: now) }
+    }
+
     // MARK: - Applying events
 
     private static func key(for event: SessionEvent) -> SessionSnapshot.ID {
-        "\(event.provider.rawValue):\(event.sessionId)"
+        event.sessionKey
     }
 
     /// Events that must not touch the session at all (not even its last-event time):

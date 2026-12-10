@@ -14,6 +14,13 @@ public enum AppConstants {
     /// A ready answer (P2) or a failure (P1) keeps its supervision priority this long after it happened (seconds).
     public static let readyPriorityWindow: TimeInterval = 10 * 60
 
+    // Activity Stream (in memory only)
+    /// Activity events kept (`ActivityLog`); over it, the oldest go.
+    public static let activityLogCapacity = 200
+    /// At launch the stream is rebuilt from at most this many bytes at the end of the hook log (512 KB), the rotated
+    /// file included when the current one is shorter (`ActivityReplay`).
+    public static let activityReplayBytes = 524_288
+
     // Statistics
     public static let statsDays = 14
     public static let topProjectsCount = 3

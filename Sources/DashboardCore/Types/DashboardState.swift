@@ -13,6 +13,8 @@ public struct DashboardState: Equatable, Sendable {
     public let integrations: [Provider: IntegrationStatus]
     /// The request text of each session that waits or failed, by session id. In memory only (`PendingRequestStore`).
     public let requests: [SessionSnapshot.ID: RequestText]
+    /// The Activity Stream, newest first. In memory only (`ActivityLog`).
+    public let activity: [ActivityEvent]
 
     public init(
         limits: [Provider: ProviderLimitDisplay],
@@ -25,7 +27,8 @@ public struct DashboardState: Equatable, Sendable {
         topProjectsToday: [ProjectShare],
         ingestionError: String? = nil,
         integrations: [Provider: IntegrationStatus] = [:],
-        requests: [SessionSnapshot.ID: RequestText] = [:]
+        requests: [SessionSnapshot.ID: RequestText] = [:],
+        activity: [ActivityEvent] = []
     ) {
         self.limits = limits
         self.sessions = sessions
@@ -38,6 +41,7 @@ public struct DashboardState: Equatable, Sendable {
         self.ingestionError = ingestionError
         self.integrations = integrations
         self.requests = requests
+        self.activity = activity
     }
 }
 
@@ -47,13 +51,13 @@ extension DashboardState {
     public init(
         limits: [Provider: ProviderLimitDisplay], sessions: [SessionSnapshot], daily: [DailyTokens], todayTotal: Int,
         topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:],
-        requests: [SessionSnapshot.ID: RequestText] = [:]
+        requests: [SessionSnapshot.ID: RequestText] = [:], activity: [ActivityEvent] = []
     ) {
         let counts = SessionGroups.liveCounts(of: sessions)
         self.init(
             limits: limits, sessions: sessions, waitingCount: counts.requests, workingCount: counts.working,
             readyCount: counts.ready, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
-            ingestionError: ingestionError, integrations: integrations, requests: requests
+            ingestionError: ingestionError, integrations: integrations, requests: requests, activity: activity
         )
     }
 
@@ -79,7 +83,7 @@ extension DashboardState {
         DashboardState(
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error,
-            integrations: integrations, requests: requests
+            integrations: integrations, requests: requests, activity: activity
         )
     }
 
@@ -88,7 +92,16 @@ extension DashboardState {
         DashboardState(
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: ingestionError,
-            integrations: integrations, requests: requests
+            integrations: integrations, requests: requests, activity: activity
+        )
+    }
+
+    /// The same state with another Activity Stream.
+    public func withActivity(_ activity: [ActivityEvent]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests, activity: activity
         )
     }
 }

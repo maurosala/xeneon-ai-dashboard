@@ -32,7 +32,7 @@ public struct PendingRequestStore: Equatable, Sendable {
     /// never does). Claude's tool start paired with the permission request shown is not past it.
     public mutating func apply(_ event: SessionEvent) {
         guard !event.isFromSubagent, event.kind.resolvesRequest else { return }
-        let key = "\(event.provider.rawValue):\(event.sessionId)"
+        let key = event.sessionKey
         if let request = requests[key], event.timestamp > request.observedAt,
            !(event.kind == .failed && request.kind == .failure),
            !ClaudePermissionPairing.pairs(request, start: event) {
@@ -50,6 +50,12 @@ public struct PendingRequestStore: Equatable, Sendable {
                 requests[key] = nil
             }
         }
+    }
+
+    /// The category of the failure text held for the session, if any: the only part of it an activity event keeps.
+    func failure(for key: SessionSnapshot.ID) -> StopFailureKind? {
+        guard let request = requests[key], request.kind == .failure else { return nil }
+        return request.failure
     }
 
     /// The text to show for each session: a request while it waits, a failure while it is failed.
