@@ -60,5 +60,17 @@ struct QuotaBurnTests {
         #expect(QuotaBurn.shown(in: burns, kind: .weekly, window: .official(40, resetsAt: reset)) == nil)
         #expect(QuotaBurn.shown(in: nil, kind: .fiveHour, window: .official(14, resetsAt: reset)) == nil)
         #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .notYetUsed(0)) == nil)
+        #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .estimated(14, resetsAt: reset)) == burn)
+        #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .resetSinceObserved(resetsAt: reset)) == nil)
+        #expect(QuotaBurn.shown(in: burns, kind: .fiveHour, window: .unavailable(recentEffectiveTokens: 0)) == nil)
+    }
+
+    /// Only the chart span matters: older samples, except the one just before the cutoff, change nothing.
+    @Test func samplesOlderThanTheChartSpanDoNotChangeTheResult() {
+        let span = AppConstants.burnChartSpan / 60
+        let kept = [sample(10, minutesAgo: span + 5), sample(20, minutesAgo: 60), sample(30, minutesAgo: 0)]
+        let withOld = [sample(1, minutesAgo: span + 600), sample(2, minutesAgo: span + 300)] + kept
+        #expect(QuotaBurn.make(samples: withOld, now: now) == QuotaBurn.make(samples: kept, now: now))
+        #expect(QuotaBurn.make(samples: kept, now: now).buckets.compactMap { $0 }.isEmpty == false)
     }
 }

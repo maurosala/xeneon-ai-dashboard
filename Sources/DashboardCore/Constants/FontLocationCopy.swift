@@ -6,4 +6,8 @@ enum FontLocationCopy {
     static let repositoryDirectory = "resources/fonts"
     /// How many parents of the executable are tried (`swift run` sits four levels under the repository root).
     static let maxParents = 6
+    /// An executable at `<name>.app/Contents/MacOS/<exe>` runs from an installed bundle.
+    static let appBundleExtension = "app"
+    static let appContentsDirectory = "Contents"
+    static let appExecutableDirectory = "MacOS"
 }

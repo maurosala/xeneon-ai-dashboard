@@ -10,7 +10,11 @@ public struct QuotaBurn: Equatable, Sendable {
     /// `samples` belong to one provider and one window, in any order. Each consecutive pair is an interval whose
     /// rate is the percentage gained per hour; a drop is a reset and counts as 0.
     public static func make(samples: [QuotaSample], now: Date) -> QuotaBurn {
-        let sorted = samples.sorted { $0.observedAt < $1.observedAt }
+        let cutoff = now.addingTimeInterval(-AppConstants.burnChartSpan)
+        let ordered = samples.sorted { $0.observedAt < $1.observedAt }
+        // Only the chart span is drawn: keep the one sample before the cutoff so the first interval is complete.
+        let firstInSpan = ordered.firstIndex { $0.observedAt >= cutoff } ?? ordered.count
+        let sorted = Array(ordered[max(0, firstInSpan - 1)...])
         let intervals = zip(sorted, sorted.dropFirst()).map(Interval.init)
 
         let currentStart = now.addingTimeInterval(-AppConstants.burnCurrentSpan)
@@ -55,12 +59,14 @@ public struct QuotaBurn: Equatable, Sendable {
 }
 
 extension QuotaBurn {
-    /// The burn a quota card shows for the ring's window `kind`: none when that window has no burn, and none for a
-    /// window that has not started ("—"), even with samples left from the window before.
+    /// The burn a quota card shows for the ring's window `kind`: none when that window has no burn, and none unless
+    /// the ring shows a percentage (official or estimated), even with samples left from the window before.
     public static func shown(
         in burns: [LimitWindowKind: QuotaBurn]?, kind: LimitWindowKind, window: LimitDisplay
     ) -> QuotaBurn? {
-        if case .notYetUsed = window { return nil }
-        return burns?[kind]
+        switch window {
+        case .official, .estimated: return burns?[kind]
+        case .notYetUsed, .resetSinceObserved, .unavailable: return nil
+        }
     }
 }

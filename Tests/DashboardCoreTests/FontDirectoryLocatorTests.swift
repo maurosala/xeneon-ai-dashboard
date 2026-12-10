@@ -29,4 +29,12 @@ struct FontDirectoryLocatorTests {
         let paths = FontDirectoryLocator.candidates(bundleResources: URL(fileURLWithPath: "/B"), executable: deep)
         #expect(paths.count == 7)
     }
+
+    @Test func insideAnAppBundleOnlyTheBundleFontsAreCandidates() {
+        let app = URL(fileURLWithPath: "/Users/u/Applications/A.app/Contents/MacOS/EdgeDashboard")
+        let bundle = URL(fileURLWithPath: "/Users/u/Applications/A.app/Contents/Resources")
+        #expect(FontDirectoryLocator.candidates(bundleResources: bundle, executable: app).map(\.path)
+            == ["/Users/u/Applications/A.app/Contents/Resources/Fonts"])
+        #expect(FontDirectoryLocator.candidates(bundleResources: nil, executable: app).isEmpty)
+    }
 }
