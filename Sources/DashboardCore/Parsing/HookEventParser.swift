@@ -10,6 +10,7 @@ public enum HookEventParser {
         let project: String
         let kind: SessionEvent.Kind
         let isFromSubagent: Bool
+        var action: String?
     }
 
     public static func parse(line: String) -> SessionEvent? {
@@ -22,7 +23,8 @@ public enum HookEventParser {
         else { return nil }
         return SessionEvent(
             provider: provider, sessionId: mapped.sessionId, project: mapped.project,
-            timestamp: Date(timeIntervalSince1970: ts), kind: mapped.kind, isFromSubagent: mapped.isFromSubagent)
+            timestamp: Date(timeIntervalSince1970: ts), kind: mapped.kind, isFromSubagent: mapped.isFromSubagent,
+            action: mapped.action)
     }
 
     private static func mapped(provider: Provider, name: String, raw: RawLine) -> Mapped? {
@@ -32,7 +34,8 @@ public enum HookEventParser {
                   let (kind, isFromSubagent) = provider == .claude ? claude(name, payload) : codex(name, payload)
             else { return nil }
             let project = payload.cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
-            return Mapped(sessionId: sessionId, project: project, kind: kind, isFromSubagent: isFromSubagent)
+            return Mapped(sessionId: sessionId, project: project, kind: kind, isFromSubagent: isFromSubagent,
+                          action: provider == .codex ? codexAction(name, payload) : nil)
         case .antigravity:
             guard let payload = raw.antigravityPayload,
                   let sessionId = AntigravityHookMapping.sessionId(payload),
@@ -84,6 +87,14 @@ public enum HookEventParser {
         case .interrupt: return (.interrupted, false)
         case .subagentStart, .subagentStop: return (.heartbeat, true)
         }
+    }
+
+    /// M2: the `request_permissions` wait names that tool as the session's last action (its kind carries none), so the
+    /// detail shows what the session waits on instead of the previous turn's tool.
+    private static func codexAction(_ name: String, _ payload: RawPayload) -> String? {
+        guard CodexHookEvent(rawValue: name) == .preToolUse,
+              payload.tool_name == CodexHooksKeys.requestPermissionsTool else { return nil }
+        return CodexHooksKeys.requestPermissionsTool
     }
 
     /// `notification_type` (recent Claude Code versions) or, failing that, the message text.

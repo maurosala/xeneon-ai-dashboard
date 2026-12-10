@@ -66,9 +66,13 @@ public struct SessionEvent: Equatable, Sendable {
     /// Emitted by a subagent of the session (hook payload with a non-empty `agent_id`): it never ends a
     /// permission/question wait of the main session (Ruling R11).
     public let isFromSubagent: Bool
+    /// The tool an event names when its kind does not carry one (Codex's `request_permissions` wait): it becomes the
+    /// session's last action, so the detail shows the tool the session waits on (M2). `nil` for every other event.
+    public let action: String?
 
     public init(
-        provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind, isFromSubagent: Bool = false
+        provider: Provider, sessionId: String, project: String, timestamp: Date, kind: Kind, isFromSubagent: Bool = false,
+        action: String? = nil
     ) {
         self.provider = provider
         self.sessionId = sessionId
@@ -76,6 +80,7 @@ public struct SessionEvent: Equatable, Sendable {
         self.timestamp = timestamp
         self.kind = kind
         self.isFromSubagent = isFromSubagent
+        self.action = action
     }
 }
 

@@ -21,12 +21,16 @@ struct LiveReplayTests {
         try lines.map { try #require(HookEventParser.parse(line: $0), "\($0)") }
     }
 
-    /// The state of `sessionId` after `events`, read right after the last one.
-    private func state(of sessionId: String, after events: [SessionEvent]) throws -> SessionState {
+    /// The snapshot of `sessionId` after `events`, read right after the last one.
+    private func snapshot(of sessionId: String, after events: [SessionEvent]) throws -> SessionSnapshot {
         var machine = SessionStateMachine()
         for event in events { machine.apply(event) }
         let now = try #require(events.last).timestamp.addingTimeInterval(1)
-        return try #require(machine.snapshots(at: now).first { $0.sessionId == sessionId }).state
+        return try #require(machine.snapshots(at: now).first { $0.sessionId == sessionId })
+    }
+
+    private func state(of sessionId: String, after events: [SessionEvent]) throws -> SessionState {
+        try snapshot(of: sessionId, after: events).state
     }
 
     /// The events up to and including the first one of `sessionId` matching `isMatch`.
@@ -56,6 +60,10 @@ struct LiveReplayTests {
         let answeredAt = try #require(answered.last).timestamp
         #expect(answeredAt.timeIntervalSince(askedAt) > 37)
         #expect(try state(of: Self.codexSession, after: answered) == .working(since: answeredAt))
+
+        // M2: the detail names the tool the session waits on, not the previous turn's; the answer keeps it.
+        #expect(try snapshot(of: Self.codexSession, after: asked).lastAction == "request_permissions")
+        #expect(try snapshot(of: Self.codexSession, after: answered).lastAction == "request_permissions")
 
         // The turn then ends: a ready answer.
         let stop = try #require(all.last { $0.sessionId == Self.codexSession && $0.kind == .stopped })

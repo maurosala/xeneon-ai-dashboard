@@ -5,7 +5,8 @@ import Foundation
 ///
 /// Expiry (read time): working with no event for `workingIdleExpiry` → idle; ready answer or failed run older than
 /// `finishedWaitExpiry` → idle; permission/question wait with no event for `blockedWaitExpiry` → idle (Ruling R10).
-/// A tool with an empty name (any provider) leaves the last action as it was: it names nothing.
+/// A tool with an empty name (any provider) leaves the last action as it was: it names nothing. An event's `action`
+/// (Codex's `request_permissions` wait) becomes the last action too.
 /// A session is kept while it is blocked on the user and not expired, or had an event in `recentSessionWindow`.
 public struct SessionStateMachine: Sendable, Codable, Equatable {
     private struct Entry: Sendable, Codable, Equatable {
@@ -83,6 +84,7 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
         if !event.project.isEmpty { entry.project = event.project }
         entry.state = nextState(from: entry.state, event: event)
         if case .toolStarted(let name) = event.kind, !name.isEmpty { entry.lastAction = name }
+        if let action = event.action, !action.isEmpty { entry.lastAction = action }
         entry.lastEventAt = event.timestamp
         return entry
     }

@@ -99,6 +99,11 @@ struct HookEventParserTests {
         #expect(kind("PreToolUse", tool: "Bash") == .toolStarted("Bash"))
         #expect(kind("PostToolUse", tool: "Bash") == .toolStarted("Bash"))
         #expect(kind("PermissionRequest", tool: "Bash") == .notification(.permission))
+        // M2: the wait names its tool as the session's last action; other kinds name none beyond their tool.
+        let wait = #"{"ts":1,"event":"PreToolUse","provider":"codex","payload":{"session_id":"s","tool_name":"request_permissions"}}"#
+        #expect(HookEventParser.parse(line: wait)?.action == "request_permissions")
+        let request = #"{"ts":1,"event":"PermissionRequest","provider":"codex","payload":{"session_id":"s","tool_name":"Bash"}}"#
+        #expect(HookEventParser.parse(line: request)?.action == nil)
         // Claude has no such tool: a tool of that name is just a tool.
         let claude = #"{"ts":1,"event":"PreToolUse","payload":{"session_id":"s","tool_name":"request_permissions"}}"#
         #expect(HookEventParser.parse(line: claude)?.kind == .toolStarted("request_permissions"))
