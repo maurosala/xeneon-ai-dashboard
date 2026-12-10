@@ -1,0 +1,29 @@
+/// Fixed values of the `agy usage --json` output (agy 1.5.26) and of the arguments the dashboard runs.
+enum AntigravityCLIKeys {
+    // MARK: Arguments (never a prompt, never `-p`)
+    static let usageArguments = ["usage", "--json"]
+    static let versionArguments = ["--version"]
+
+    /// Oldest `agy` whose `usage --json` output is known.
+    static let minimumVersion = "1.5.22"
+
+    // MARK: Envelope keys
+    static let status = "status"
+    static let successStatus = "SUCCESS"
+    static let command = "command"
+    static let data = "data"
+    static let groups = "groups"
+    static let buckets = "buckets"
+    static let name = "name"
+    static let window = "window"
+    static let remainingFraction = "remaining_fraction"
+    static let resetTime = "reset_time"
+
+    // MARK: Window spellings. `weekly` is observed; the five-hour spellings are unverified (Ruling P3-1).
+    static let weeklyWindows: Set<String> = ["weekly"]
+    static let fiveHourWindows: Set<String> = ["five_hour", "5h", "fiveHour"]
+    static let fiveHourWindowMinutes = 300
+    static let weeklyWindowMinutes = 10_080
+
+    static let percentScale: Double = 100
+}

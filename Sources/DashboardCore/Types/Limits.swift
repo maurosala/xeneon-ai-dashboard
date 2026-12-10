@@ -22,11 +22,27 @@ public enum QuotaSource: String, Codable, CaseIterable, Sendable {
     case codexRollout
     /// The Codex app-server `account/rateLimits/read` (a provider fetch).
     case codexAppServer
+    /// The Antigravity CLI `agy usage --json` (a provider fetch).
+    case antigravityCLI
     /// Rows saved before sources existed.
     case unknown
 
-    /// The Anthropic API and the Codex app-server ask the provider; the other sources are snapshots taken from sessions.
-    public var isProviderFetch: Bool { self == .anthropicAPI || self == .codexAppServer }
+    /// The Anthropic API, the Codex app-server and the Antigravity CLI ask the provider; the other sources are
+    /// snapshots taken from sessions.
+    public var isProviderFetch: Bool { self == .anthropicAPI || self == .codexAppServer || self == .antigravityCLI }
+}
+
+/// The windows of one model group of a provider (Antigravity groups its models; each group has its own quota).
+public struct QuotaGroupReading: Codable, Equatable, Sendable {
+    public let name: String
+    public let fiveHour: LimitWindow?
+    public let weekly: LimitWindow?
+
+    public init(name: String, fiveHour: LimitWindow?, weekly: LimitWindow?) {
+        self.name = name
+        self.fiveHour = fiveHour
+        self.weekly = weekly
+    }
 }
 
 public struct ProviderLimits: Codable, Equatable, Sendable {
@@ -36,15 +52,19 @@ public struct ProviderLimits: Codable, Equatable, Sendable {
     public let observedAt: Date
     /// `nil` in rows saved before sources existed: read as `unknown` (`quotaSource`).
     public let source: QuotaSource?
+    /// Per model group, in provider order; `nil` for providers without groups and in rows saved before groups existed.
+    public let groups: [QuotaGroupReading]?
 
     public init(
-        provider: Provider, fiveHour: LimitWindow?, weekly: LimitWindow?, observedAt: Date, source: QuotaSource? = nil
+        provider: Provider, fiveHour: LimitWindow?, weekly: LimitWindow?, observedAt: Date, source: QuotaSource? = nil,
+        groups: [QuotaGroupReading]? = nil
     ) {
         self.provider = provider
         self.fiveHour = fiveHour
         self.weekly = weekly
         self.observedAt = observedAt
         self.source = source
+        self.groups = groups
     }
 
     public var quotaSource: QuotaSource { source ?? .unknown }

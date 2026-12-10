@@ -81,7 +81,7 @@ private func reading(
 }
 
 @Test func quotaSourceFlagsTheProviderFetches() {
-    #expect(QuotaSource.allCases.filter(\.isProviderFetch) == [.anthropicAPI, .codexAppServer])
+    #expect(QuotaSource.allCases.filter(\.isProviderFetch) == [.anthropicAPI, .codexAppServer, .antigravityCLI])
 }
 
 @Test func parsersTagTheirSource() throws {
