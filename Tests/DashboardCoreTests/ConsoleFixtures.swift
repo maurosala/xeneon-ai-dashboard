@@ -17,6 +17,6 @@ func consoleState(_ sessions: [SessionSnapshot]) -> DashboardState {
         topProjectsToday: [
             ProjectShare(project: "p", fraction: 1, tokensByProvider: [.claude: 10, .codex: 5]),
         ],
-        integrations: IntegrationStatus.defaults(codexHasData: true)
+        integrations: IntegrationStatus.defaults(providersWithData: [.codex])
     )
 }

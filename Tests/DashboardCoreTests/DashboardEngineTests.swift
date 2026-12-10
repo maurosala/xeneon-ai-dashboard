@@ -575,9 +575,10 @@ private struct AgentsReadFailure: Error {}
         let engine = try box.makeEngine()
 
         let initial = try await engine.rebuild(now: now)
-        #expect(initial.integrations[.antigravity] == .needsSetup)
-        // Ruling R4: no Codex status (no "Codex non trovato") before the app-server service reports.
+        // Ruling R4 (extended to Antigravity, T3-a): no Codex or Antigravity status before its service reports.
         #expect(initial.integrations[.codex] == nil)
+        #expect(initial.integrations[.antigravity] == nil)
+        #expect(initial.quotaProviders.contains(.antigravity))
         #expect(initial.quotaProviders.contains(.codex))
         #expect(initial.integrations[.claude] == .ready)
 
@@ -652,6 +653,30 @@ private struct AgentsReadFailure: Error {}
 
         let missing = try await engine.applyCodexQuota(.binaryMissing, now: now)
         #expect(missing.integrations[.codex].flatMap(QuotaCardStatus.make) == .notInstalled)
+    }
+
+    /// Ruling R4 extended to Antigravity (T3-a): no "Da configurare" while the first `agy` read runs; a reading saved
+    /// by an earlier run shows at launch (`.ready`, never replaced by a status line); the first outcome sets the status.
+    @Test func antigravityHasNoCardStatusBeforeTheFirstOutcome() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let initial = try await box.makeEngine().rebuild(now: now)
+        #expect(initial.integrations[.antigravity].flatMap(QuotaCardStatus.make) == nil)
+
+        let store = try UsageStore(inMemory: ())
+        try store.saveReading(ProviderLimits(
+            provider: .antigravity, fiveHour: nil,
+            weekly: LimitWindow(usedPercent: 100, windowMinutes: 10_080, resetsAt: now.addingTimeInterval(600)),
+            observedAt: now.addingTimeInterval(-120), source: .antigravityCLI
+        ))
+        let engine = box.makeEngine(store: store)
+        let launched = try await engine.rebuild(now: now)
+        #expect(launched.integrations[.antigravity] == .ready)
+        let display = try #require(launched.limits[.antigravity])
+        #expect(QuotaCardStatus.showsReadout(integration: launched.integrations[.antigravity], hasReading: display.hasReading))
+
+        let missing = try await engine.applyAntigravityQuota(.binaryMissing, now: now)
+        #expect(missing.integrations[.antigravity].flatMap(QuotaCardStatus.make) == .notInstalled)
     }
 
     @Test func agentsViewSurvivesARestart() async throws {

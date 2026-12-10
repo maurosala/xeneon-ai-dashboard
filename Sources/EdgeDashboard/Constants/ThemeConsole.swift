@@ -31,19 +31,24 @@ extension Theme {
         static let borderWidth: CGFloat = 1
     }
 
-    /// One compact card per visible provider: small ring, remaining percentage, secondary window row, source line.
+    /// One card per visible provider: small ring, remaining percentage, secondary window row, group rows, source line.
     enum Quota {
-        /// Ring box (the mockup's 190-point viewBox scaled down): decoration, smaller than the remaining value beside it.
-        static let ringBox: CGFloat = 76
-        static let cardSpacing: CGFloat = 14
+        /// Medium and narrow layouts.
+        static let regular = QuotaCardStyle(
+            ringBox: 76, ringGap: 18, remainingValue: 64, valueGlow: 8, rowGap: 8, paddingV: 12, cardSpacing: 14,
+            placesResetBesideValue: false
+        )
+        /// The wide layout (the Edge, 720 pt high at scale 1; spec: "le tre schede quota sono compatte: una ciambella
+        /// piccola più una riga per finestra"): three cards with readings, Antigravity with its group rows, fit the
+        /// quota zone without scrolling.
+        static let compact = QuotaCardStyle(
+            ringBox: 50, ringGap: 14, remainingValue: 40, valueGlow: 6, rowGap: 5, paddingV: 9, cardSpacing: 10,
+            placesResetBesideValue: true
+        )
         static let paddingH: CGFloat = 18
-        static let paddingV: CGFloat = 12
-        static let rowGap: CGFloat = 8
-        static let ringGap: CGFloat = 18
         static let headerGap: CGFloat = 12
         /// "RESIDUO" label ↔ the value.
         static let readoutGap: CGFloat = 10
-        static let valueGlow: CGFloat = 8
         static let secondaryBarWidth: CGFloat = 120
         static let secondaryItemGap: CGFloat = 12
         static let sourceLineGap: CGFloat = 2
@@ -54,12 +59,14 @@ extension Theme {
         /// "IN ATTESA DI AGGIORNAMENTO" wraps onto a second line before it shrinks, and never below this.
         static let awaitingMinimumScale: CGFloat = 0.85
         static let awaitingLineLimit = 2
-        /// Model groups listed under the secondary row (Antigravity), at most this many: the Edge card has room for
-        /// three rows.
+        /// Model groups listed under the secondary row (Antigravity), at most this many. On the Edge the compact
+        /// Antigravity card with three group rows still fits beside two other compact cards with readings.
         static let maxGroupRows = 3
         static let groupRowGap: CGFloat = 4
         static let groupBarWidth: CGFloat = 90
         /// Narrowest value column of a group row ("100%"), so the bars of the rows line up.
         static let groupValueMinWidth: CGFloat = 52
+        /// A group name truncates down to this width, never less, even beside "in attesa di aggiornamento".
+        static let groupNameMinWidth: CGFloat = 120
     }
 }

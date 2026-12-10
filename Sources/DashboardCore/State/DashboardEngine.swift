@@ -150,18 +150,21 @@ public actor DashboardEngine {
         let merged = ClaudeSessionMerger.merge(
             hook: hookSessions, activity: sessions.activity, agents: Array(claudeAgents.sessions.values), now: now
         )
-        let integrations = IntegrationStatus.defaults(codexHasData: Self.hasCodexData(figures: figures, sessions: hookSessions))
+        let withData = Self.providersWithData(figures: figures, sessions: hookSessions)
+        let integrations = IntegrationStatus.defaults(providersWithData: withData)
             .merging(reportedIntegrations) { _, reported in reported }
         return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
                                           disabledSources: disabledSources)
             .withIngestionError(ingestionError)
     }
 
-    /// Any Codex limit, token or session known.
-    private static func hasCodexData(figures: ArchiveFigures, sessions: [SessionSnapshot]) -> Bool {
-        figures.limits[.codex]?.isEmpty == false
-            || figures.daily.contains { ($0.byProvider[.codex] ?? 0) > 0 }
-            || sessions.contains { $0.provider == .codex }
+    /// The providers with any limit, token or session known.
+    private static func providersWithData(figures: ArchiveFigures, sessions: [SessionSnapshot]) -> Set<Provider> {
+        Set(Provider.allCases.filter { provider in
+            figures.limits[provider]?.isEmpty == false
+                || figures.daily.contains { ($0.byProvider[provider] ?? 0) > 0 }
+                || sessions.contains { $0.provider == provider }
+        })
     }
 
     /// One ingestion pass: its events go to the session state machine, what it stored to the next figures read.

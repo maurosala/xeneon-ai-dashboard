@@ -13,6 +13,8 @@ struct QuotaCard: View {
     let integration: IntegrationStatus?
     let selected: LimitWindowKind
     let now: Date
+    /// Regular, or compact on the Edge (`Theme.Quota`).
+    let style: QuotaCardStyle
     let scale: CGFloat
     /// The window to show in the ring (the secondary row's), saved as the preference. A fallback never calls it.
     let onSelect: (LimitWindowKind) -> Void
@@ -20,12 +22,12 @@ struct QuotaCard: View {
     @Environment(\.increaseContrast) private var increaseContrast
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Quota.rowGap * scale) {
+        VStack(alignment: .leading, spacing: style.rowGap * scale) {
             if let display, showsReadout {
                 let shown = QuotaWindowChoice.shown(selected: selected, display: display)
                 QuotaRingSection(
                     provider: provider, window: display.window(shown), kind: shown,
-                    isDivergent: display.isDivergent, now: now, scale: scale
+                    isDivergent: display.isDivergent, now: now, style: style, scale: scale
                 )
                 QuotaSecondaryRow(
                     kind: shown.other, window: display.window(shown.other),
@@ -47,7 +49,7 @@ struct QuotaCard: View {
         .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.Quota.paddingH * scale)
-        .padding(.vertical, Theme.Quota.paddingV * scale)
+        .padding(.vertical, style.paddingV * scale)
         .glassPanel(scale: scale)
         .accessibilityElement(children: .contain)
     }

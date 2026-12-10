@@ -132,8 +132,6 @@ enum Theme {
         static let quotaName: CGFloat = 24
         static let quotaTag: CGFloat = 11
         static let remainingLabel: CGFloat = 14
-        /// The remaining percentage: the card's most prominent element, larger than its ring.
-        static let remainingValue: CGFloat = 64
         static let quotaMeta: CGFloat = 15
         static let quotaAwaiting: CGFloat = 19
         static let quotaSecondary: CGFloat = 15
@@ -164,6 +162,7 @@ enum Theme {
         static let quotaName: CGFloat = 0.12
         static let quotaTag: CGFloat = 0.2
         static let remainingLabel: CGFloat = 0.24
+        /// The remaining percentage of a quota card (its size: `QuotaCardStyle.remainingValue`).
         static let remainingValue: CGFloat = 0.02
         static let quotaMeta: CGFloat = 0.06
         static let quotaSecondary: CGFloat = 0.08

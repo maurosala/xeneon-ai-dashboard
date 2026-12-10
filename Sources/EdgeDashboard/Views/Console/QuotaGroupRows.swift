@@ -35,13 +35,15 @@ private struct QuotaGroupRow: View {
         HStack(spacing: Theme.Quota.secondaryItemGap * scale) {
             Text(group.name)
                 .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: Theme.Quota.groupNameMinWidth * scale, maxWidth: .infinity, alignment: .leading)
             Text(Copy.windowLabel(kind))
             SegmentedBar(
                 fraction: window.remainingFraction, color: color, width: Theme.Quota.groupBarWidth * scale, scale: scale
             )
             Text(QuotaText.value(window))
                 .frame(minWidth: Theme.Quota.groupValueMinWidth * scale, alignment: .trailing)
+                // The name truncates first, down to its minimum: the value is what the row is for.
+                .layoutPriority(1)
         }
         .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
         .textCase(.uppercase)

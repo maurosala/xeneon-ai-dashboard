@@ -93,9 +93,19 @@ struct ConsoleProviderListsTests {
 
     @Test func hiddenProvidersGetNoCard() {
         let full = state(limits: [.claude: display, .codex: display, .antigravity: display],
-                         integrations: IntegrationStatus.defaults(codexHasData: true))
+                         integrations: IntegrationStatus.defaults(providersWithData: [.codex]))
         let projected = VisibleProjection.project(full, visible: [.codex])
         #expect(projected.quotaProviders == [.codex])
+    }
+
+    /// Ruling R4, extended to Antigravity (T3-a): Claude is assumed readable; Codex and Antigravity are ready once any
+    /// data of theirs is known, otherwise they have no status until their quota service reports (never "Da configurare"
+    /// by default).
+    @Test func integrationDefaultsFollowKnownData() {
+        #expect(IntegrationStatus.defaults(providersWithData: []) == [.claude: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: [.codex]) == [.claude: .ready, .codex: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: [.antigravity]) == [.claude: .ready, .antigravity: .ready])
+        #expect(IntegrationStatus.defaults(providersWithData: Set(Provider.allCases)).values.allSatisfy { $0 == .ready })
     }
 
     /// Ruling R4: a provider with no tokens in the chart (Antigravity in phase 1) gets no legend entry.
