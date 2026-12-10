@@ -47,6 +47,9 @@ public struct QuotaGroupReading: Codable, Equatable, Sendable {
         self.fiveHour = fiveHour
         self.weekly = weekly
     }
+
+    /// At least one window has started (not `LimitWindow.isNotYetUsed`).
+    var hasUsedWindow: Bool { [fiveHour, weekly].contains { $0.map { !$0.isNotYetUsed } ?? false } }
 }
 
 public struct ProviderLimits: Codable, Equatable, Sendable {

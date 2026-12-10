@@ -6,7 +6,7 @@ enum AntigravityUsageDecoder {
     private typealias Keys = AntigravityCLIKeys
     private typealias Object = [String: Any]
 
-    /// The reading of the primary group (the first with a kept window) plus every group with a kept window, in
+    /// The reading of the primary group plus every group with a kept window: the primary first, the others in
     /// response order. `nil` when the output decodes but no bucket is kept: not a failure.
     static func limits(from data: Data, observedAt: Date) throws(AntigravityCLIError) -> ProviderLimits? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? Object else {
@@ -16,12 +16,21 @@ enum AntigravityUsageDecoder {
         guard let rawGroups = ((root[Keys.command] as? Object)?[Keys.data] as? Object)?[Keys.groups] as? [Any] else {
             throw .unsupportedFormat("no groups")
         }
-        let groups = rawGroups.compactMap { ($0 as? Object).flatMap(group) }
+        let groups = primaryFirst(rawGroups.compactMap { ($0 as? Object).flatMap(group) })
         guard let primary = groups.first else { return nil }
         return ProviderLimits(
             provider: .antigravity, fiveHour: primary.fiveHour, weekly: primary.weekly, observedAt: observedAt,
             source: .antigravityCLI, groups: groups
         )
+    }
+
+    /// M6: the primary group (its windows fill the ring) is the first with a used window, one not `isNotYetUsed`;
+    /// with none used, the first group. It moves to the front; the others keep the response order.
+    private static func primaryFirst(_ groups: [QuotaGroupReading]) -> [QuotaGroupReading] {
+        guard let index = groups.firstIndex(where: \.hasUsedWindow), index > 0 else { return groups }
+        var ordered = groups
+        ordered.insert(ordered.remove(at: index), at: 0)
+        return ordered
     }
 
     /// A group with at least one kept window; a repeated window keeps the first bucket.

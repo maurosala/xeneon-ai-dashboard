@@ -49,6 +49,37 @@ private func bucket(window: String = "weekly", fraction: String?, reset: String?
         #expect(limits.groups?[1].weekly?.usedPercent == 0)
     }
 
+    /// M6: the primary group is the first with a used window (one not `isNotYetUsed`), first among the groups; the
+    /// others follow in response order. The real response lists the used Gemini group first; reversed, the unused
+    /// "Claude and GPT models" group must not take the ring.
+    @Test(arguments: [false, true]) func primaryGroupIsTheFirstUsedOne(reversed: Bool) throws {
+        var data = try fixture("usage-2.39-two-groups-real")
+        if reversed {
+            var root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            var command = try #require(root["command"] as? [String: Any])
+            var body = try #require(command["data"] as? [String: Any])
+            body["groups"] = try #require(body["groups"] as? [Any]).reversed() as [Any]
+            command["data"] = body
+            root["command"] = command
+            data = try JSONSerialization.data(withJSONObject: root)
+        }
+        let limits = try #require(try AntigravityUsageDecoder.limits(from: data, observedAt: observedAt))
+        #expect(limits.groups?.map(\.name) == ["Gemini Models", "Claude and GPT models"])
+        #expect(limits.fiveHour == limits.groups?.first?.fiveHour)
+        #expect(limits.weekly == limits.groups?.first?.weekly)
+        #expect(limits.weekly?.isNotYetUsed == false)
+        #expect(limits.fiveHour.map { abs($0.usedPercent - 4.0066659450531) < 1e-6 } == true)
+    }
+
+    /// M6: with no used window anywhere the first group stays primary.
+    @Test func unusedGroupsKeepTheFirstAsPrimary() throws {
+        let unused = bucket(fraction: "1", reset: "1970-01-01T00:00:00Z")
+        let body = #"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"A","buckets":[\#(unused)]},{"name":"B","buckets":[\#(unused)]}]}}}"#
+        let limits = try #require(try AntigravityUsageDecoder.limits(from: Data(body.utf8), observedAt: observedAt))
+        #expect(limits.groups?.map(\.name) == ["A", "B"])
+        #expect(limits.weekly?.isNotYetUsed == true)
+    }
+
     @Test func remainingFractionShapes() throws {
         let kept: [(String, Double)] = [("0", 100), ("1", 0), ("0.37", 63)]
         for (fraction, used) in kept {
