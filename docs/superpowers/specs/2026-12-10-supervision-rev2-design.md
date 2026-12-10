@@ -251,4 +251,6 @@ Restano decisioni di chi implementa, purché coerenti con lo stile HUD:
 - Occupazione del contesto: nessuna fonte.
 - Anteprima della risposta: esclusa per privacy.
 - Fonte degli eventi Codex da app-server e di `claude agents`: la granularità dipende dal polling, quindi un evento può arrivare in ritardo fino all'intervallo di lettura.
+- La ricostruzione all'avvio parte da una macchina a stati vuota. Per questo, per una sessione iniziata prima della finestra letta può aggiungere una prima riga, per esempio "Working", che dal vivo non sarebbe comparsa. È un'approssimazione accettata e riguarda solo eventi a bassa attenzione.
+- Per le sessioni note agli hook, da `claude agents` si registra solo la fine del processo. Interruzioni e ripartenze viste soltanto da `claude agents` non compaiono nello stream, per evitare righe doppie o con lo stato sbagliato.
 - Dopo un riavvio, lo stream ha cronologia solo per gli eventi hook: le sessioni che arrivano solo da app-server o da `claude agents` ripartono dal primo cambio osservato.
