@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// What a finished (or killed) child process left behind.
 public struct ProcessResult: Equatable, Sendable {
@@ -27,21 +28,44 @@ public struct ProcessResult: Equatable, Sendable {
 /// - stdout and stderr are separate pipes, each read on its own thread, so a full pipe cannot deadlock the child.
 /// - On timeout the process group gets SIGTERM, then SIGKILL after `AppConstants.credentialReadKillGrace`.
 /// - Each stream keeps at most `outputLimit` bytes; anything after is read and dropped, and `truncated` is set.
+/// - Cancelling the awaiting task stops the process group like a timeout (SIGTERM, grace, SIGKILL) and returns a
+///   `timedOut` result, so a cancelled run leaves no child behind.
 /// - Never throws: a launch failure gives `launchFailureStatus` with the reason in `stderr`.
 public enum ProcessRunner {
     public static let launchFailureStatus: Int32 = -1
     static let readChunkSize = 64 * 1024
 
     public static func run(executable: URL, arguments: [String], timeout: TimeInterval, outputLimit: Int) async -> ProcessResult {
-        await withCheckedContinuation { continuation in
-            DedicatedThread.run {
-                continuation.resume(returning: runBlocking(executable, arguments, timeout: timeout, outputLimit: outputLimit))
+        let cancellation = Cancellation()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                DedicatedThread.run {
+                    continuation.resume(returning: runBlocking(
+                        executable, arguments, timeout: timeout, outputLimit: outputLimit, cancellation: cancellation
+                    ))
+                }
             }
+        } onCancel: {
+            cancellation.cancel()
         }
     }
 
-    private static func runBlocking(_ executable: URL, _ arguments: [String], timeout: TimeInterval, outputLimit: Int)
-        -> ProcessResult {
+    /// Wakes the blocked runner thread when the awaiting task is cancelled (the child's exit signals it too).
+    private final class Cancellation: Sendable {
+        private let requested = Mutex(false)
+        let wake = DispatchSemaphore(value: 0)
+
+        var isRequested: Bool { requested.withLock { $0 } }
+
+        func cancel() {
+            requested.withLock { $0 = true }
+            wake.signal()
+        }
+    }
+
+    private static func runBlocking(
+        _ executable: URL, _ arguments: [String], timeout: TimeInterval, outputLimit: Int, cancellation: Cancellation
+    ) -> ProcessResult {
         guard let stdoutPipe = ClosingOnExecPipe(), let stderrPipe = ClosingOnExecPipe() else {
             return failure("pipe: errno \(errno)")
         }
@@ -52,7 +76,10 @@ public enum ProcessRunner {
         process.standardOutput = FileHandle(fileDescriptor: stdoutPipe.writeEnd, closeOnDealloc: false)
         process.standardError = FileHandle(fileDescriptor: stderrPipe.writeEnd, closeOnDealloc: false)
         let exited = DispatchSemaphore(value: 0)
-        process.terminationHandler = { _ in exited.signal() }
+        process.terminationHandler = { _ in
+            exited.signal()
+            cancellation.wake.signal()
+        }
 
         do {
             try process.run()
@@ -74,7 +101,9 @@ public enum ProcessRunner {
             }
         }
 
-        let timedOut = exited.wait(timeout: .now() + timeout) == .timedOut
+        // Woken by the exit, the deadline or a cancellation; a cancelled run is stopped like a timed-out one.
+        let woken = cancellation.wake.wait(timeout: .now() + timeout) == .success
+        let timedOut = !woken || (cancellation.isRequested && process.isRunning)
         if timedOut { stop(process, exited: exited) }
         // A grandchild may keep a pipe open: take what arrived within the grace period.
         _ = drained.wait(timeout: .now() + AppConstants.credentialReadKillGrace)

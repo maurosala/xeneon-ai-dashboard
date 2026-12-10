@@ -10,6 +10,18 @@ private final class Recorder<Element: Sendable>: Sendable {
     var all: [Element] { items.withLock { $0 } }
 }
 
+/// The mode the next fake runs use, changeable between reads.
+private final class ModeBox: Sendable {
+    private let value: Mutex<String>
+
+    init(_ mode: String) { value = Mutex(mode) }
+
+    var mode: String {
+        get { value.withLock { $0 } }
+        set { value.withLock { $0 = newValue } }
+    }
+}
+
 /// An `AntigravityQuotaService` over `fake-agy.sh`, run through `/usr/bin/env` so each test sets its own
 /// `FAKE_AGY_MODE` and `FAKE_AGY_LOG`. The binary lookup is injected: no real `agy` is ever found or launched.
 private final class ServiceHarness: Sendable {
@@ -17,16 +29,23 @@ private final class ServiceHarness: Sendable {
 
     let script: URL
     let log: URL
+    /// Written by `hang`: the pid of the fake.
+    let pidFile: URL
     let service: AntigravityQuotaService
     private let outcomes = Recorder<AntigravityQuotaOutcome>()
+    private let currentMode: ModeBox
 
     init(_ mode: String, binary: URL?? = nil, timeout: TimeInterval = 5) throws {
         let script = try #require(
             Bundle.module.url(forResource: "fake-agy", withExtension: "sh", subdirectory: "Fixtures/antigravity")
         )
         let log = FileManager.default.temporaryDirectory.appendingPathComponent("fake-agy-\(UUID().uuidString).log")
+        let pidFile = FileManager.default.temporaryDirectory.appendingPathComponent("fake-agy-\(UUID().uuidString).pid")
         self.script = script
         self.log = log
+        self.pidFile = pidFile
+        let currentMode = ModeBox(mode)
+        self.currentMode = currentMode
         let located = binary ?? script
         let outcomes = outcomes
         service = AntigravityQuotaService(
@@ -34,13 +53,30 @@ private final class ServiceHarness: Sendable {
             run: { executable, arguments in
                 await ProcessRunner.run(
                     executable: URL(fileURLWithPath: "/usr/bin/env"),
-                    arguments: ["FAKE_AGY_MODE=\(mode)", "FAKE_AGY_LOG=\(log.path)", executable.path] + arguments,
+                    arguments: [
+                        "FAKE_AGY_MODE=\(currentMode.mode)", "FAKE_AGY_LOG=\(log.path)",
+                        "FAKE_AGY_PIDFILE=\(pidFile.path)", executable.path,
+                    ] + arguments,
                     timeout: timeout, outputLimit: AppConstants.antigravityOutputLimit
                 )
             },
             now: { Self.now },
             apply: { outcomes.append($0) }
         )
+    }
+
+    /// The mode of the next runs.
+    func setMode(_ mode: String) { currentMode.mode = mode }
+
+    /// The pid `hang` wrote, once it did.
+    func fakePid() async -> pid_t? {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if let text = try? String(contentsOf: pidFile, encoding: .utf8),
+               let pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines)) { return pid }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return nil
     }
 
     var applied: [AntigravityQuotaOutcome] { outcomes.all }
@@ -51,7 +87,10 @@ private final class ServiceHarness: Sendable {
         return text.split(separator: "\n").map(String.init)
     }
 
-    func cleanUp() { try? FileManager.default.removeItem(at: log) }
+    func cleanUp() {
+        try? FileManager.default.removeItem(at: log)
+        try? FileManager.default.removeItem(at: pidFile)
+    }
 }
 
 struct AntigravityQuotaServiceTests {
@@ -147,42 +186,71 @@ struct AntigravityQuotaServiceTests {
         #expect(await harness.service.failures == 1)
     }
 
-    /// The engine keeping the first reading across these failures is `applyAntigravityQuotaStoresReadingAndStatus`.
     @Test func hungOrFloodingAgyIsTransientAndKeepsReading() async throws {
-        let ok = try ServiceHarness("ok")
-        defer { ok.cleanUp() }
-        let hung = try ServiceHarness("hang", timeout: 1)
-        defer { hung.cleanUp() }
-        let flooding = try ServiceHarness("flood")
-        defer { flooding.cleanUp() }
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let harness = try ServiceHarness("ok", timeout: 1)
+        defer { harness.cleanUp() }
+        let now = ServiceHarness.now
 
-        await ok.service.readNow()
-        await hung.service.readNow()
-        await flooding.service.readNow()
+        await harness.service.readNow()
+        guard case .limits(let reading) = try #require(harness.applied.first) else {
+            Issue.record("expected limits, got \(harness.applied)")
+            return
+        }
+        _ = try await engine.applyAntigravityQuota(.limits(reading), now: now)
+        harness.setMode("hang")
+        await harness.service.readNow()
+        harness.setMode("flood")
+        await harness.service.readNow()
 
-        #expect(hung.applied == [.failure(.timedOut)])
-        #expect(flooding.applied == [.failure(.outputTooLarge)])
-        for failed in [hung, flooding] {
-            #expect(await failed.service.failures == 1)
-            guard case .transientError = try #require(failed.applied.first).integrationStatus else {
-                Issue.record("expected a transient status, got \(failed.applied)")
-                continue
-            }
+        #expect(Array(harness.applied.dropFirst()) == [.failure(.timedOut), .failure(.outputTooLarge)])
+        #expect(await harness.service.failures == 2)
+        var state = try await engine.rebuild(now: now)
+        for (index, outcome) in harness.applied.dropFirst().enumerated() {
+            state = try await engine.applyAntigravityQuota(outcome, now: now.addingTimeInterval(Double(index + 1) * 60))
+        }
+        #expect(state.limits[.antigravity]?.source == .antigravityCLI)
+        #expect(state.limits[.antigravity]?.weekly != nil)
+        guard case .transientError = try #require(state.integrations[.antigravity]) else {
+            Issue.record("expected a transient status, got \(String(describing: state.integrations[.antigravity]))")
+            return
         }
     }
 
     @Test func failuresAccumulateAndAGoodReadResetsThem() async throws {
-        let hung = try ServiceHarness("hang", timeout: 1)
-        defer { hung.cleanUp() }
+        let harness = try ServiceHarness("hang", timeout: 1)
+        defer { harness.cleanUp() }
 
-        await hung.service.readNow()
-        await hung.service.readNow()
-        #expect(await hung.service.failures == 2)
+        await harness.service.readNow()
+        await harness.service.readNow()
+        #expect(await harness.service.failures == 2)
 
-        let ok = try ServiceHarness("ok")
-        defer { ok.cleanUp() }
-        await ok.service.readNow()
-        #expect(await ok.service.failures == 0)
+        harness.setMode("ok")
+        await harness.service.readNow()
+        #expect(await harness.service.failures == 0)
+    }
+
+    @Test func shutDownKillsTheReadInFlight() async throws {
+        let harness = try ServiceHarness("hang", timeout: 30)
+        defer { harness.cleanUp() }
+
+        let read = Task { await harness.service.readNow() }
+        let pid = try #require(await harness.fakePid())
+        #expect(kill(pid, 0) == 0)
+
+        let started = Date()
+        await harness.service.shutDown()
+
+        #expect(Date().timeIntervalSince(started) < 5)
+        // Gone when shutDown returns (a dead child is reaped by `ProcessRunner`'s own wait; allow no grace here).
+        #expect(kill(pid, 0) != 0 && errno == ESRCH)
+        await read.value
+        #expect(harness.applied.isEmpty)
+        let invocations = harness.invocations
+        await harness.service.readNow()
+        #expect(harness.invocations == invocations)
     }
 
     @Test func concurrentReadsRunUsageOnce() async throws {

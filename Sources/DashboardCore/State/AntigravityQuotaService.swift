@@ -15,8 +15,9 @@ import Foundation
 /// - `failures` counts consecutive `.failure`s, for the backoff; `.limits` and `.nothingToShow` reset it;
 ///   `.binaryMissing` and `.outdated` neither count nor reset (the same answer until the user acts).
 /// - A failure never applies `.limits`: the engine keeps the last reading, which ages under the stale rules.
-/// - No process outlives a read (`ProcessRunner` kills the process group at the deadline), so `suspend()` only waits
-///   for the read in flight; `shutDown()` makes every later read a no-op and drops the outcome of one in flight.
+/// - No process outlives a read (`ProcessRunner` kills the process group at the deadline or when the read is
+///   cancelled), so `suspend()` only waits for the read in flight; `shutDown()` cancels it, waits for its child to be
+///   gone, drops its outcome and makes every later read a no-op.
 public actor AntigravityQuotaService: ProviderQuotaService {
     public typealias Run = @Sendable (URL, [String]) async -> ProcessResult
     public typealias Apply = @Sendable (AntigravityQuotaOutcome) async -> Void
@@ -77,9 +78,12 @@ public actor AntigravityQuotaService: ProviderQuotaService {
         await pendingRead?.value
     }
 
-    /// Quitting: no read, outcome or process from then on.
+    /// Quitting: cancels the read in flight (`ProcessRunner` then stops the child's process group) and waits for it,
+    /// so no `agy` is alive once this returns; no read or outcome from then on.
     public func shutDown() async {
         isShutDown = true
+        pendingRead?.cancel()
+        await pendingRead?.value
     }
 
     // MARK: Read

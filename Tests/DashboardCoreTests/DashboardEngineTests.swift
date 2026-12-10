@@ -4,7 +4,7 @@ import Testing
 @testable import DashboardCore
 
 /// Temporary sources and data directory for one engine, removed by `cleanUp()`.
-private struct EngineSandbox {
+struct EngineSandbox {
     let root: URL
     let paths: SourcePaths
 
