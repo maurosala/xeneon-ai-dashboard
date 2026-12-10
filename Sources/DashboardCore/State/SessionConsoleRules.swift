@@ -121,8 +121,7 @@ extension SessionGroups {
 
 extension DetailHeader {
     public static func make(mode: DetailMode, content: DetailContent) -> DetailHeader {
-        if content == .noProviders { return .hidden }
-        if case .follow = mode { return .following }
-        return .pinned
+        guard content != .noProviders, case .follow = mode else { return .hidden }
+        return .following
     }
 }

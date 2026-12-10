@@ -200,13 +200,13 @@ public enum AppConstants {
     /// less, and it is moved onto the main screen after a display change.
     public static let windowMinimumVisibleSpan = CGSize(width: 120, height: 60)
 
-    // Compact formatting (Italian conventions)
-    public static let decimalSeparator = ","
+    // Compact formatting (English conventions)
+    public static let decimalSeparator = "."
     public static let percentSuffix = "%"
     public static let lessThanOneMinute = "<1m"
     public static let minuteSuffix = "m"
     public static let hourSuffix = "h"
-    public static let daySuffix = "g"
+    public static let daySuffix = "d"
     /// Fixed locale of the update times, so "HH:mm" stays 24-hour whatever the system settings.
     public static let timestampLocaleIdentifier = "en_US_POSIX"
     /// Token magnitudes, smallest first.

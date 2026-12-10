@@ -63,7 +63,7 @@ func hookBinaryPath() -> String? {
 
 func runSettingsCommand(_ action: (SourcePaths, String) throws -> Void) -> Int32 {
     guard let binary = hookBinaryPath() else {
-        warn("cannot determine the edge-dashboard-hook path")
+        warn(SetupCopy.binaryUnknown)
         return EX_SOFTWARE
     }
     do {

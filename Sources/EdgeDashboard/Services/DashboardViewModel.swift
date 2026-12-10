@@ -126,20 +126,20 @@ final class DashboardViewModel {
         Task { await update { engine, now in try await engine.rebuild(now: now) } }
     }
 
-    /// Pins the detail on a session (a row tap): updates never move it; only `followAutomatically()`, the session
-    /// disappearing or its provider being hidden release it.
+    /// Pins the detail on a session (a row tap): updates never move it; only `followAutomatically()` (a second tap on
+    /// the row, `ConsoleActions.togglingPin`), the session disappearing or its provider being hidden release it.
     func pin(_ sessionID: String) {
         detailMode = .pinned(sessionID: sessionID)
         resolveDetail()
     }
 
-    /// STATISTICHE (top bar): the detail shows the statistics until "Mostra la più urgente" or a row tap.
+    /// STATISTICHE (top bar): the detail shows the statistics until a second press or a row tap.
     func showStatistics() {
         detailMode = .statistics
         resolveDetail()
     }
 
-    /// "Mostra la più urgente": the most urgent request, else the most recent working session, else statistics.
+    /// Back to following: the most urgent request, else the most recent working session, else statistics.
     func followAutomatically() {
         detailMode = .follow
         resolveDetail()

@@ -24,8 +24,8 @@ private let day: TimeInterval = 86_400
 }
 
 @Test func durationInDaysAndHours() {
-    #expect(DurationFormatter.short(3 * day + 5 * hour + 10 * minute) == "3g 5h")
-    #expect(DurationFormatter.short(day) == "1g")
+    #expect(DurationFormatter.short(3 * day + 5 * hour + 10 * minute) == "3d 5h")
+    #expect(DurationFormatter.short(day) == "1d")
 }
 
 @Test func tokensBelowOneThousandArePlain() {
@@ -34,10 +34,10 @@ private let day: TimeInterval = 86_400
     #expect(TokenFormatter.compact(999) == "999")
 }
 
-@Test func tokensUseItalianDecimalComma() {
-    #expect(TokenFormatter.compact(4_100_000) == "4,1M")
-    #expect(TokenFormatter.compact(12_300) == "12,3k")
-    #expect(TokenFormatter.compact(1_234_567) == "1,2M")
+@Test func tokensUseDecimalPoint() {
+    #expect(TokenFormatter.compact(4_100_000) == "4.1M")
+    #expect(TokenFormatter.compact(12_300) == "12.3k")
+    #expect(TokenFormatter.compact(1_234_567) == "1.2M")
 }
 
 @Test func tokensDropTrailingZeroDecimal() {
@@ -52,7 +52,7 @@ private let day: TimeInterval = 86_400
 
 @Test func tokensRoundingUpPromotesToNextUnit() {
     #expect(TokenFormatter.compact(999_960) == "1M")
-    #expect(TokenFormatter.compact(1_500_000_000) == "1,5B")
+    #expect(TokenFormatter.compact(1_500_000_000) == "1.5B")
 }
 
 @Test func negativeTokensFormatAsZero() {

@@ -86,17 +86,24 @@ struct DashboardView: View {
         }
     }
 
-    /// The statistics are on screen: pinned, and outside the wide layout also with the detail open.
-    private func isStatisticsShown(mode: LayoutMode) -> Bool {
-        detailMode == .statistics && (mode == .wide || isDetailPresented.wrappedValue)
+    /// The detail is on screen: always in the wide layout, outside it only while open.
+    private func isDetailShown(mode: LayoutMode) -> Bool {
+        mode == .wide || isDetailPresented.wrappedValue
     }
 
-    /// Outside the wide layout, a row tap and STATISTICHE also open the detail; a second STATISTICHE closes it.
+    /// The statistics are on screen: pinned, and outside the wide layout also with the detail open.
+    private func isStatisticsShown(mode: LayoutMode) -> Bool {
+        detailMode == .statistics && isDetailShown(mode: mode)
+    }
+
+    /// Outside the wide layout, a row tap and STATISTICHE also open the detail; a second STATISTICHE closes it. With
+    /// the detail on screen, a second tap on the pinned row goes back to following.
     private func consoleZones(mode: LayoutMode) -> ConsoleZones {
         let opening = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
         let opened = opening.togglingStatistics(isActive: isStatisticsShown(mode: mode)) {
             if mode != .wide { isDetailPresented.wrappedValue = false }
         }
+        .togglingPin(current: detailMode, isDetailShown: isDetailShown(mode: mode))
         return ConsoleZones(
             state: state, groups: SessionGroups.make(SessionProviderFilter.sessions(state.sessions, filter: sessionFilter)),
             quotas: QuotaZoneInput(

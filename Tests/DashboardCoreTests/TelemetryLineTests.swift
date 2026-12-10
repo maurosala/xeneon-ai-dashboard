@@ -20,30 +20,30 @@ private func localTime(hour: Int, minute: Int) -> Date {
     let at = localTime(hour: 15, minute: 47)
     let line = TelemetryLine.text(state: state(claude: .official(62, resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: at, now: at)
-    #expect(line == "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M // ANTHROPIC 15:47")
+    #expect(line == "CLAUDE 5H LEFT 38% // CODEX 5H LEFT 88% // 2 WAITING // 3 WORKING // TOKENS TODAY 4.1M // ANTHROPIC 15:47")
 }
 
 @Test func telemetryUnavailableLimit() {
     let line = TelemetryLine.text(state: state(claude: .official(62, resetsAt: reset), codex: .unavailable(recentEffectiveTokens: 5)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.contains("CODEX 5H N/D // "))
+    #expect(line.contains("CODEX 5H N/A // "))
 }
 
 @Test func telemetryEstimatedLimits() {
     let line = TelemetryLine.text(state: state(claude: .estimated(42, resetsAt: reset), codex: .resetSinceObserved(resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H RES ~58% // CODEX 5H DA AGGIORNARE // "))
+    #expect(line.hasPrefix("CLAUDE 5H LEFT ~58% // CODEX 5H AWAITING UPDATE // "))
 }
 
 @Test func telemetryWithoutAnthropicTime() {
     let line = TelemetryLine.text(state: state(claude: .official(62, resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line == "CLAUDE 5H RES 38% // CODEX 5H RES 88% // 2 IN ATTESA // 3 AL LAVORO // TOKEN OGGI 4,1M")
+    #expect(line == "CLAUDE 5H LEFT 38% // CODEX 5H LEFT 88% // 2 WAITING // 3 WORKING // TOKENS TODAY 4.1M")
 }
 
 @Test func telemetryMissingProviderIsUnavailable() {
     let line = TelemetryLine.text(state: .empty, anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H N/D // CODEX 5H N/D // 0 IN ATTESA // 0 AL LAVORO // TOKEN OGGI 0"))
+    #expect(line.hasPrefix("CLAUDE 5H N/A // CODEX 5H N/A // 0 WAITING // 0 WORKING // TOKENS TODAY 0"))
 }
 
 private let rome: Calendar = {
@@ -65,7 +65,7 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
 @Test func telemetryAnthropicTimeCarriesItsDay() {
     let now = romeTime(day: 8, hour: 0, minute: 10)
     #expect(anthropicSegment(updated: romeTime(day: 8, hour: 0, minute: 5), now: now) == "ANTHROPIC 00:05")
-    #expect(anthropicSegment(updated: romeTime(day: 7, hour: 23, minute: 59), now: now) == "ANTHROPIC IERI 23:59")
+    #expect(anthropicSegment(updated: romeTime(day: 7, hour: 23, minute: 59), now: now) == "ANTHROPIC YESTERDAY 23:59")
     #expect(anthropicSegment(updated: romeTime(day: 30, month: 11, hour: 14, minute: 7), now: now) == "ANTHROPIC 30/11 14:07")
 }
 
@@ -83,11 +83,11 @@ private func anthropicSegment(updated: Date, now: Date) -> String {
     #expect(text(nil) == "none")
 }
 
-/// A passed reset reads "DA AGGIORNARE", so it is never confused with the waiting count ("2 IN ATTESA").
+/// A passed reset reads "AWAITING UPDATE", so it is never confused with the waiting count ("2 WAITING").
 @Test func tickerShowsDaAggiornareForPassedReset() {
     let line = TelemetryLine.text(state: state(claude: .resetSinceObserved(resetsAt: reset), codex: .official(12, resetsAt: reset)),
                                   anthropicUpdatedAt: nil, now: .now)
-    #expect(line.hasPrefix("CLAUDE 5H DA AGGIORNARE // CODEX 5H RES 88% // "))
+    #expect(line.hasPrefix("CLAUDE 5H AWAITING UPDATE // CODEX 5H LEFT 88% // "))
     #expect(TelemetryCopy.awaitingUpdate != TelemetryCopy.waiting)
     #expect(!line.contains("~0%"))
 }

@@ -100,7 +100,7 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(working.timeInState(now: at(65)) == .inState("1h 5m"))
 }
 
-/// L2, M4: the provider's session name, then the project folder, then a short fallback ("Conversazione" and the last
+/// L2, M4: the provider's session name, then the project folder, then a short fallback ("Conversation" and the last
 /// six hex digits of the id, dashes removed), never the raw id.
 @Test func titlePrefersNameThenProjectThenShortFallback() {
     var snapshot = SessionSnapshot(
@@ -113,10 +113,10 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     snapshot.name = nil
     #expect(snapshot.title == "repo")
     snapshot.project = ""
-    #expect(snapshot.title == "Conversazione 8b9c0d")
+    #expect(snapshot.title == "Conversation 8b9c0d")
     // Dashes are skipped: the last six hex digits, whatever the id's layout.
     let short = SessionSnapshot(provider: .codex, sessionId: "0a-1b-2c-3d", project: " ", state: .idle(since: t0), lastAction: nil)
-    #expect(short.title == "Conversazione 1b2c3d")
+    #expect(short.title == "Conversation 1b2c3d")
     // An id without hex digits is shown as it is.
     let odd = SessionSnapshot(provider: .claude, sessionId: "zz", project: "", state: .idle(since: t0), lastAction: nil)
     #expect(odd.title == "zz")
@@ -154,12 +154,12 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
 
 // MARK: - Detail header
 
-@Test func detailHeaderFollowsOrOffersToFollow() {
+@Test func detailHeaderSaysFollowingOnlyWhenFollowing() {
     let working = session(.claude, "k", .working(since: t0))
     #expect(DetailHeader.make(mode: .follow, content: .session(working)) == .following)
     #expect(DetailHeader.make(mode: .follow, content: .statistics) == .following)
-    #expect(DetailHeader.make(mode: .pinned(sessionID: working.id), content: .session(working)) == .pinned)
-    #expect(DetailHeader.make(mode: .statistics, content: .statistics) == .pinned)
+    #expect(DetailHeader.make(mode: .pinned(sessionID: working.id), content: .session(working)) == .hidden)
+    #expect(DetailHeader.make(mode: .statistics, content: .statistics) == .hidden)
     #expect(DetailHeader.make(mode: .follow, content: .noProviders) == .hidden)
     #expect(DetailHeader.make(mode: .statistics, content: .noProviders) == .hidden)
 }

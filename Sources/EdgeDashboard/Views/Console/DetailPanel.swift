@@ -1,10 +1,11 @@
 import SwiftUI
 import DashboardCore
 
-/// "DETTAGLIO": what `DetailSelection` resolved (a request, another session, the statistics or the no-provider
-/// state) on one glass panel, under a header that says the panel follows the most urgent request or offers
-/// "Mostra la più urgente". `dismissal` adds ✕ (panel over the sessions) or "‹ Sessioni" (single column), except on
-/// the statistics STATISTICHE pinned: a second press of that button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content changes.
+/// "DETAIL": what `DetailSelection` resolved (a request, another session, the statistics or the no-provider
+/// state) on one glass panel, under a header that says, while following, that the panel follows the most urgent
+/// request (pinned, it says nothing: a second tap on the row or STATISTICS goes back). `dismissal` adds ✕ (panel over
+/// the sessions) or "‹ Sessions" (single column), except on the statistics STATISTICS pinned: a second press of that
+/// button goes back. The content cross-fades (0.2 s) when the selected session or the kind of content changes.
 struct DetailPanel: View {
     let zones: ConsoleZones
     var dismissal = DetailDismissal.none
@@ -14,8 +15,7 @@ struct DetailPanel: View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
             DetailHeaderBar(
                 header: DetailHeader.make(mode: zones.detailMode, content: zones.detail),
-                dismissal: zones.detailMode == .statistics ? .none : dismissal,
-                actions: zones.actions, scale: scale
+                dismissal: zones.detailMode == .statistics ? .none : dismissal, scale: scale
             )
             content
                 // A new identity per selection and content kind, so a change cross-fades, while a refresh of the
@@ -52,12 +52,11 @@ struct DetailPanel: View {
     }
 }
 
-/// "‹ SESSIONI" · "— DETTAGLIO" · "In evidenza: segue la richiesta più urgente" or [MOSTRA LA PIÙ URGENTE] · ✕.
-/// When one line does not fit, the follow text or button goes under the title.
+/// "‹ SESSIONS" · "— DETAIL" · "Following the most urgent request" (follow mode only) · ✕.
+/// When one line does not fit, the follow text goes under the title.
 private struct DetailHeaderBar: View {
     let header: DetailHeader
     let dismissal: DetailDismissal
-    let actions: ConsoleActions
     let scale: CGFloat
 
     var body: some View {
@@ -102,8 +101,6 @@ private struct DetailHeaderBar: View {
                 .foregroundStyle(Theme.Palette.textMuted)
                 .lineLimit(1)
                 .fixedSize()
-        case .pinned:
-            Button(Copy.followAutomatically) { actions.followAutomatically() }
         case .hidden:
             EmptyView()
         }

@@ -2,9 +2,10 @@
 public enum DetailMode: Equatable, Sendable {
     /// Automatic: the most urgent request, else the most recent working session, else statistics.
     case follow
-    /// A tapped session: only "Mostra la più urgente" or the session disappearing (or being hidden) unpins it.
+    /// A tapped session: only a second tap on its row (`mode(afterTapping:current:isDetailShown:)`) or the session
+    /// disappearing (or being hidden) unpins it.
     case pinned(sessionID: String)
-    /// Statistics pinned from the top bar; left by a second STATISTICHE press, "Mostra la più urgente" or a row tap.
+    /// Statistics pinned from the top bar; left by a second STATISTICHE press or a row tap.
     case statistics
 }
 
@@ -58,6 +59,14 @@ public enum DetailSelection {
         case .follow:
             return (follow(state), .follow)
         }
+    }
+
+    /// A row tap: pins that session. A tap on the row the detail is already pinned to, while the detail is on screen,
+    /// returns to following instead, as a second STATISTICHE press does. With the detail hidden (medium / narrow
+    /// layouts) the tap keeps the pin, so it only opens the detail again.
+    public static func mode(afterTapping sessionID: String, current: DetailMode, isDetailShown: Bool) -> DetailMode {
+        let pinned = DetailMode.pinned(sessionID: sessionID)
+        return isDetailShown && current == pinned ? .follow : pinned
     }
 
     private static func follow(_ state: DashboardState) -> DetailContent {

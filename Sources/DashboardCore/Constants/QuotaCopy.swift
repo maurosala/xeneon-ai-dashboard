@@ -1,4 +1,4 @@
-/// Words of the quota card's reading stamp (Italian UI): "ieri 23:40".
+/// Words of the quota card's reading stamp (English UI): "yesterday 23:40".
 public enum QuotaCopy {
-    public static let yesterday = "ieri"
+    public static let yesterday = "yesterday"
 }

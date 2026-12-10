@@ -343,7 +343,7 @@ struct AntigravityHookTests {
         #expect(snapshot.id == "antigravity:\(conversationId)")
         #expect(snapshot.state == .working(since: t0.addingTimeInterval(1)))
         #expect(snapshot.project == "")
-        #expect(snapshot.title == "Conversazione 000001")
+        #expect(snapshot.title == "Conversation 000001")
         #expect(snapshot.lastAction == "run_command")
     }
 }

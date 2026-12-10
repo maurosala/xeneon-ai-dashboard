@@ -63,3 +63,18 @@ private func selectedID(_ result: (content: DetailContent, mode: DetailMode)) ->
     #expect(selectedID(content(.follow, [urgent])) == "urgent")
     #expect(selectedID(content(.pinned(sessionID: urgent.id), [urgent])) == "urgent")
 }
+
+@Test func tappingThePinnedRowAgainReturnsToFollowing() {
+    let pinned = DetailMode.pinned(sessionID: "claude:a")
+    #expect(DetailSelection.mode(afterTapping: "claude:a", current: pinned, isDetailShown: true) == .follow)
+    #expect(DetailSelection.mode(afterTapping: "claude:a", current: .follow, isDetailShown: true) == pinned)
+    #expect(DetailSelection.mode(afterTapping: "claude:a", current: .statistics, isDetailShown: true) == pinned)
+    #expect(
+        DetailSelection.mode(afterTapping: "claude:b", current: pinned, isDetailShown: true)
+            == .pinned(sessionID: "claude:b")
+    )
+    #expect(
+        DetailSelection.mode(afterTapping: "claude:a", current: pinned, isDetailShown: false) == pinned,
+        "the detail is hidden: the tap only opens it again"
+    )
+}

@@ -20,7 +20,7 @@ struct QuotaFreshnessFormatterTests {
     }
 
     @Test func stampYesterdaySaysIeri() {
-        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 7, 23, 40), now: date(12, 8, 0, 10), calendar: calendar) == "ieri 23:40")
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: date(12, 7, 23, 40), now: date(12, 8, 0, 10), calendar: calendar) == "yesterday 23:40")
     }
 
     @Test func stampOlderHasDayAndMonth() {
@@ -32,7 +32,7 @@ struct QuotaFreshnessFormatterTests {
         tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
         let observed = date(12, 7, 23, 30)
         let now = date(12, 8, 10, 0)
-        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: calendar) == "ieri 23:30")
+        #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: calendar) == "yesterday 23:30")
         #expect(QuotaFreshnessFormatter.stamp(observedAt: observed, now: now, calendar: tokyo) == "07:30")
     }
 }

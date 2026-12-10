@@ -35,7 +35,7 @@ LAUNCH_AGENT_PLIST="$LAUNCH_AGENTS_DIR/$LAUNCH_AGENT_LABEL.plist"
 
 DRY_RUN=0
 
-die() { echo "Errore: $*" >&2; exit 1; }
+die() { echo "Error: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
 
 # Esegue il comando, oppure lo stampa soltanto con --dry-run.
@@ -47,10 +47,13 @@ act() {
     fi
 }
 
-# Chiede conferma [s/N]; con stdin chiuso o vuoto risponde "no".
+# Chiede conferma [y/N] (accetta y, Y, yes); con stdin chiuso o vuoto risponde "no".
 confirm() {
     local answer=""
-    printf '%s [s/N] ' "$1"
+    printf '%s [y/N] ' "$1"
     read -r answer || { echo; return 1; }
-    [ "$answer" = "s" ] || [ "$answer" = "S" ]
+    case "$answer" in
+        y | Y | yes) return 0 ;;
+        *) return 1 ;;
+    esac
 }

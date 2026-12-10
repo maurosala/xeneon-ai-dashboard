@@ -9,10 +9,10 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 MASTER="$WORK_DIR/master.png"
 ICONSET="$WORK_DIR/$ICON_NAME.iconset"
 
-info "Disegno icona 1024 px"
+info "Drawing the 1024 px icon"
 swift "$REPO_ROOT/scripts/generate-icon.swift" "$MASTER" > /dev/null
 
-info "Creo iconset"
+info "Creating the iconset"
 mkdir -p "$ICONSET"
 for size in 16 32 128 256 512; do
     double=$((size * 2))

@@ -33,9 +33,9 @@ struct ConsoleActions {
     /// A quota card's ⇄: the other window becomes the card's ring (saved in `ConsolePreferences`).
     let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
     let windowMode: WindowModeChoice
-    /// A row tap: the detail shows that session until "Mostra la più urgente" (`SessionSnapshot.id`).
+    /// A row tap: the detail shows that session (`SessionSnapshot.id`); `togglingPin` turns a second tap into "back".
     var pin: @MainActor (String) -> Void = { _ in }
-    /// "Mostra la più urgente".
+    /// Back to following the most urgent request (a second STATISTICHE press or a second tap on the pinned row).
     var followAutomatically: @MainActor () -> Void = {}
     /// The app hosting a process (`ProcessAncestry`), if any: no app, no "Apri nell'app" button.
     var hostApplication: @MainActor (Int32) -> HostApplication? = { _ in nil }
@@ -55,6 +55,20 @@ struct ConsoleActions {
         copy.pin = pin
         copy.followAutomatically = followAutomatically
         copy.hostApplication = hostApplication
+        return copy
+    }
+
+    /// A row tap as a toggle (`DetailSelection.mode(afterTapping:current:isDetailShown:)`): while the detail is on
+    /// screen, a second tap on the pinned row goes back to following the most urgent request.
+    func togglingPin(current: DetailMode, isDetailShown: Bool) -> ConsoleActions {
+        var copy = self
+        copy.pin = { id in
+            if DetailSelection.mode(afterTapping: id, current: current, isDetailShown: isDetailShown) == .follow {
+                followAutomatically()
+            } else {
+                pin(id)
+            }
+        }
         return copy
     }
 

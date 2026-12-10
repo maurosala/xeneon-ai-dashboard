@@ -548,7 +548,7 @@ final class HookCommandTests {
         #expect(result.text.contains("--- /dev/null\n+++ \(settings.path)\n"))
         #expect(result.text.contains("--- /dev/null\n+++ \(codexHooks.path)\n"))
         #expect(result.text.contains("hook codex PermissionRequest"))
-        #expect(!result.text.contains("Applicare"))
+        #expect(!result.text.contains("Apply to"))
         for url in [settings, codexHooks, dataDir] {
             #expect(!FileManager.default.fileExists(atPath: url.path), "\(url.path)")
         }
@@ -584,7 +584,7 @@ final class HookCommandTests {
         let result = try run(["setup", "--only", "codex", "--yes"])
         #expect(result.status == 0)
         #expect(!result.text.contains(settings.path))
-        #expect(result.text.contains("Codex: apri Codex ed esegui /hooks per approvare i nuovi hook."))
+        #expect(result.text.contains("Codex: open Codex and run /hooks to approve the new hooks."))
         #expect(!FileManager.default.fileExists(atPath: settings.path))
 
         let hooks = try #require(try object(at: codexHooks)["hooks"] as? [String: Any])
@@ -595,7 +595,7 @@ final class HookCommandTests {
 
         let again = try run(["setup", "--only", "codex", "--yes"])
         #expect(again.status == 0)
-        #expect(again.text.contains("Codex: già configurato"))
+        #expect(again.text.contains("Codex: already configured"))
     }
 
     @Test func setupDryRunShowsAntigravityDiffAndWritesNothing() throws {
@@ -605,7 +605,7 @@ final class HookCommandTests {
         for event in ["SessionStart", "PreInvocation", "PostInvocation", "Stop", "PreToolUse", "PostToolUse"] {
             #expect(result.text.contains("hook antigravity \(event)"), "\(event)")
         }
-        #expect(!result.text.contains("Applicare"))
+        #expect(!result.text.contains("Apply to"))
         #expect(!result.text.contains(settings.path) && !result.text.contains(codexHooks.path))
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("gemini").path))
         #expect(!FileManager.default.fileExists(atPath: dataDir.path))
@@ -614,8 +614,8 @@ final class HookCommandTests {
     @Test func setupOnlyAntigravityWithYesWritesHooksJSON() throws {
         let result = try run(["setup", "--only", "antigravity", "--yes"])
         #expect(result.status == 0)
-        #expect(result.text.contains("Antigravity: gli hook valgono per le conversazioni nuove."))
-        #expect(!result.text.contains("Codex: apri"))
+        #expect(result.text.contains("Antigravity: the hooks apply to new conversations."))
+        #expect(!result.text.contains("Codex: open"))
         #expect(!FileManager.default.fileExists(atPath: settings.path))
         #expect(!FileManager.default.fileExists(atPath: codexHooks.path))
 
@@ -627,8 +627,8 @@ final class HookCommandTests {
         #expect(stop.first?["timeout"] as? Int == 5)
 
         let again = try run(["setup", "--only", "antigravity", "--yes"])
-        #expect(again.text.contains("Antigravity: già configurato"))
-        #expect(!again.text.contains("conversazioni nuove"))
+        #expect(again.text.contains("Antigravity: already configured"))
+        #expect(!again.text.contains("new conversations"))
     }
 
     @Test func teardownOnlyAntigravityKeepsForeignEntries() throws {
@@ -640,7 +640,7 @@ final class HookCommandTests {
 
         let result = try run(["teardown", "--only", "antigravity", "--yes"])
         #expect(result.status == 0)
-        #expect(!result.text.contains("conversazioni nuove"))
+        #expect(!result.text.contains("new conversations"))
         #expect(try object(at: antigravityHooks) == JSONSerialization.jsonObject(with: foreign) as? NSDictionary)
         #expect(try Data(contentsOf: URL(fileURLWithPath: antigravityHooks.path + ".edge-dashboard.bak")) == foreign)
     }
@@ -652,15 +652,15 @@ final class HookCommandTests {
 
         let result = try run(["setup"], stdin: Data("n\n".utf8))   // "n" for Claude, end of input for Codex
         #expect(result.status == 0)
-        #expect(result.text.contains("Applicare a \(settings.path)? [s/N] "))
-        #expect(result.text.contains("Applicare a \(codexHooks.path)? [s/N] "))
+        #expect(result.text.contains("Apply to \(settings.path)? [y/N] "))
+        #expect(result.text.contains("Apply to \(codexHooks.path)? [y/N] "))
         #expect(try Data(contentsOf: settings) == settingsBytes)
         #expect(try Data(contentsOf: codexHooks) == foreignCodexHooks)
         #expect(!FileManager.default.fileExists(atPath: dataDir.path))
     }
 
     @Test func setupAnswersArePerTarget() throws {
-        let result = try run(["setup"], stdin: Data("no\n  Sì \n".utf8))
+        let result = try run(["setup"], stdin: Data("no\n  Yes \n".utf8))
         #expect(result.status == 0)
         #expect(!FileManager.default.fileExists(atPath: settings.path))
         #expect(try object(at: codexHooks)["hooks"] != nil)
@@ -673,7 +673,7 @@ final class HookCommandTests {
 
         let result = try run(["teardown", "--only", "codex", "--yes"])
         #expect(result.status == 0)
-        #expect(!result.text.contains("/hooks per approvare"))
+        #expect(!result.text.contains("/hooks to approve"))
         #expect(try object(at: codexHooks) == JSONSerialization.jsonObject(with: foreignCodexHooks) as? NSDictionary)
         #expect(try Data(contentsOf: URL(fileURLWithPath: codexHooks.path + ".edge-dashboard.bak")) == foreignCodexHooks)
     }
