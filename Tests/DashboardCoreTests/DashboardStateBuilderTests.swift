@@ -136,7 +136,7 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
 
     let state = DashboardStateBuilder.build(sessions: sessions, figures: ArchiveFigures(daily: [], topProjectsToday: [], limits: [:], recentTokens: [:]), now: now)
 
-    let groups = SessionGroups.make(state.sessions)
+    let groups = SessionGroups.make(state.sessions, now: now)
     #expect(state.readyCount == groups.ready.count)
     #expect(state.readyCount == 1)
     #expect(state.waitingCount == groups.requests.count)

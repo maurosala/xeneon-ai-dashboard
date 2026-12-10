@@ -78,19 +78,24 @@ extension SessionSnapshot {
 }
 
 extension SessionGroups {
-    public static func make(_ sessions: [SessionSnapshot]) -> SessionGroups {
+    public static func make(_ sessions: [SessionSnapshot], now: Date) -> SessionGroups {
         let ordered = sessions.sorted(by: SessionSnapshot.isOrderedBefore)
         let live = ordered.filter { !$0.hasEndedProcess }
+        let errors = live.filter { SupervisionPriority.level(of: $0, now: now) == .error }.sorted {
+            $0.state.since != $1.state.since ? $0.state.since < $1.state.since : $0.id < $1.id
+        }
+        let errorIDs = Set(errors.map(\.id))
         return SessionGroups(
             requests: live.filter { $0.state.statusKind.isRequest },
+            errors: errors,
             ready: live.filter { $0.state.statusKind == .ready },
             working: live.filter { $0.state.statusKind == .working },
-            inactive: ordered.filter(isInactive)
+            inactive: ordered.filter { isInactive($0) && !errorIDs.contains($0.id) }
         )
     }
 
-    /// Requests, ready answers and working sessions: the rows always shown.
-    public var active: [SessionSnapshot] { requests + ready + working }
+    /// Requests, recent errors, ready answers and working sessions: the rows always shown.
+    public var active: [SessionSnapshot] { requests + errors + ready + working }
 
     public var isEmpty: Bool { active.isEmpty && inactive.isEmpty }
 
@@ -98,6 +103,7 @@ extension SessionGroups {
     /// answers when there are some.
     public var headerCounts: [SessionCount] {
         [SessionCount(.waiting, requests.count)]
+            + (errors.isEmpty ? [] : [SessionCount(.failed, errors.count)])
             + (ready.isEmpty ? [] : [SessionCount(.ready, ready.count)])
             + [SessionCount(.working, working.count)]
     }

@@ -49,7 +49,8 @@ extension DashboardState {
         topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:],
         requests: [SessionSnapshot.ID: RequestText] = [:]
     ) {
-        let groups = SessionGroups.make(sessions)
+        // Requests, working and ready counts do not depend on the clock (only the errors group does), so no `now`.
+        let groups = SessionGroups.make(sessions, now: .distantPast)
         self.init(
             limits: limits, sessions: sessions, waitingCount: groups.requests.count, workingCount: groups.working.count,
             readyCount: groups.ready.count, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,

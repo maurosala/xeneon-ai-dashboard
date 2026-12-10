@@ -11,6 +11,9 @@ public enum AppConstants {
     /// A session whose process is gone (`Liveness.noProcess`) drops out of the list this long after.
     public static let deadSessionRetention: TimeInterval = 24 * 3600
 
+    /// A ready answer (P2) or a failure (P1) keeps its supervision priority this long after it happened (seconds).
+    public static let readyPriorityWindow: TimeInterval = 10 * 60
+
     // Statistics
     public static let statsDays = 14
     public static let topProjectsCount = 3

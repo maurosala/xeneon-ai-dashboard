@@ -17,18 +17,21 @@ public enum TimeInState: Equatable, Sendable {
     case observedWaiting(String)
 }
 
-/// The sessions zone's rows in display order (spec: requests, then ready answers, then work in progress, then the
+/// The sessions zone's rows in display order (spec: requests, then recent errors, then ready answers, then work in progress, then the
 /// collapsible "Inactive and ended" group). Each group is ordered by `SessionSnapshot.isOrderedBefore`.
 public struct SessionGroups: Equatable, Sendable {
     /// Blocked on the user (`Waiting for answer` / `Waiting for approval`), oldest first.
     public let requests: [SessionSnapshot]
+    /// Failures from the last `AppConstants.readyPriorityWindow` (P1), oldest first.
+    public let errors: [SessionSnapshot]
     public let ready: [SessionSnapshot]
     public let working: [SessionSnapshot]
     /// Idle, failed and unknown sessions, and every session whose process ended ("process ended").
     public let inactive: [SessionSnapshot]
 
-    public init(requests: [SessionSnapshot], ready: [SessionSnapshot], working: [SessionSnapshot], inactive: [SessionSnapshot]) {
+    public init(requests: [SessionSnapshot], errors: [SessionSnapshot], ready: [SessionSnapshot], working: [SessionSnapshot], inactive: [SessionSnapshot]) {
         self.requests = requests
+        self.errors = errors
         self.ready = ready
         self.working = working
         self.inactive = inactive

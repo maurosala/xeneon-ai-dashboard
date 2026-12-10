@@ -545,7 +545,7 @@ private struct AgentsReadFailure: Error {}
         #expect(session.liveness == .noProcess(since: now.addingTimeInterval(5)))
         #expect(state.waitingCount == 0)
         #expect(state.workingCount == 0)
-        #expect(SessionGroups.make(state.sessions).inactive.map(\.sessionId) == ["s1"])
+        #expect(SessionGroups.make(state.sessions, now: now).inactive.map(\.sessionId) == ["s1"])
     }
 
     @Test func agentsReadsAreShownWhileAnIngestionPassRuns() async throws {

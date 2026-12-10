@@ -105,7 +105,7 @@ struct DashboardView: View {
         }
         .togglingPin(current: detailMode, isDetailShown: isDetailShown(mode: mode))
         return ConsoleZones(
-            state: state, groups: SessionGroups.make(SessionProviderFilter.sessions(state.sessions, filter: sessionFilter)),
+            state: state, groups: SessionGroups.make(SessionProviderFilter.sessions(state.sessions, filter: sessionFilter), now: now),
             quotas: QuotaZoneInput(
                 state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit, filter: filterChoice
             ),

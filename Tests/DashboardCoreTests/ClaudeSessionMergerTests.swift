@@ -156,7 +156,7 @@ struct ClaudeSessionMergerTests {
         #expect(session.hasEndedProcess)
         #expect(!session.waitObservedOnly)
         #expect(session.freshness == .fresh)
-        #expect(SessionGroups.make([session]).requests.isEmpty)
+        #expect(SessionGroups.make([session], now: now).requests.isEmpty)
     }
 
     @Test func sessionEndBeforeTheLastReadLeavesTheStaleViewAlone() throws {

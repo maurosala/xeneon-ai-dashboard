@@ -46,7 +46,7 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
         session(.codex, "wait-old", .waiting(.permission, since: at(1))),
         session(.claude, "unknown", .unknown(since: at(3))),
     ]
-    let groups = SessionGroups.make(sessions)
+    let groups = SessionGroups.make(sessions, now: at(60))
     #expect(ids(groups.requests) == ["wait-old", "wait-new"])
     #expect(ids(groups.ready) == ["ready"])
     #expect(ids(groups.working) == ["work-new", "work-old"])
@@ -56,7 +56,7 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
 
 @Test func endedProcessesJoinTheInactiveGroupWhateverTheirState() {
     let gone = ended(session(.claude, "gone", .ready(since: at(1))))
-    let groups = SessionGroups.make([gone, session(.claude, "ready", .ready(since: at(0)))])
+    let groups = SessionGroups.make([gone, session(.claude, "ready", .ready(since: at(0)))], now: at(60))
     #expect(ids(groups.ready) == ["ready"])
     #expect(ids(groups.inactive) == ["gone"])
     #expect(gone.hasEndedProcess)
@@ -73,18 +73,43 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
         session(.claude, "f", .failed(since: t0)),
         session(.claude, "u", .unknown(since: t0)),
         session(.claude, "i", .idle(since: t0)),
-    ])
+    ], now: t0.addingTimeInterval(AppConstants.readyPriorityWindow + 1))
     #expect(groups.headerCounts == [SessionCount(.waiting, 1), SessionCount(.ready, 2), SessionCount(.working, 1)])
     #expect(groups.inactiveCounts == [SessionCount(.failed, 1), SessionCount(.unknown, 1)])
     #expect(groups.inactive.count == 3)
 }
 
 @Test func headerCountsKeepWaitingAndWorkingAndDropEmptyExtras() {
-    let groups = SessionGroups.make([session(.claude, "i", .idle(since: t0))])
+    let groups = SessionGroups.make([session(.claude, "i", .idle(since: t0))], now: t0)
     #expect(groups.headerCounts == [SessionCount(.waiting, 0), SessionCount(.working, 0)])
     #expect(groups.inactiveCounts.isEmpty)
     #expect(!groups.isEmpty)
-    #expect(SessionGroups.make([]).isEmpty)
+    #expect(SessionGroups.make([], now: t0).isEmpty)
+}
+
+@Test func recentFailureGoesToErrorsGroup() {
+    let now = at(60)
+    let groups = SessionGroups.make([
+        session(.claude, "new", .failed(since: now.addingTimeInterval(-599))),
+        session(.claude, "old", .failed(since: now.addingTimeInterval(-601))),
+        session(.claude, "wait", .waiting(.question, since: at(0))),
+        session(.claude, "r", .ready(since: at(1))),
+    ], now: now)
+    #expect(ids(groups.errors) == ["new"])
+    #expect(ids(groups.inactive) == ["old"])
+    #expect(ids(groups.active) == ["wait", "new", "r"])
+    #expect(groups.headerCounts == [SessionCount(.waiting, 1), SessionCount(.failed, 1), SessionCount(.ready, 1), SessionCount(.working, 0)])
+    #expect(groups.inactiveCounts == [SessionCount(.failed, 1)])
+}
+
+@Test func inactiveCountsCountOnlyFailuresThatStayedInactive() {
+    let now = at(60)
+    let groups = SessionGroups.make([
+        session(.claude, "new", .failed(since: now.addingTimeInterval(-10))),
+        session(.claude, "old", .failed(since: now.addingTimeInterval(-3600))),
+    ], now: now)
+    #expect(groups.inactiveCounts == [SessionCount(.failed, 1)])
+    #expect(ids(groups.inactive) == ["old"])
 }
 
 // MARK: - Row facts
