@@ -19,7 +19,7 @@ enum Copy {
     static let accessibilityListSeparator = ", "
 
     // App shell
-    static let appName = "Edge Agent Dashboard"
+    static let appName = "Xeneon AI Dashboard"
     static let firstImport = "First import of the logs…"
     static let showWindow = "Show Window"
     static let keepDisplaysAwake = "Keep Displays Awake"
