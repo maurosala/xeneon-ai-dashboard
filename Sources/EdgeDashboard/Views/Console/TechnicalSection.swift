@@ -3,8 +3,9 @@ import DashboardCore
 
 /// "TECHNICAL ▸" in a session's detail (design §4), on its own console card: the diagnostics, collapsed by default.
 /// Open, it shows the process (pid and start) when known, the full folder path, the liveness and the session name
-/// when it differs from the title. A tap on the heading opens or closes it, saving the choice (`ConsolePreferencesKeys.technicalExpanded`)
-/// for every session and layout, like "Inactive and ended" and "Recent activity".
+/// when it differs from the title. A tap on the heading opens or closes it, saving the choice
+/// (`ConsolePreferencesKeys.technicalExpanded`) for every session and layout, like "Inactive and ended" and
+/// "Recent activity".
 struct TechnicalSection: View {
     let session: SessionSnapshot
     let now: Date

@@ -5,10 +5,10 @@ import DashboardCore
 /// (spec §5) and, along the bottom edge to edge, the ticker bar (`TickerBar`: recent events, not in the narrow layout,
 /// the status note and the sync indicator). Presentation only; the pulse and the ticker move on Core Animation layers
 /// (`MotionLayer`).
-/// Whether the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions" closes it
-/// and returns to following (the selection itself lives in `DashboardViewModel`). So is the session list's provider
-/// filter, set by a quota card tap and never saved: it filters the rows and their header counts only, while the top
-/// bar, the ticker, the Activity Stream and the detail stay on every session.
+/// Whether the medium / narrow detail is open is view state: a row tap or STATISTICS opens it, ✕ or "‹ Sessions"
+/// closes it and returns to following (the selection itself lives in `DashboardViewModel`). So is the session list's
+/// provider filter, set by a quota card tap and never saved: it filters the rows and their header counts only, while
+/// the top bar, the ticker, the Activity Stream and the detail stay on every session.
 struct DashboardView: View {
     /// Already projected on `preferences.visibleProviders` (`VisibleProjection`).
     let state: DashboardState

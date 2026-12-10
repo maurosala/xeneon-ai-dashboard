@@ -232,20 +232,20 @@ Un provider nascosto ("Show …" spento) non compare in nessuna di queste parti:
   - `network unavailable, retrying` (rete assente, server occupato o troppe richieste) e `unrecognized response`.
 
   Se una lettura fallisce dopo una riuscita compare una seconda riga, `Last update at ...`, cosi' si vede quanto sono vecchi i limiti mostrati. Dopo il risveglio dal riposo l'app aspetta 5 secondi prima di leggere, e se la rete non e' ancora pronta riprova una volta dopo 30 secondi.
-- Settings… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Aspetto), limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato) e supervisione (vedi Supervisione)
+- Settings… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Impostazioni di aspetto), limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato) e supervisione (vedi Supervisione)
 - Quit
 
 Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra della dashboard o delle impostazioni e' in primo piano.
 
-## Aspetto
+## Impostazioni di aspetto
 
 "Settings…" nel menu apre una piccola finestra con l'aspetto della dashboard, la modalita' della finestra e i provider mostrati. Le scelte valgono subito, in ogni modalita', e restano salvate nelle preferenze dell'app.
 
-- **Background**: `Solid` (predefinito) o `Translucent`. `Translucent` lascia vedere cio' che c'e' dietro, come il profilo "Pro" del Terminale; griglia, banda di scansione, testi e pannelli restano pieni.
+- **Background**: `Solid` (predefinito) o `Translucent`. `Translucent` lascia vedere cio' che c'e' dietro, come il profilo "Pro" del Terminale; griglia, testi e pannelli restano pieni.
 - **Opacity**: da 30% a 100% (predefinito 80%), quanto e' scuro il fondo semitrasparente; "Full Opacity" la riporta al 100%. Attiva solo con `Translucent`.
 - **Blur**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido, che per leggibilita' non scende sotto il 60% di opacita' (la finestra lo ricorda con una nota). Attiva solo con `Translucent`.
 - **Animations**: `Live` (predefinito) o `Still`. `Still` ferma ogni movimento.
-  - Il fondo, la griglia, la banda di scansione, i pannelli e il grafico sono sempre fermi.
+  - Il fondo, la griglia, i pannelli e il grafico sono sempre fermi.
   - Con `Live` si muovono solo due cose in modo continuo: la pulsazione dei pallini `WAITING` e `WORKING` (con l'alone ambra delle righe che aspettano te) e il ticker in basso. Le muove Core Animation, non SwiftUI: l'app non ridisegna nulla a ogni fotogramma. L'app chiede 20 fotogrammi al secondo, ma macOS puo' non rispettarlo.
   - Con `Live` i cambiamenti (una riga che cambia stato, il valore di un anello, il dettaglio che passa a un'altra sessione, una richiesta appena arrivata che si illumina una volta) hanno una transizione di 0,2 s; l'aggiornamento ogni 5 s non anima nulla se non cambia un valore.
   - `Still` e "Riduci movimento" di macOS fermano tutto: le animazioni continue, le transizioni e l'illuminazione delle richieste appena arrivate. Le animazioni continue si fermano anche con la finestra coperta o nascosta e con gli schermi spenti.
