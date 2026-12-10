@@ -17,14 +17,23 @@ enum QuotaText {
         return Copy.missingValue
     }
 
-    /// "reset tra 1h 48m"; "Non disponibile" without data; `nil` after a passed reset (the value says it).
+    /// "reset tra 1h 48m"; "non ancora usata" for a window that has not started; "Non disponibile" without data;
+    /// `nil` after a passed reset (the value says it).
     static func reset(_ display: LimitDisplay, now: Date) -> String? {
         switch display {
         case .official(_, let resetsAt), .estimated(_, let resetsAt):
             Copy.resetIn(DurationFormatter.short(resetsAt.timeIntervalSince(now)))
+        case .notYetUsed: Copy.notYetUsed
         case .resetSinceObserved: nil
         case .unavailable: Copy.notAvailable
         }
+    }
+
+    /// What a group row adds after its value: "non ancora usata" for a window that has not started, else nothing
+    /// (a group row shows no reset).
+    static func groupNote(_ display: LimitDisplay) -> String? {
+        if case .notYetUsed = display { return Copy.notYetUsed }
+        return nil
     }
 
     /// "rilevata dalle sessioni" + "letta alle 14:47"; "nessuna lettura" without any reading.

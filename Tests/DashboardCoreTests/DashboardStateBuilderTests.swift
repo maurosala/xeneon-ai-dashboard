@@ -270,3 +270,62 @@ private func antigravityReading(observedAt: Date, resetsAt: Date) -> ProviderLim
         #expect(display.primaryGroupName == nil, "\(provider)")
     }
 }
+
+/// L4: a window never used (Antigravity sends `reset_time` "1970-01-01T00:00:00Z") has not started: its remaining
+/// share shows, never "awaiting update", never an estimate however old the reading. Any reset before 2000-01-01 counts.
+@Test func windowWithAResetBefore2000IsNotYetUsed() {
+    let epoch = Date(timeIntervalSince1970: 0)
+    let lateNineties = rome.date(from: DateComponents(year: 1999, month: 12, day: 31, hour: 23))!
+    let old = now.addingTimeInterval(-AppConstants.staleLimitsAge - 3600)
+    for reset in [epoch, lateNineties, Date(timeIntervalSince1970: -1)] {
+        for observedAt in [now, old] {
+            let display = DashboardStateBuilder.display(
+                for: window(0, minutes: 300, resetsAt: reset), observedAt: observedAt, recentEffectiveTokens: 0, now: now
+            )
+            #expect(display == .notYetUsed(0), "\(reset) \(observedAt)")
+            #expect(display.remainingPercent == 100)
+            #expect(display.hasReading)
+            #expect(LimitValueFormatter.remaining(display, estimatedPrefix: "~") == "100%")
+        }
+    }
+    // A corrupt share stays unavailable; a reset from 2000 on follows the usual rules.
+    #expect(DashboardStateBuilder.display(for: window(-1, minutes: 300, resetsAt: epoch), observedAt: now, recentEffectiveTokens: 3, now: now)
+        == .unavailable(recentEffectiveTokens: 3))
+    let y2k = rome.date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: 2000, month: 1, day: 1))!
+    #expect(DashboardStateBuilder.display(for: window(0, minutes: 300, resetsAt: y2k), observedAt: now, recentEffectiveTokens: 0, now: now)
+        == .resetSinceObserved(resetsAt: y2k))
+}
+
+/// L4 + L6: the real two-group response (agy 1.5.26, Antigravity 2.39): Gemini's two windows, then the unused
+/// "Claude and GPT models" group at 100 % and not yet used, never awaiting an update.
+@Test func realTwoGroupResponseShowsTheUnusedGroupAsNotYetUsed() throws {
+    let url = try #require(Bundle.module.url(forResource: "usage-2.39-two-groups-real", withExtension: "json", subdirectory: "Fixtures/antigravity"))
+    let readAt = rome.date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: 2026, month: 12, day: 10, hour: 9, minute: 40))!
+    let reading = try #require(try AntigravityUsageDecoder.limits(from: Data(contentsOf: url), observedAt: readAt))
+    var figures = ArchiveFigures.none
+    figures.limits[.antigravity] = [reading]
+    let display = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: readAt).limits[.antigravity])
+
+    #expect(display.groups.map(\.name) == ["Gemini Models", "Claude and GPT models"])
+    #expect(display.primaryGroupName == "Gemini Models")
+    let fiveHourReset = try #require(TimestampParser.parse("2026-12-10T14:27:44Z"))
+    let weeklyReset = try #require(TimestampParser.parse("2026-12-17T09:27:44Z"))
+    guard case .official(let fiveHourUsed, fiveHourReset) = display.fiveHour,
+          case .official(let weeklyUsed, weeklyReset) = display.weekly else {
+        Issue.record("Gemini windows: \(display.fiveHour) \(display.weekly)")
+        return
+    }
+    #expect(abs(fiveHourUsed - 4.0066659450531) < 1e-6)
+    #expect(abs(weeklyUsed - 1.0016679763794) < 1e-6)
+    #expect(display.fiveHour.remainingPercent.map { $0.rounded() } == 96)
+    #expect(display.weekly.remainingPercent.map { $0.rounded() } == 99)
+
+    let unused = try #require(display.groupsAfterPrimary.first)
+    #expect(unused.fiveHour == .notYetUsed(0))
+    #expect(unused.weekly == .notYetUsed(0))
+    #expect(unused.weekly.remainingPercent == 100)
+    // Read again a day later: still not yet used, never an estimate or "awaiting update".
+    let later = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: readAt.addingTimeInterval(86_400))
+        .limits[.antigravity])
+    #expect(later.groupsAfterPrimary.first?.weekly == .notYetUsed(0))
+}

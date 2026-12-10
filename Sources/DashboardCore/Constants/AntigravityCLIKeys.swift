@@ -26,7 +26,8 @@ public enum AntigravityCLIKeys {
     static let remainingFraction = "remaining_fraction"
     static let resetTime = "reset_time"
 
-    // MARK: Window spellings. `weekly` is observed; the five-hour spellings are unverified (Ruling P3-1).
+    // MARK: Window spellings. `weekly` and `5h` are observed (agy 1.5.26, 2026-12-10); `five_hour` and `fiveHour`
+    // remain unverified spellings (Ruling P3-1).
     static let weeklyWindows: Set<String> = ["weekly"]
     static let fiveHourWindows: Set<String> = ["five_hour", "5h", "fiveHour"]
     static let fiveHourWindowMinutes = 300

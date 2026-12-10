@@ -21,6 +21,9 @@ public enum AppConstants {
     // Limits
     /// An official limit observed longer ago than this is shown as an estimate, with "~" (seconds).
     public static let staleLimitsAge: TimeInterval = 30 * 60
+    /// A quota window whose reset is before this instant (2000-01-01T00:00:00Z) has not started: Antigravity sends
+    /// `reset_time` "1970-01-01T00:00:00Z" for a group never used (`LimitWindow.isNotYetUsed`).
+    public static let notYetUsedResetCutoff = Date(timeIntervalSince1970: 946_684_800)
     public static let secondsPerMinute: TimeInterval = 60
     /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
     public static let quotaDivergenceThreshold: Double = 5

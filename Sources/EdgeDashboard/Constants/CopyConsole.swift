@@ -28,6 +28,8 @@ extension Copy {
     static let notAvailable = "Non disponibile"
     /// A window whose reset has passed: no percentage until a new reading arrives.
     static let awaitingUpdate = "in attesa di aggiornamento"
+    /// A window that has not started (Antigravity sends a reset at the Unix epoch): where the reset goes.
+    static let notYetUsed = "non ancora usata"
     static let divergentSources = "fonti divergenti"
     /// Source line of a provider with no reading at all.
     static let noReading = "nessuna lettura"

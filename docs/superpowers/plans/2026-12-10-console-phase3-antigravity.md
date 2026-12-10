@@ -57,7 +57,7 @@
   - Never a model call, never a prompt, never `-p` with text.
 - **Quota semantics:**
   - `usedPercent = (1 − remaining_fraction) × 100`. `remaining_fraction` accepts JSON integers and doubles in `0...1`; outside that range, or missing, the bucket is dropped. A bucket with only a count and no fraction is dropped (listed as partial).
-  - `window`: `"weekly"` → weekly (10080 min). `"five_hour"`, `"5h"`, `"fiveHour"` → five-hour (300 min): unverified spellings, Ruling P3-1. Any other value is dropped.
+  - `window`: `"weekly"` → weekly (10080 min). `"5h"` → five-hour (300 min), observed live (agy 1.5.26, 2026-12-10); `"five_hour"`, `"fiveHour"` → five-hour too: unverified spellings, Ruling P3-1. A `reset_time` before 2000-01-01 (Antigravity sends `"1970-01-01T00:00:00Z"` for a group never used) means the window has not started: 100 % remaining, "non ancora usata". Any other value is dropped.
   - A bucket without a parseable `reset_time` is dropped.
   - Groups keep the order of the response. The primary group is the first with at least one kept window; its windows fill `ProviderLimits.fiveHour` / `weekly`; all groups with kept windows go in `ProviderLimits.groups`.
   - `status` other than `"SUCCESS"`, or a missing `command.data.groups` array → `unsupportedFormat` → `.unsupportedVersion`, never zero. A decodable response with no kept window applies no reading and is not a failure (as Codex).

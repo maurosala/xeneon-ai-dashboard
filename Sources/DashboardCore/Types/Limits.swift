@@ -10,6 +10,10 @@ public struct LimitWindow: Codable, Equatable, Sendable {
         self.windowMinutes = windowMinutes
         self.resetsAt = resetsAt
     }
+
+    /// The window has not started: its reset is at or before the Unix epoch, or anyway before 2000 (no stored field,
+    /// so saved readings decode as before).
+    public var isNotYetUsed: Bool { resetsAt < AppConstants.notYetUsedResetCutoff }
 }
 
 /// Where a quota reading came from. Readings of different sources are stored and shown apart, never merged.
@@ -77,6 +81,9 @@ public enum LimitDisplay: Equatable, Sendable {
     case estimated(Double, resetsAt: Date)
     /// Window reset since the last observation: no percentage, shown as awaiting an update.
     case resetSinceObserved(resetsAt: Date)
+    /// A window that has not started (`LimitWindow.isNotYetUsed`): its share (100 % remaining when untouched), shown as
+    /// "not yet used", never as awaiting an update or as an estimate.
+    case notYetUsed(Double)
     /// No official data: shown as "n/d" with recent effective tokens.
     case unavailable(recentEffectiveTokens: Int)
 }
@@ -148,7 +155,8 @@ extension LimitDisplay {
     /// 0; a corrupt used share never reaches here (`DashboardStateBuilder.display` makes it unavailable).
     public var remainingPercent: Double? {
         switch self {
-        case .official(let percent, _), .estimated(let percent, _): min(max(Self.percentScale - percent, 0), Self.percentScale)
+        case .official(let percent, _), .estimated(let percent, _), .notYetUsed(let percent):
+            min(max(Self.percentScale - percent, 0), Self.percentScale)
         case .resetSinceObserved, .unavailable: nil
         }
     }
