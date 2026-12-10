@@ -613,6 +613,33 @@ private struct AgentsReadFailure: Error {}
         #expect(signedOut.integrations[.codex] == .loginRequired)
     }
 
+    @Test func applyAntigravityQuotaStoresReadingAndStatus() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        let reading = ProviderLimits(
+            provider: .antigravity, fiveHour: nil,
+            weekly: LimitWindow(usedPercent: 40, windowMinutes: 10_080, resetsAt: now.addingTimeInterval(600)),
+            observedAt: now, source: .antigravityCLI
+        )
+
+        let state = try await engine.applyAntigravityQuota(.limits(reading), now: now)
+        #expect(state.limits[.antigravity]?.source == .antigravityCLI)
+        #expect(state.limits[.antigravity]?.weekly == .official(40, resetsAt: now.addingTimeInterval(600)))
+        #expect(state.integrations[.antigravity] == .ready)
+
+        // Anything else stores nothing: the reading stays, the status follows the outcome.
+        let failed = try await engine.applyAntigravityQuota(.failure(.timedOut), now: now.addingTimeInterval(60))
+        #expect(failed.limits[.antigravity]?.source == .antigravityCLI)
+        #expect(failed.integrations[.antigravity] == .transientError(AntigravityCLIError.timedOut.description))
+        let flooded = try await engine.applyAntigravityQuota(.failure(.outputTooLarge), now: now.addingTimeInterval(90))
+        #expect(flooded.limits[.antigravity]?.weekly == .official(40, resetsAt: now.addingTimeInterval(600)))
+        let outdated = try await engine.applyAntigravityQuota(.outdated("agy 1.5.21"), now: now.addingTimeInterval(120))
+        #expect(outdated.integrations[.antigravity] == .unsupportedVersion)
+        let missing = try await engine.applyAntigravityQuota(.binaryMissing, now: now.addingTimeInterval(180))
+        #expect(missing.integrations[.antigravity] == .notInstalled)
+    }
+
     /// Ruling R4: before the first Codex outcome the card has no status line; the first outcome sets it.
     @Test func codexHasNoCardStatusBeforeTheFirstOutcome() async throws {
         let box = try EngineSandbox()

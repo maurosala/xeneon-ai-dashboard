@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import DashboardCore
 
-struct CodexQuotaPollScheduleTests {
+struct ProviderQuotaPollScheduleTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)
 
     private func delay(lastReadAt: Date?, visible: Bool = true, asleep: Bool = false, failures: Int = 0) -> TimeInterval? {
-        CodexQuotaPollSchedule.delay(
+        ProviderQuotaPollSchedule.delay(
             lastReadAt: lastReadAt, now: now, visible: visible, displaysAsleep: asleep, failures: failures
         )
     }

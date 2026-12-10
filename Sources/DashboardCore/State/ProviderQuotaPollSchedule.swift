@@ -1,9 +1,9 @@
 import Foundation
 
-/// When to read the Codex quotas: every `codexQuotaVisibleInterval` while the window is visible, every
-/// `codexQuotaHiddenInterval` while hidden, never while the displays sleep (the app reads once on wake). Each
+/// When to read a provider's quotas (Codex, Antigravity): every `providerQuotaVisibleInterval` while the window is
+/// visible, every `providerQuotaHiddenInterval` while hidden, never while the displays sleep (the app reads once on wake). Each
 /// consecutive failure doubles the interval (`usagePollBackoffFactor`) up to `usagePollMaxBackoff`.
-public enum CodexQuotaPollSchedule {
+public enum ProviderQuotaPollSchedule {
     /// What is left of the interval since `lastReadAt`, clamped to `0...interval` (a clock set back never postpones
     /// a read beyond one interval); at once when nothing was read yet; `nil` while the displays sleep.
     public static func delay(
@@ -12,7 +12,7 @@ public enum CodexQuotaPollSchedule {
         guard !displaysAsleep else { return nil }
         guard let lastReadAt else { return 0 }
         let interval = backedOff(
-            visible ? AppConstants.codexQuotaVisibleInterval : AppConstants.codexQuotaHiddenInterval, failures: failures
+            visible ? AppConstants.providerQuotaVisibleInterval : AppConstants.providerQuotaHiddenInterval, failures: failures
         )
         return min(max(interval - now.timeIntervalSince(lastReadAt), 0), interval)
     }

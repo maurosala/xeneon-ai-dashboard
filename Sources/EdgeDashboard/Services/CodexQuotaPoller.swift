@@ -4,7 +4,7 @@ import DashboardCore
 /// Reads the Codex quotas through `CodexQuotaService` (its own `codex app-server`), which hands each outcome to
 /// `apply` (the view model, then `DashboardEngine.applyCodexQuota`).
 ///
-/// - Timing: `CodexQuotaPollSchedule.delay`, from the end of the last read, with `presence` from `AnimationGate`
+/// - Timing: `ProviderQuotaPollSchedule.delay`, from the end of the last read, with `presence` from `AnimationGate`
 ///   (60 s while the window is visible, 300 s while hidden, doubled per consecutive failure up to 1800 s). A
 ///   presence change re-times the wait; waking the displays reads at once.
 /// - Displays asleep: no reads, and the server is closed (`suspend()`); the next read starts a new one.
@@ -71,7 +71,7 @@ final class CodexQuotaPoller {
     private func scheduleNext() {
         waitTask?.cancel()
         waitTask = nil
-        guard isRunning, readTask == nil, let delay = CodexQuotaPollSchedule.delay(
+        guard isRunning, readTask == nil, let delay = ProviderQuotaPollSchedule.delay(
             lastReadAt: lastReadAt, now: Date(), visible: presence.isWindowVisible,
             displaysAsleep: !presence.areDisplaysAwake, failures: failures
         ) else { return }

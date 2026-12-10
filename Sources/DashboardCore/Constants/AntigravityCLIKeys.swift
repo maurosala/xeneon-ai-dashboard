@@ -1,5 +1,11 @@
 /// Fixed values of the `agy usage --json` output (agy 1.5.26) and of the arguments the dashboard runs.
 enum AntigravityCLIKeys {
+    // MARK: Binary lookup, in this order (no login-shell PATH)
+    static let binaryEnvironmentKey = "AGY_BINARY"
+    static let systemBinaryPaths = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy"]
+    /// Relative to the home directory.
+    static let userBinaryPath = ".local/bin/agy"
+
     // MARK: Arguments (never a prompt, never `-p`)
     static let usageArguments = ["usage", "--json"]
     static let versionArguments = ["--version"]

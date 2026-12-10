@@ -125,6 +125,14 @@ public actor DashboardEngine {
         return try rebuild(now: now)
     }
 
+    /// Folds one `agy usage --json` read, as `applyCodexQuota` does: a reading is stored (`storeLimits`), every outcome
+    /// sets the Antigravity integration status, and anything else stores nothing, so the last reading ages.
+    public func applyAntigravityQuota(_ outcome: AntigravityQuotaOutcome, now: Date) throws -> DashboardState {
+        reportedIntegrations[.antigravity] = outcome.integrationStatus
+        if case .limits(let limits) = outcome { return try storeLimits(limits, now: now) }
+        return try rebuild(now: now)
+    }
+
     /// Reports a status found outside the engine (e.g. `notInstalled` when no `claude` binary is found).
     /// Shown from the next state on.
     public func setIntegrationStatus(_ status: IntegrationStatus, for provider: Provider) {

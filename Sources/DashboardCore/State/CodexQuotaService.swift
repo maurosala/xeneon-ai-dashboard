@@ -25,7 +25,7 @@ import Foundation
 ///   included (a definite answer, cheap to ask again).
 /// - A failure never applies `.limits`: the engine keeps the last reading, which ages under the stale rules.
 /// - The server is never asked to refresh the sign-in token, and nothing it sends is logged.
-public actor CodexQuotaService {
+public actor CodexQuotaService: ProviderQuotaService {
     public typealias Apply = @Sendable (CodexQuotaOutcome) async -> Void
     private typealias Keys = CodexAppServerKeys
 
