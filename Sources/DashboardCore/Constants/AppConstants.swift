@@ -56,6 +56,20 @@ public enum AppConstants {
     /// Antigravity conversations whose lookup ended, or still being looked up, remembered at most.
     static let antigravityTitleLookupLimit = 512
     public static let secondsPerMinute: TimeInterval = 60
+
+    // Quota burn (`QuotaBurn`)
+    /// The current burn rate is the mean over the last this long (seconds).
+    public static let burnCurrentSpan: TimeInterval = 30 * 60
+    /// The burn sparkline covers the last this long (seconds).
+    public static let burnChartSpan: TimeInterval = 3 * 3600
+    /// One sparkline bucket covers this long (seconds).
+    public static let burnBucketSpan: TimeInterval = 10 * 60
+    /// Sparkline buckets: `burnChartSpan / burnBucketSpan`.
+    public static let burnBucketCount = 18
+    /// Quota samples older than this are dropped from the store (seconds).
+    public static let quotaSampleRetention: TimeInterval = 24 * 3600
+    /// A sample with the same percentage as the last one, closer than this, is a duplicate (seconds).
+    public static let quotaSampleDuplicateSpan: TimeInterval = 60
     /// Two fresh readings of one window differing by more than this many percentage points are "divergent".
     public static let quotaDivergenceThreshold: Double = 5
 
