@@ -11,6 +11,8 @@ public struct DashboardState: Equatable, Sendable {
     public let ingestionError: String?
     /// Whether each provider can be read; see `IntegrationStatus.defaults`.
     public let integrations: [Provider: IntegrationStatus]
+    /// The request text of each session that waits or failed, by session id. In memory only (`PendingRequestStore`).
+    public let requests: [SessionSnapshot.ID: RequestText]
 
     public init(
         limits: [Provider: ProviderLimitDisplay],
@@ -22,7 +24,8 @@ public struct DashboardState: Equatable, Sendable {
         todayTotal: Int,
         topProjectsToday: [ProjectShare],
         ingestionError: String? = nil,
-        integrations: [Provider: IntegrationStatus] = [:]
+        integrations: [Provider: IntegrationStatus] = [:],
+        requests: [SessionSnapshot.ID: RequestText] = [:]
     ) {
         self.limits = limits
         self.sessions = sessions
@@ -34,6 +37,7 @@ public struct DashboardState: Equatable, Sendable {
         self.topProjectsToday = topProjectsToday
         self.ingestionError = ingestionError
         self.integrations = integrations
+        self.requests = requests
     }
 }
 
@@ -42,13 +46,14 @@ extension DashboardState {
     /// the ticker and the zone header always agree: a session whose process ended counts in none of them.
     public init(
         limits: [Provider: ProviderLimitDisplay], sessions: [SessionSnapshot], daily: [DailyTokens], todayTotal: Int,
-        topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:]
+        topProjectsToday: [ProjectShare], ingestionError: String? = nil, integrations: [Provider: IntegrationStatus] = [:],
+        requests: [SessionSnapshot.ID: RequestText] = [:]
     ) {
         let groups = SessionGroups.make(sessions)
         self.init(
             limits: limits, sessions: sessions, waitingCount: groups.requests.count, workingCount: groups.working.count,
             readyCount: groups.ready.count, daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday,
-            ingestionError: ingestionError, integrations: integrations
+            ingestionError: ingestionError, integrations: integrations, requests: requests
         )
     }
 
@@ -74,7 +79,16 @@ extension DashboardState {
         DashboardState(
             limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
             daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: error,
-            integrations: integrations
+            integrations: integrations, requests: requests
+        )
+    }
+
+    /// The same state with other request texts.
+    public func withRequests(_ requests: [SessionSnapshot.ID: RequestText]) -> DashboardState {
+        DashboardState(
+            limits: limits, sessions: sessions, waitingCount: waitingCount, workingCount: workingCount, readyCount: readyCount,
+            daily: daily, todayTotal: todayTotal, topProjectsToday: topProjectsToday, ingestionError: ingestionError,
+            integrations: integrations, requests: requests
         )
     }
 }

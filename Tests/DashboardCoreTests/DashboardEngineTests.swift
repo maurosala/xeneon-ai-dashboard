@@ -726,3 +726,122 @@ private struct AgentsReadFailure: Error {}
         #expect(later.sessions.first?.state == .idle(since: now.addingTimeInterval(AppConstants.finishedWaitExpiry)))
     }
 }
+
+private func requestText(
+    _ kind: RequestText.Kind, session: String, at date: Date, questions: [RequestQuestion] = [], text: String? = nil,
+    failure: StopFailureKind? = nil
+) -> RequestText {
+    RequestText(
+        provider: .claude, sessionId: session, observedAt: date, kind: kind, questions: questions, text: text, failure: failure
+    )
+}
+
+private let twoQuestions = [
+    RequestQuestion(header: "Database", question: "Which database?", options: ["PostgreSQL", "SQLite"], multiSelect: false),
+    RequestQuestion(header: "Extras", question: "Which extras?", options: ["Metrics", "Tracing"], multiSelect: true),
+]
+
+private func askLine(_ event: String, session: String, at date: Date) -> String {
+    hookLine(event, session: session, at: date, extra: #","tool_name":"AskUserQuestion""#)
+}
+
+@Suite struct DashboardEngineRequestTextTests {
+    @Test func questionTextShowsWhileWaitingThenClears() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([askLine("PreToolUse", session: "s1", at: asked)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let shown = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: twoQuestions), now: now)
+
+        #expect(shown.sessions.first?.state == .waiting(.question, since: asked))
+        #expect(shown.requests["claude:s1"]?.questions.count == 2)
+
+        try box.appendHookEvents([askLine("PostToolUse", session: "s1", at: now.addingTimeInterval(-10))])
+        let answered = try await engine.refresh(now: now)
+        #expect(answered.requests.isEmpty)
+    }
+
+    @Test func textArrivingBeforeItsLineShowsOnceWaiting() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let asked = now.addingTimeInterval(-30)
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let early = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: twoQuestions), now: now)
+        #expect(early.requests.isEmpty)
+
+        try box.appendHookEvents([askLine("PreToolUse", session: "s1", at: asked)])
+        let state = try await engine.refresh(now: now)
+        #expect(state.requests["claude:s1"]?.questions.count == 2)
+    }
+
+    @Test func agentsListedSessionShowsHookText() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .waiting, waitingFor: .permissionPrompt)]), now: now)
+
+        let state = try await engine.applyRequestText(
+            requestText(.permission, session: "listed", at: now.addingTimeInterval(-5), text: "swift build"), now: now
+        )
+
+        #expect(state.sessions.first?.state.isWaiting == true)
+        #expect(state.requests["claude:listed"]?.text == "swift build")
+    }
+
+    @Test func failedSessionShowsFailure() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let failedAt = now.addingTimeInterval(-20)
+        try box.appendHookEvents([hookLine("StopFailure", session: "s1", at: failedAt)])
+        let engine = try box.makeEngine()
+        _ = try await engine.refresh(now: now)
+
+        let state = try await engine.applyRequestText(
+            requestText(.failure, session: "s1", at: failedAt, text: "429 Too Many Requests", failure: .rateLimit), now: now
+        )
+
+        #expect(state.sessions.first?.state == .failed(since: failedAt))
+        #expect(state.requests["claude:s1"]?.failure == .rateLimit)
+    }
+
+    @Test func requestTextIsNeverSaved() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let marker = "SECRET-MARKER-\(UUID().uuidString)"
+        let asked = now.addingTimeInterval(-30)
+        try box.appendHookEvents([
+            askLine("PreToolUse", session: "s1", at: asked),
+            hookLine("StopFailure", session: "s2", at: asked),
+        ])
+        let engine = DashboardEngine(
+            paths: box.paths, store: try UsageStore(databaseURL: box.paths.database),
+            calendar: Calendar(identifier: .gregorian), log: { _ in }
+        )
+        let loud = [RequestQuestion(header: marker, question: marker, options: [marker, marker], multiSelect: true)]
+        _ = try await engine.refresh(now: now)
+        _ = try await engine.applyRequestText(requestText(.question, session: "s1", at: asked, questions: loud, text: marker), now: now)
+        _ = try await engine.applyRequestText(requestText(.failure, session: "s2", at: asked, text: marker, failure: .serverError), now: now)
+        _ = try await engine.applyRequestText(requestText(.permission, session: "listed", at: asked, text: marker), now: now)
+        _ = try await engine.applyClaudeAgents(.success([agent("listed", .waiting, waitingFor: .permissionPrompt)]), now: now)
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "s3", at: now.addingTimeInterval(-5))])
+        let state = try await engine.refresh(now: now)
+        #expect(state.requests.count == 3)
+
+        var scanned = 0
+        for subpath in try FileManager.default.subpathsOfDirectory(atPath: box.root.path) {
+            let url = box.root.appendingPathComponent(subpath)
+            if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true { continue }
+            scanned += 1
+            #expect(!(try Data(contentsOf: url)).contains(Data(marker.utf8)), "\(url.lastPathComponent) holds request text")
+        }
+        #expect(scanned >= 3)
+        #expect(FileManager.default.fileExists(atPath: box.paths.sessionState.path))
+        #expect(FileManager.default.fileExists(atPath: box.paths.claudeAgentsState.path))
+    }
+}

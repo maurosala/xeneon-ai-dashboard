@@ -87,3 +87,14 @@ private func share(_ project: String, claude: Int = 0, codex: Int = 0) -> Projec
     let projected = VisibleProjection.project(state, visible: Set(Provider.allCases)).topProjectsToday
     #expect(projected.map(\.project) == ["a", "b", "c"])
 }
+
+@Test func hiddenProviderDropsRequests() {
+    let claude = RequestText(provider: .claude, sessionId: "a", observedAt: consoleT0, kind: .permission, text: "ls")
+    let codex = RequestText(provider: .codex, sessionId: "c", observedAt: consoleT0, kind: .question)
+    let state = mixed.withRequests([claude.sessionKey: claude, codex.sessionKey: codex])
+
+    #expect(VisibleProjection.project(state, visible: [.claude]).requests == [claude.sessionKey: claude])
+    #expect(VisibleProjection.project(state, visible: [.codex]).requests == [codex.sessionKey: codex])
+    #expect(VisibleProjection.project(state, visible: []).requests.isEmpty)
+    #expect(VisibleProjection.project(state, visible: Set(Provider.allCases)) == state)
+}

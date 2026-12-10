@@ -29,6 +29,8 @@ import Foundation
 ///   `titleLookupWindow` after its first sight (`TitleLookupLedger`, M3). Both are kept in memory for the sessions
 ///   the state machine still holds, so they stay bounded; subagent conversations are hidden from the state (never
 ///   from collection).
+/// - Request texts: `applyRequestText(_:now:)` keeps each text in memory (`PendingRequestStore`), fed too by every
+///   ingested event; they are shown in `DashboardState.requests` and never saved anywhere.
 /// - Integration statuses: `IntegrationStatus.defaults`, overridden by the last read outcome of `claude agents`, by
 ///   the last Codex app-server read (`applyCodexQuota(_:now:)`) and by `setIntegrationStatus(_:for:)`.
 public actor DashboardEngine {
@@ -40,6 +42,8 @@ public actor DashboardEngine {
     private let log: @Sendable (String) -> Void
     private var sessions: SessionStateMachine
     private var claudeAgents: ClaudeAgentsRecord
+    /// Request texts (`RequestTextListener`'s socket texts): memory only, never saved, so a restart forgets them.
+    private var requests = PendingRequestStore()
     /// In memory only: a successful read that changed nothing is not saved.
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
@@ -157,6 +161,14 @@ public actor DashboardEngine {
         return try rebuild(now: now)
     }
 
+    /// Folds one request text received over the relay's socket: shown while its session waits (or failed), gone when
+    /// the session moves on. Saves nothing: request text never reaches a file.
+    public func applyRequestText(_ text: RequestText, now: Date) throws -> DashboardState {
+        requests.insert(text)
+        requests.prune(at: now)
+        return try rebuild(now: now)
+    }
+
     /// Reports a status found outside the engine (e.g. `notInstalled` when no `claude` binary is found).
     /// Shown from the next state on.
     public func setIntegrationStatus(_ status: IntegrationStatus, for provider: Provider) {
@@ -181,6 +193,7 @@ public actor DashboardEngine {
         return DashboardStateBuilder.build(sessions: merged, figures: figures, now: now, integrations: integrations,
                                           disabledSources: disabledSources, titles: titles)
             .withIngestionError(ingestionError)
+            .withRequests(requests.shown(for: merged))
     }
 
     /// The providers with any limit, token or session known.
@@ -202,7 +215,10 @@ public actor DashboardEngine {
         let before = sessions
         do {
             let events = SessionEventFilter.recent(try pass.events.get(), now: now)
-            for event in events { sessions.apply(event) }
+            for event in events {
+                sessions.apply(event)
+                requests.apply(event)
+            }
             ingestionError = Self.summary(of: pass.errors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
@@ -210,6 +226,7 @@ public actor DashboardEngine {
             ingestionError = ErrorText.short(error)
         }
         sessions.prune(at: now)
+        requests.prune(at: now)
         if sessions != before { JSONStateFile.save(sessions, to: sessionStateURL, log: log) }
         record(pass.changes)
         refreshTitles(now: now)

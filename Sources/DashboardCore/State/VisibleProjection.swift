@@ -1,6 +1,6 @@
 /// The state as the console shows it: only the visible providers. A pure filter; hiding never stops collection.
 /// Counts are recomputed from the visible sessions. The token chart keeps the visible providers' figures and the
-/// total is recomputed. `topProjectsToday` holds every project of the day (`DashboardState`); here it is ranked and
+/// total is recomputed. Request texts are kept for the visible providers only. `topProjectsToday` holds every project of the day (`DashboardState`); here it is ranked and
 /// cut to the top N for the visible providers (`TopProjects`), so the console must show the projected state.
 public enum VisibleProjection {
     public static func project(_ state: DashboardState, visible: Set<Provider>) -> DashboardState {
@@ -15,7 +15,8 @@ public enum VisibleProjection {
             todayTotal: daily.last?.byProvider.values.reduce(0, +) ?? 0,
             topProjectsToday: TopProjects.rank(state.topProjectsToday, visible: visible),
             ingestionError: state.ingestionError,
-            integrations: state.integrations.filter { visible.contains($0.key) }
+            integrations: state.integrations.filter { visible.contains($0.key) },
+            requests: state.requests.filter { visible.contains($0.value.provider) }
         )
     }
 }
