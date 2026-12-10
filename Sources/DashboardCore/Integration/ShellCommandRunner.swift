@@ -2,7 +2,8 @@ import Foundation
 
 /// Runs a shell command with a hard deadline and returns whatever it wrote to stdout.
 /// The command gets its own process group; on timeout the whole group gets SIGTERM, then SIGKILL,
-/// so no grandchild outlives the deadline. Never throws: launch failures yield empty output.
+/// so no grandchild outlives the deadline. The wait, the read and the write each run on a `DedicatedThread`.
+/// Never throws: launch failures yield empty output.
 /// The caller must ignore `SIGPIPE` (a command that exits without reading stdin would otherwise kill the caller).
 enum ShellCommandRunner {
     private typealias K = ClaudeIntegrationKeys
@@ -14,18 +15,18 @@ enum ShellCommandRunner {
         guard let child = spawn(command, environment: environment) else { return Data() }
 
         let finished = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             var status: Int32 = 0
             while waitpid(child.pid, &status, 0) < 0, errno == EINTR {}
             finished.signal()
         }
         let collected = OutputBuffer()
         let drained = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             collected.drain(child.stdout, chunkSize: readChunkSize)
             drained.signal()
         }
-        DispatchQueue.global().async {
+        DedicatedThread.run {
             writeAll(stdin, to: child.stdin)   // a command may legitimately ignore stdin: EPIPE is fine
             close(child.stdin)
         }

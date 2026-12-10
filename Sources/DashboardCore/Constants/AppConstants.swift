@@ -49,6 +49,8 @@ public enum AppConstants {
     public static let credentialReadTimeout: TimeInterval = 5
     /// Time `security` gets to exit after SIGTERM before SIGKILL, when the credential read times out.
     public static let credentialReadKillGrace: TimeInterval = 0.2
+    /// The name of the threads that run a subprocess's blocking work (`DedicatedThread`).
+    static let subprocessThreadName = "com.maurosala.edge-dashboard.subprocess-io"
     public static let millisecondsPerSecond: Double = 1000
 
     // `claude agents --json --all` polling (seconds, bytes)

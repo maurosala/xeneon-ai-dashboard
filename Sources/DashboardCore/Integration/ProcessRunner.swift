@@ -22,7 +22,8 @@ public struct ProcessResult: Equatable, Sendable {
 
 /// Runs an executable (no shell: an explicit path and argument array) with a deadline and an output cap.
 ///
-/// - The blocking work happens on a GCD thread, never on the cooperative pool; the caller just awaits.
+/// - The blocking work happens on a `DedicatedThread`, never on the cooperative pool or GCD's capped pool; the caller
+///   just awaits.
 /// - stdout and stderr are separate pipes, each read on its own thread, so a full pipe cannot deadlock the child.
 /// - On timeout the process group gets SIGTERM, then SIGKILL after `AppConstants.credentialReadKillGrace`.
 /// - Each stream keeps at most `outputLimit` bytes; anything after is read and dropped, and `truncated` is set.
@@ -33,7 +34,7 @@ public enum ProcessRunner {
 
     public static func run(executable: URL, arguments: [String], timeout: TimeInterval, outputLimit: Int) async -> ProcessResult {
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
+            DedicatedThread.run {
                 continuation.resume(returning: runBlocking(executable, arguments, timeout: timeout, outputLimit: outputLimit))
             }
         }
@@ -66,7 +67,11 @@ public enum ProcessRunner {
         let stdout = OutputBuffer(limit: outputLimit), stderr = OutputBuffer(limit: outputLimit)
         let drained = DispatchGroup()
         for (buffer, fd) in [(stdout, stdoutPipe.readEnd), (stderr, stderrPipe.readEnd)] {
-            DispatchQueue.global().async(group: drained) { buffer.drain(fd, chunkSize: readChunkSize) }
+            drained.enter()
+            DedicatedThread.run {
+                buffer.drain(fd, chunkSize: readChunkSize)
+                drained.leave()
+            }
         }
 
         let timedOut = exited.wait(timeout: .now() + timeout) == .timedOut

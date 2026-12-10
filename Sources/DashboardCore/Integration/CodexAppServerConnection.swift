@@ -9,7 +9,8 @@ import Foundation
 /// - The child's exit fails every pending request with `.processExited` and finishes `notifications`.
 /// - `close()` closes stdin, then SIGTERM and SIGKILL go to the child's process group (never to another process).
 /// - No I/O blocks the actor: stdout arrives through a `readabilityHandler`, stdin is written on a serial queue,
-///   stderr is drained on a GCD thread and dropped.
+///   stderr is drained on a `DedicatedThread` and dropped; the wait that orders the exit after stdout's end runs on
+///   one too, so a full `DispatchQueue.global()` pool never delays the exit.
 public actor CodexAppServerConnection {
     private typealias Keys = CodexAppServerKeys
     private typealias Reply = Result<Data, CodexAppServerError>
@@ -245,7 +246,7 @@ extension CodexAppServerConnection {
         let outputEnded = DispatchSemaphore(value: 0)
         process.terminationHandler = { child in
             let status = child.terminationStatus
-            DispatchQueue.global().async {
+            DedicatedThread.run {
                 // Lines written before the exit come first; a grandchild holding stdout delays the exit by the grace.
                 _ = outputEnded.wait(timeout: .now() + AppConstants.credentialReadKillGrace)
                 sink.yield(.exited(status))
@@ -277,7 +278,7 @@ extension CodexAppServerConnection {
         }
         stdout = reader
         let stderr = OutputBuffer(limit: AppConstants.codexStderrLimit)
-        DispatchQueue.global().async { stderr.drain(errors.readEnd, chunkSize: ProcessRunner.readChunkSize) }
+        DedicatedThread.run { stderr.drain(errors.readEnd, chunkSize: ProcessRunner.readChunkSize) }
         self.process = process
         Task { [weak self] in
             for await event in events { await self?.handle(event) }
