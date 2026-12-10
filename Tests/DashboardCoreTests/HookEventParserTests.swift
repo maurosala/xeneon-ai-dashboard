@@ -89,6 +89,19 @@ struct HookEventParserTests {
         #expect(kind("Notification", #""message":"Claude is waiting""#) == .notification(.question))
     }
 
+    /// A Claude permission request names its tool as the action, so its wait can pair with the tool's start; the
+    /// request tools (questions, plans) and every other event name none.
+    @Test func claudePermissionRequestNamesItsTool() {
+        func action(_ event: String, _ fields: String) -> String? {
+            HookEventParser.parse(line: claudeLine(event, fields))?.action
+        }
+        #expect(action("PermissionRequest", #""tool_name":"Bash""#) == "Bash")
+        #expect(action("PermissionRequest", #""tool_name":"AskUserQuestion""#) == nil)
+        #expect(action("PermissionRequest", #""tool_name":"ExitPlanMode""#) == nil)
+        #expect(action("PermissionRequest", #""cwd":"/a""#) == nil)
+        #expect(action("PreToolUse", #""tool_name":"Bash""#) == nil)
+    }
+
     @Test func recordedNotificationsMapAsExpected() throws {
         let l = try claudeHookLines()
         var machine = SessionStateMachine()

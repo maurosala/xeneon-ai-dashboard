@@ -810,6 +810,57 @@ private func askLine(_ event: String, session: String, at date: Date) -> String 
         #expect(state.requests["claude:s1"]?.failure == .rateLimit)
     }
 
+    /// Claude's async `PreToolUse` and `PermissionRequest` may be stamped in either order: the pair still shows a
+    /// permission wait with its command, until a later start of the tool.
+    @Test(arguments: [true, false])
+    func permissionPairShowsItsCommandInEitherOrder(inverted: Bool) async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let started = now.addingTimeInterval(-10)
+        let requested = started.addingTimeInterval(inverted ? -0.2 : 0.2)
+        let bash = #","tool_name":"Bash""#
+        let engine = try box.makeEngine()
+        // The tool start is read in one pass, the permission line in the next (the arrival order of two relays).
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: started, extra: bash)])
+        _ = try await engine.refresh(now: now)
+        let command = RequestText(provider: .claude, sessionId: "s1", observedAt: requested, kind: .permission,
+                                  toolName: "Bash", text: "swift build")
+        _ = try await engine.applyRequestText(command, now: now)
+        try box.appendHookEvents([hookLine("PermissionRequest", session: "s1", at: requested, extra: bash)])
+
+        let waiting = try await engine.refresh(now: now)
+
+        #expect(waiting.sessions.first?.state == .waiting(.permission, since: requested))
+        #expect(waiting.requests["claude:s1"]?.text == "swift build")
+
+        try box.appendHookEvents([hookLine("PreToolUse", session: "s1", at: started.addingTimeInterval(5), extra: bash)])
+        let resumed = try await engine.refresh(now: now)
+        #expect(resumed.sessions.first?.state == .working(since: started.addingTimeInterval(5)))
+        #expect(resumed.requests.isEmpty)
+    }
+
+    /// Both lines in one pass (sorted by time): the inverted pair still waits.
+    @Test func invertedPermissionPairInOnePassWaits() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let started = now.addingTimeInterval(-10)
+        let requested = started.addingTimeInterval(-0.2)
+        let bash = #","tool_name":"Bash""#
+        try box.appendHookEvents([
+            hookLine("PreToolUse", session: "s1", at: started, extra: bash),
+            hookLine("PermissionRequest", session: "s1", at: requested, extra: bash),
+        ])
+        let engine = try box.makeEngine()
+        _ = try await engine.applyRequestText(
+            RequestText(provider: .claude, sessionId: "s1", observedAt: requested, kind: .permission, toolName: "Bash",
+                        text: "swift build"), now: now)
+
+        let state = try await engine.refresh(now: now)
+
+        #expect(state.sessions.first?.state == .waiting(.permission, since: requested))
+        #expect(state.requests["claude:s1"]?.text == "swift build")
+    }
+
     @Test func requestTextIsNeverSaved() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

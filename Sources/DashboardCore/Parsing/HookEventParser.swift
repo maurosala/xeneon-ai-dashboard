@@ -35,7 +35,7 @@ public enum HookEventParser {
             else { return nil }
             let project = payload.cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? ""
             return Mapped(sessionId: sessionId, project: project, kind: kind, isFromSubagent: isFromSubagent,
-                          action: provider == .codex ? codexAction(name, payload) : nil)
+                          action: provider == .codex ? codexAction(name, payload) : claudeAction(name, kind, payload))
         case .antigravity:
             guard let payload = raw.antigravityPayload,
                   let sessionId = AntigravityHookMapping.sessionId(payload),
@@ -132,6 +132,14 @@ public enum HookEventParser {
         guard CodexHookEvent(rawValue: name) == .preToolUse,
               payload.tool_name == CodexHooksKeys.requestPermissionsTool else { return nil }
         return CodexHooksKeys.requestPermissionsTool
+    }
+
+    /// A permission request names its tool, so its wait can pair with the tool's own start (`ClaudePermissionPairing`).
+    /// Question and plan waits name none: they are not permissions.
+    private static func claudeAction(_ name: String, _ kind: SessionEvent.Kind, _ payload: RawPayload) -> String? {
+        guard ClaudeHookEvent(rawValue: name) == .permissionRequest, kind == .notification(.permission),
+              let tool = payload.tool_name, !tool.isEmpty else { return nil }
+        return tool
     }
 
     private static func hasPermissionKeyword(_ payload: RawPayload) -> Bool {

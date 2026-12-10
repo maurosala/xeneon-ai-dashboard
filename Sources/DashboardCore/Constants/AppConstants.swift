@@ -87,6 +87,10 @@ public enum AppConstants {
 
     /// Request texts the app keeps in memory (`PendingRequestStore`); over it, the oldest go.
     public static let pendingRequestCap = 64
+    /// Claude's async `PreToolUse` and `PermissionRequest` relays each stamp their own time, so the two lines of one
+    /// tool call can arrive in either order. Within this many seconds, for the same session and tool, they are one
+    /// pair and the permission wait wins (`ClaudePermissionPairing`).
+    public static let claudePermissionPairTolerance: TimeInterval = 1
 
     // Request-text socket between the hook relay and the app (seconds, bytes)
     /// Every `hook` call ends this long after it started (exit 0, its response written): async Claude hooks get no
@@ -173,7 +177,7 @@ public enum AppConstants {
     /// Large logs are read and stored in pieces of about this size, bounding memory on the first run.
     public static let ingestReadChunkBytes = 16 * 1024 * 1024
 
-    // Process ancestry ("Apri nell'app")
+    // Process ancestry ("Open in app")
     /// launchd: the root of every user process; it and the kernel (0, below it) are never a session's host app.
     public static let launchdPID: Int32 = 1
     /// Most processes `ProcessAncestry` examines (the process itself included): real chains are a handful deep.

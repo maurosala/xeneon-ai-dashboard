@@ -5,8 +5,9 @@ import Foundation
 /// (`insert`) and the session events (`apply`).
 public struct PendingRequestStore: Equatable, Sendable {
     private var requests: [SessionSnapshot.ID: RequestText] = [:]
-    /// When an event last resolved the session's request; a text observed before it is stale.
-    private var resolvedAt: [SessionSnapshot.ID: Date] = [:]
+    /// The last event that resolved the session's request; a text observed before it is stale, unless it is the
+    /// permission request that event pairs with (`ClaudePermissionPairing`).
+    private var resolvedBy: [SessionSnapshot.ID: SessionEvent] = [:]
 
     public init() {}
 
@@ -14,7 +15,9 @@ public struct PendingRequestStore: Equatable, Sendable {
 
     public mutating func insert(_ request: RequestText) {
         let key = request.sessionKey
-        if let resolved = resolvedAt[key], request.kind.isDroppedBy(resolvedAt: resolved, observedAt: request.observedAt) {
+        if let resolved = resolvedBy[key],
+           request.kind.isDroppedBy(resolvedAt: resolved.timestamp, observedAt: request.observedAt),
+           !ClaudePermissionPairing.pairs(request, start: resolved) {
             return
         }
         if let current = requests[key] {
@@ -26,20 +29,21 @@ public struct PendingRequestStore: Equatable, Sendable {
     }
 
     /// A main-session event that moves the session past its request removes the text (Ruling R11: a subagent's
-    /// never does).
+    /// never does). Claude's tool start paired with the permission request shown is not past it.
     public mutating func apply(_ event: SessionEvent) {
         guard !event.isFromSubagent, event.kind.resolvesRequest else { return }
         let key = "\(event.provider.rawValue):\(event.sessionId)"
         if let request = requests[key], event.timestamp > request.observedAt,
-           !(event.kind == .failed && request.kind == .failure) {
+           !(event.kind == .failed && request.kind == .failure),
+           !ClaudePermissionPairing.pairs(request, start: event) {
             requests[key] = nil
         }
-        resolvedAt[key] = max(event.timestamp, resolvedAt[key] ?? .distantPast)
+        if event.timestamp >= resolvedBy[key]?.timestamp ?? .distantPast { resolvedBy[key] = event }
     }
 
     public mutating func prune(at now: Date) {
         requests = requests.filter { now.timeIntervalSince($0.value.observedAt) < $0.value.kind.expiry }
-        resolvedAt = resolvedAt.filter { now.timeIntervalSince($0.value) < AppConstants.recentSessionWindow }
+        resolvedBy = resolvedBy.filter { now.timeIntervalSince($0.value.timestamp) < AppConstants.recentSessionWindow }
         let excess = requests.count - AppConstants.pendingRequestCap
         if excess > 0 {
             for key in requests.sorted(by: { ($0.value.observedAt, $0.key) < ($1.value.observedAt, $1.key) }).prefix(excess).map(\.key) {
