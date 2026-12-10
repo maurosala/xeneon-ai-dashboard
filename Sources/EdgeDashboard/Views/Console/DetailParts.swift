@@ -91,3 +91,27 @@ struct OpenInAppButton: View {
         }
     }
 }
+
+/// A request's tool or command, in mono on a warm outlined strip (`lineLimit` lines at most, cut at the tail).
+struct CommandBox: View {
+    let text: String
+    var lineLimit: Int?
+    let scale: CGFloat
+
+    var body: some View {
+        Text(text)
+            .hudMono(Theme.Detail.commandFont, tracking: Theme.Detail.factValueTracking, scale: scale)
+            .foregroundStyle(Theme.Palette.hotTitle)
+            .lineLimit(lineLimit)
+            .truncationMode(.tail)
+            .padding(.horizontal, Theme.Detail.commandPaddingH * scale)
+            .padding(.vertical, Theme.Detail.commandPaddingV * scale)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.Palette.waiting.opacity(Theme.Detail.commandFillOpacity))
+            .overlay {
+                Rectangle().strokeBorder(
+                    Theme.Palette.waiting.opacity(Theme.Detail.commandBorderOpacity), lineWidth: Theme.Glass.borderWidth * scale
+                )
+            }
+    }
+}

@@ -18,6 +18,8 @@ enum PreviewSettings {
     static let appStorageSuite = "EdgeDashboardPreview"
 
     static let wide = CGSize(width: 2560, height: 720)
+    /// The Edge at half size.
+    static let half = CGSize(width: 1280, height: 360)
     static let medium = CGSize(width: 1440, height: 900)
     static let narrow = CGSize(width: 600, height: 900)
 
@@ -26,10 +28,12 @@ enum PreviewSettings {
     /// with two model groups (on the Edge with the compact cards, and medium); the peak of the waiting pulse (half of
     /// `HUDTiming.pulsePeriod`); the detail of a pinned request (group closed, showing its header); the medium panel
     /// over the sessions on the statistics (STATISTICHE lit); the single-column detail of a working session; the
-    /// session list filtered to Claude by its quota card (outlined card, "SOLO CLAUDE").
+    /// session list filtered to Claude by its quota card (outlined card, "SOLO CLAUDE"); on the Edge and at half
+    /// size, the request texts pinned: two questions with their options, a plan cut at `Theme.Detail.planLines`
+    /// lines and the `rate_limit` error (the permission's command shows in the following snapshots).
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
-        PreviewVariant(size: CGSize(width: 1280, height: 360)),
+        PreviewVariant(size: half),
         PreviewVariant(size: medium),
         PreviewVariant(size: narrow),
         PreviewVariant(size: ShellSettings.windowMinContentSize),
@@ -47,5 +51,13 @@ enum PreviewSettings {
             size: narrow, suffix: "-detail", detailMode: .pinned(sessionID: PreviewData.workingID), presentsDetail: true
         ),
         PreviewVariant(size: wide, suffix: "-filter-claude", presentsFilter: .claude),
+        PreviewVariant(
+            size: half, suffix: "-detail-request", detailMode: .pinned(sessionID: PreviewData.questionID),
+            expandsInactiveGroup: false
+        ),
+        PreviewVariant(size: wide, suffix: "-detail-plan", detailMode: .pinned(sessionID: PreviewData.planID)),
+        PreviewVariant(size: half, suffix: "-detail-plan", detailMode: .pinned(sessionID: PreviewData.planID)),
+        PreviewVariant(size: wide, suffix: "-detail-failure", detailMode: .pinned(sessionID: PreviewData.failureID)),
+        PreviewVariant(size: half, suffix: "-detail-failure", detailMode: .pinned(sessionID: PreviewData.failureID)),
     ]
 }

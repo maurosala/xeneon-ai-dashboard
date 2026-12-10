@@ -3,8 +3,8 @@ import DashboardCore
 
 /// The sample sessions and the snapshots' actions (`PreviewData`).
 extension PreviewData {
-    /// Every session kind of the console: three requests (a permission with its command, a question first seen
-    /// already waiting, an Antigravity question), a ready answer, working sessions, and the inactive group's idle,
+    /// Every session kind of the console: four requests (a permission with its command, a question first seen
+    /// already waiting, a proposed plan, an Antigravity question), a ready answer, working sessions, and the inactive group's idle,
     /// ended and failed rows. Titles as the providers give them: a Codex thread name over its Codex Desktop folder, an
     /// Antigravity conversation title, and an untitled Antigravity conversation ("Conversazione 8b9c0d").
     static let sessions = makeSessions(freshness: .fresh)
@@ -14,6 +14,9 @@ extension PreviewData {
     /// The permission request the detail follows; the question pinned by the detail-request snapshot.
     static let requestID = "claude:worker.zero-parser"
     static let questionID = "claude:libro-prevenzione-bimbi"
+    /// The plan wait and the failed session the request-text snapshots pin.
+    static let planID = "claude:xeneon-ai-dashboard"
+    static let failureID = "claude:nightly-report"
     /// The working session the single-column detail snapshot shows.
     static let workingID = "claude:tacticalwasp.com"
     /// The host app the snapshots offer for every live pid ("Apri nell'app · Terminale").
@@ -44,6 +47,7 @@ extension PreviewData {
                    pid: 4242, started: 48 * minute),
             claude("libro-prevenzione-bimbi", .waiting(.question, since: ago(4 * minute)), "Read",
                    pid: 4318, started: 2 * hour, observedOnly: true),
+            claude("xeneon-ai-dashboard", .waiting(.plan, since: ago(3 * minute)), "Read", pid: 4365, started: 54 * minute),
             claude("proqot.com", .ready(since: ago(2 * minute)), "Edit", pid: 4377, started: 35 * minute),
             claude("tacticalwasp.com", .working(since: ago(minute)), "WebSearch", pid: 4401, started: 22 * minute,
                    name: "verifica SEO homepage"),
@@ -59,6 +63,56 @@ extension PreviewData {
             claude("nightly-report", .failed(since: ago(25 * minute)), nil, name: "report notturno"),
         ]
     }
+
+    /// What the Claude relay sent for the sample sessions (memory only in the app): the permission's `npm test`, two
+    /// questions (one with several answers allowed), a plan longer than `Theme.Detail.planLines`, and the
+    /// `rate_limit` error of the failed session.
+    static let requests: [SessionSnapshot.ID: RequestText] = {
+        let texts = [
+            RequestText(
+                provider: .claude, sessionId: "worker.zero-parser", observedAt: ago(6 * minute), kind: .permission,
+                toolName: ClaudeHookKeys.bashTool, text: "npm test"
+            ),
+            RequestText(
+                provider: .claude, sessionId: "libro-prevenzione-bimbi", observedAt: ago(4 * minute), kind: .question,
+                toolName: ClaudeHookKeys.askUserQuestion, questions: [
+                    RequestQuestion(
+                        header: "Impaginazione", question: "Che formato usiamo per il libro stampato?",
+                        options: ["A5 (Consigliato)", "17×24 cm", "Quadrato 21×21 cm"], multiSelect: false
+                    ),
+                    RequestQuestion(
+                        header: "Capitoli", question: "Quali capitoli rivediamo prima della stampa?",
+                        options: ["Sonno sicuro", "Alimentazione", "Primo soccorso"], multiSelect: true
+                    ),
+                ]
+            ),
+            RequestText(
+                provider: .claude, sessionId: "xeneon-ai-dashboard", observedAt: ago(3 * minute), kind: .plan,
+                toolName: ClaudeHookKeys.exitPlanMode, text: samplePlan
+            ),
+            RequestText(
+                provider: .claude, sessionId: "nightly-report", observedAt: ago(25 * minute), kind: .failure,
+                text: "429 Too Many Requests", failure: .rateLimit
+            ),
+        ]
+        return Dictionary(uniqueKeysWithValues: texts.map { ($0.sessionKey, $0) })
+    }()
+
+    /// Twelve lines: the detail shows ten and cuts the rest.
+    private static let samplePlan = """
+        ## Piano: richieste di Claude nel dettaglio
+        1. Avviare il listener del socket all'avvio dell'app
+        2. Rendere privata la cartella dati prima del bind
+        3. Passare il testo della richiesta ai due dettagli
+        4. Mostrare domande e opzioni, piano e comando
+        5. Mostrare la categoria degli errori API
+        6. Fermare il listener alla chiusura
+        7. Aggiungere le anteprime dei quattro casi
+        8. Aggiornare Capacità, Limiti noti e Privacy
+        9. Controllare le anteprime a 2560×720 e 1280×360
+        10. Eseguire swift build e swift test
+        11. Revisione con Mauro
+        """
 
     private static func codex(_ project: String, _ state: SessionState, _ action: String?, name: String? = nil) -> SessionSnapshot {
         SessionSnapshot(provider: .codex, sessionId: project, project: project, state: state, lastAction: action, name: name)

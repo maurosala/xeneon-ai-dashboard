@@ -5,6 +5,8 @@ public enum ClaudeHookKeys {
     public static let askUserQuestion = "AskUserQuestion"
     public static let exitPlanMode = "ExitPlanMode"
     public static let requestTools: Set<String> = [askUserQuestion, exitPlanMode]
+    /// A permission for this tool asks to run a shell command: the Detail calls its summary "Comando".
+    public static let bashTool = "Bash"
 
     /// An exact list: Claude Code reads a matcher made only of letters, digits, `_` and `|` as tool names.
     public static let requestToolsMatcher = "\(askUserQuestion)|\(exitPlanMode)"

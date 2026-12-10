@@ -5,7 +5,8 @@ import DashboardCore
 struct PreviewVariant {
     let size: CGSize
     var suffix = ""
-    var state = DashboardState.sample
+    /// The sample with the Claude request texts (`PreviewData.requests`), as the app shows them while running.
+    var state = DashboardState.sample.withRequests(PreviewData.requests)
     /// The still frame by default; the pulse variant renders the peak of the waiting glow.
     var phase = HUDPhase.still
     var detailMode = DetailMode.follow

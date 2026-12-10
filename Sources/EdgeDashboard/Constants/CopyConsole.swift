@@ -137,8 +137,19 @@ extension Copy {
     static let noProviders = "Nessun provider selezionato"
     static let openSettings = "Apri impostazioni"
     static let factReason = "Motivo"
-    /// The tool a permission request is about: the hooks give its name only, not the command.
+    /// The tool a permission request is about.
     static let factTool = "Strumento"
+    // Request text (Claude hooks, memory only)
+    static let factQuestion = "Domanda"
+    static let factOptions = "Opzioni"
+    static let multipleAnswers = "Più risposte possibili"
+    static let factPlan = "Piano proposto"
+    /// The summary of a `Bash` permission (its command line).
+    static let factCommand = "Comando"
+    /// The summary of any other tool's permission (a file, a path, an address…).
+    static let factRequest = "Richiesta"
+    static let factMessage = "Messaggio"
+    static let factError = "Errore"
     static let factLastAction = "Ultima attività"
     static let factFolder = "Cartella"
     static let factProcess = "Processo"
@@ -149,6 +160,42 @@ extension Copy {
         let pidText = "pid \(pid)"
         guard let startedAt else { return pidText }
         return "\(pidText)\(separator)avviato \(updateTime(startedAt, now: now))"
+    }
+
+    /// "Domanda · Database": the question's header, when it has one, in its label.
+    static func questionLabel(header: String?) -> String {
+        guard let header, !header.isEmpty else { return factQuestion }
+        return "\(factQuestion)\(separator)\(header)"
+    }
+
+    /// "Opzioni · Più risposte possibili" when more than one option may be chosen.
+    static func optionsLabel(multiSelect: Bool) -> String {
+        multiSelect ? "\(factOptions)\(separator)\(multipleAnswers)" : factOptions
+    }
+
+    /// One option of a question: "· Italiano".
+    static func option(_ label: String) -> String { "\(middleDot) \(label)" }
+
+    /// The label of a permission's summary: "Comando" for `Bash`, "Richiesta" for every other tool.
+    static func requestSummaryLabel(tool: String?) -> String {
+        tool == ClaudeHookKeys.bashTool ? factCommand : factRequest
+    }
+
+    /// The category of the API error that ended a Claude turn (`StopFailure`, Global Constraints).
+    static func stopFailure(_ kind: StopFailureKind) -> String {
+        switch kind {
+        case .rateLimit: "Limite di utilizzo raggiunto"
+        case .authenticationFailed: "Autenticazione non riuscita"
+        case .oauthOrgNotAllowed: "Organizzazione non autorizzata"
+        case .accountOnHold: "Account sospeso"
+        case .billingError: "Problema di fatturazione"
+        case .invalidRequest: "Richiesta non valida"
+        case .modelNotFound: "Modello non trovato"
+        case .serverError: "Errore del server"
+        case .maxOutputTokens: "Risposta troppo lunga"
+        case .cloudCredentialError: "Credenziali cloud non valide"
+        case .unknown: "Errore sconosciuto"
+        }
     }
 
     static func waitReason(_ reason: WaitReason) -> String {

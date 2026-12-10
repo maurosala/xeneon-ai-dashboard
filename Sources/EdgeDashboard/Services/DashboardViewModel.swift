@@ -94,6 +94,12 @@ final class DashboardViewModel {
         await update { engine, now in try await engine.applyClaudeAgents(outcome, now: now) }
     }
 
+    /// Folds a request text from the hook relay's socket into the state, in order with refreshes. The text stays in
+    /// memory (the engine saves nothing of it).
+    func applyRequestText(_ text: RequestText) async {
+        await update { engine, now in try await engine.applyRequestText(text, now: now) }
+    }
+
     /// Folds a Codex app-server read (reading and integration status) into the state, in order with refreshes.
     func applyCodexQuota(_ outcome: CodexQuotaOutcome) async {
         await update { engine, now in try await engine.applyCodexQuota(outcome, now: now) }

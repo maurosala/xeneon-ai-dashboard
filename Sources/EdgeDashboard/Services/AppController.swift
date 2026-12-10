@@ -4,7 +4,7 @@ import DashboardCore
 /// Wires the app shell: the dashboard window, its mode and full screen, the appearance settings and console
 /// preferences, screen changes, the display-awake assertion, the animation gate (whose visibility, sleep and
 /// accessibility inputs also drive the `claude agents` poller, the Codex and Antigravity quota pollers and the window
-/// appearance), file watching and refreshes.
+/// appearance), file watching and refreshes, and the request-text socket (`RequestTextListener`).
 /// State shown by the menu bar is observable.
 @MainActor
 @Observable
@@ -25,6 +25,9 @@ final class AppController {
     @ObservationIgnored private let agentsPoller: ClaudeAgentsPoller
     @ObservationIgnored private let codexPoller: ProviderQuotaPoller<CodexQuotaService>
     @ObservationIgnored private let antigravityPoller: ProviderQuotaPoller<AntigravityQuotaService>
+    @ObservationIgnored private var requestListener: RequestTextListener?
+    /// `RequestTextListener.start()` may block (a stale-file probe), so it runs off the main actor.
+    @ObservationIgnored private var requestListenerStart: Task<Void, Never>?
 
     init() {
         let model = viewModel
@@ -56,6 +59,7 @@ final class AppController {
         viewModel.visibleProviders = preferences.visibleProviders
         preferences.onChange = { [weak self] in self?.viewModel.visibleProviders = $0.visibleProviders }
         viewModel.start(paths: paths, anthropicAPIEnabled: usagePoller.isEnabled)
+        startRequestListener(paths)
         usagePoller.onEnabledChange = { [weak self] in self?.viewModel.setAnthropicAPIEnabled($0) }
         startWatching(paths)
         usagePoller.start()
@@ -96,11 +100,13 @@ final class AppController {
 
     /// Before the app terminates: shuts both quota services down together and waits for them, so the Codex
     /// app-server's close sequence (stdin, grace, SIGTERM and SIGKILL to its process group) runs and an `agy` read in
-    /// flight is killed before the process exits. Bounded by the Codex sequence.
+    /// flight is killed before the process exits. Bounded by the Codex sequence. Meanwhile the request listener waits
+    /// for its start to finish and stops, removing its socket file.
     func prepareToQuit() async {
         async let codex: Void = codexPoller.shutDown()
         async let antigravity: Void = antigravityPoller.shutDown()
-        _ = await (codex, antigravity)
+        async let requests: Void = stopRequestListener()
+        _ = await (codex, antigravity, requests)
     }
 
     /// Releases the display assertion and stops watching (app termination).
@@ -111,6 +117,7 @@ final class AppController {
         agentsPoller.stop()
         codexPoller.stop()
         antigravityPoller.stop()
+        requestListener?.stop()
         usagePoller.stop()
         animationGate.stop()
         fileWatcher?.stop()
@@ -236,6 +243,33 @@ final class AppController {
         } else {
             windowController?.moveOnScreenIfNeeded()
         }
+    }
+
+    /// The relay's request texts (`<dataDir>/requests.sock`), folded into the state in memory only. The data dir is
+    /// made owner-only first: the socket's privacy relies on it. A failure (another instance listening, a path too long,
+    /// a POSIX call) is logged as its case alone and the app runs on without texts: the detail falls back to the tool
+    /// or "Il contenuto è disponibile nell'app di origine". A text delivered while the listener stops is still folded.
+    private func startRequestListener(_ paths: SourcePaths) {
+        let model = viewModel
+        let listener = RequestTextListener(socket: paths.requestSocket) { [weak model] text in
+            Task { await model?.applyRequestText(text) }
+        }
+        requestListener = listener
+        let dataDir = paths.dataDir
+        requestListenerStart = Task.detached {
+            do throws(RequestTextSocketError) {
+                try RequestSocketDirectory.makeOwnerOnly(dataDir)
+                try listener.start()
+            } catch {
+                FileHandle.standardError.write(Data("\(error)\n".utf8))
+            }
+        }
+    }
+
+    /// Waits for a start still binding (so it cannot leave a socket behind), then stops: the socket file goes.
+    private func stopRequestListener() async {
+        await requestListenerStart?.value
+        requestListener?.stop()
     }
 
     private func startWatching(_ paths: SourcePaths) {

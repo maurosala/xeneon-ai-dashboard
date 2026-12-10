@@ -35,9 +35,15 @@ struct DetailPanel: View {
     private var content: some View {
         switch zones.detail {
         case .session(let session) where session.state.statusKind.isRequest:
-            RequestDetail(session: session, now: zones.now, actions: zones.actions, scale: scale)
+            RequestDetail(
+                session: session, request: zones.state.requests[session.id], now: zones.now, actions: zones.actions,
+                scale: scale
+            )
         case .session(let session):
-            SessionDetail(session: session, now: zones.now, actions: zones.actions, scale: scale)
+            SessionDetail(
+                session: session, request: zones.state.requests[session.id], now: zones.now, actions: zones.actions,
+                scale: scale
+            )
         case .statistics:
             StatisticsDetail(state: zones.state, scale: scale)
         case .noProviders:

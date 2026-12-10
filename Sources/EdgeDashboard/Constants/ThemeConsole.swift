@@ -73,3 +73,17 @@ extension Theme {
         static let groupNameMinWidth: CGFloat = 120
     }
 }
+
+/// The request text in the detail (`RequestTextFacts`): questions with their options, a plan, a permission's command.
+extension Theme.Detail {
+    /// A proposed plan shows at most this many lines; the rest is cut at the tail.
+    static let planLines = 10
+    /// A permission's command or request shows at most this many lines.
+    static let commandLines = 4
+    /// Between two questions of one request.
+    static let questionGap: CGFloat = 16
+    /// An option line ("· Italiano") is indented this much under its label.
+    static let optionIndent: CGFloat = 14
+    /// Between two option lines.
+    static let optionGap: CGFloat = 2
+}
