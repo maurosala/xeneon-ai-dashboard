@@ -36,6 +36,13 @@ public enum ClaudeOAuthKeys {
     static let attributesCommand =
         "\(AnthropicUsageKeys.securityExecutable) find-generic-password -s \"\(AnthropicUsageKeys.keychainService)\""
     static let interactiveCommand = "\(AnthropicUsageKeys.securityExecutable) -i"
+    /// The write as direct argv, for an item whose line `security -i` would split (Claude Code 2.1.339 does the same:
+    /// "using argv"): `security add-generic-password -U -a <acct> -s <service> -X <hex>`.
+    static func addArguments(account: String, hex: String) -> [String] {
+        ["add-generic-password", "-U", "-a", account, "-s", AnthropicUsageKeys.keychainService, "-X", hex]
+    }
+    /// Longest hex argument sent as argv: far under the system's 1 MiB `ARG_MAX` (the real item is about 10.8 KB).
+    static let argvHexLimit = 128 * 1024
     /// The attribute line of the account: `"acct"<blob>="<account>"`.
     static let accountAttributePrefix = "\"acct\"<blob>="
     static let quote: Character = "\""

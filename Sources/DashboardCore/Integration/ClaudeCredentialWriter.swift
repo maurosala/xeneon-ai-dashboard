@@ -1,19 +1,22 @@
 import Foundation
 
-/// Writes a renewed credential back to Claude Code's Keychain item exactly as Claude Code does: `security -i`, with
-/// the line `add-generic-password -U -a "<acct>" -s "Claude Code-credentials" -X "<hex of the JSON>"` on stdin. The
-/// secret never appears in argv or the environment (the runner gets a fixed command and an empty environment), and
-/// nothing about it is logged or written to a file.
+/// Writes a renewed credential back to Claude Code's Keychain item exactly as Claude Code does.
 ///
+/// - An item whose line fits `security -i` (`ClaudeOAuthKeys.interactiveLineLimit`) goes on its stdin:
+///   `add-generic-password -U -a "<acct>" -s "Claude Code-credentials" -X "<hex of the JSON>"`.
+/// - A longer item (the real one is about 5.4 KB, most of it `mcpOAuth`) goes as direct argv of
+///   `/usr/bin/security add-generic-password -U -a <acct> -s "Claude Code-credentials" -X <hex>`: no shell, an empty
+///   environment, stderr discarded, the same 5 s deadline. Mauro approved this (Round 3): the secret is in that one
+///   short-lived process's argv, as Claude Code 2.1.339 itself does it ("using argv"). Never in the environment.
+/// - Nothing about the write is logged, and nothing is written to a file.
 /// - The account is the item's own `acct`, read from its attributes (`find-generic-password` without `-w`: no
-///   secret), never assumed. One that is missing, shown in hex or holding `"` or `\` is not written: it could not go
-///   between quotes as is.
-/// - A line longer than `security -i` runs in one piece (`ClaudeOAuthKeys.interactiveLineLimit`) is never sent.
-/// - `write` says whether the line was sent; whether it took is known only by reading the item back
+///   secret), never assumed. One that is missing, shown in hex or holding `"` or `\` is not written.
+/// - An item past `ClaudeOAuthKeys.argvHexLimit` is not written at all.
+/// - `write` says whether a write was sent; whether it took is known only by reading the item back
 ///   (`ClaudeTokenRenewer`).
 public struct ClaudeCredentialWriter: Sendable {
-    /// Runs a fixed shell command with `stdin`, returns its stdout. Tests inject a fake: the Keychain is never touched.
-    public typealias Run = @Sendable (_ command: String, _ stdin: Data) -> Data
+    /// Runs one `security` command, returns its stdout. Tests inject a fake: the Keychain is never touched.
+    public typealias Run = @Sendable (KeychainCommand) -> Data
     private typealias Keys = ClaudeOAuthKeys
 
     private let run: Run
@@ -22,18 +25,33 @@ public struct ClaudeCredentialWriter: Sendable {
         self.run = run
     }
 
-    public static let securityRunner: Run = { command, stdin in
-        ShellCommandRunner.run(command, stdin: stdin, environment: [:], timeout: AppConstants.credentialReadTimeout,
-                               killGrace: AppConstants.credentialReadKillGrace)
+    public static let securityRunner: Run = { command in
+        switch command {
+        case .shell(let line, let stdin):
+            ShellCommandRunner.run(line, stdin: stdin, environment: [:], timeout: AppConstants.credentialReadTimeout,
+                                   killGrace: AppConstants.credentialReadKillGrace)
+        case .direct(let executable, let arguments):
+            ShellCommandRunner.run(executable: executable, arguments: arguments, stdin: Data(), environment: [:],
+                                   timeout: AppConstants.credentialReadTimeout,
+                                   killGrace: AppConstants.credentialReadKillGrace)
+        }
     }
 
     public func write(_ json: Data) -> Bool {
-        let attributes = String(decoding: run(Keys.attributesCommand, Data()), as: UTF8.self)
-        guard let account = Self.account(fromAttributes: attributes) else { return false }
-        let line = Data(Keys.addLine(account: account, hex: Self.hex(json)).utf8)
-        guard line.count <= Keys.interactiveLineLimit else { return false }
-        _ = run(Keys.interactiveCommand, line)
+        let attributes = String(decoding: run(.shell(Keys.attributesCommand, stdin: Data())), as: UTF8.self)
+        guard let account = Self.account(fromAttributes: attributes),
+              let command = Self.command(account: account, json: json) else { return false }
+        _ = run(command)
         return true
+    }
+
+    /// The `security -i` stdin line when it fits, else the direct argv when the hex fits; nil when neither does.
+    static func command(account: String, json: Data) -> KeychainCommand? {
+        let hex = hex(json)
+        let line = Data(Keys.addLine(account: account, hex: hex).utf8)
+        if line.count <= Keys.interactiveLineLimit { return .shell(Keys.interactiveCommand, stdin: line) }
+        guard hex.utf8.count <= Keys.argvHexLimit else { return nil }
+        return .direct(executable: AnthropicUsageKeys.securityExecutable, arguments: Keys.addArguments(account: account, hex: hex))
     }
 
     /// The account of `"acct"<blob>="<account>"`, when it is a quoted string of safe characters.

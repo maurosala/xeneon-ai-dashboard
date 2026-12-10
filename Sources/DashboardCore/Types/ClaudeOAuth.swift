@@ -38,6 +38,26 @@ public struct OAuthTokenGrant: Sendable, Equatable, CustomStringConvertible, Cus
     public var customMirror: Mirror { Mirror(self, children: ["expiresIn": expiresIn]) }
 }
 
+/// One run of `/usr/bin/security` for the Keychain write (`ClaudeCredentialWriter`). It may carry the credential:
+/// `description` and reflection show only which kind of run it is.
+public enum KeychainCommand: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable {
+    /// `/bin/sh -c command`, with `stdin` written to it.
+    case shell(String, stdin: Data)
+    /// `executable` run directly with `arguments`: no shell, an empty environment.
+    case direct(executable: String, arguments: [String])
+
+    public var description: String {
+        switch self {
+        case .shell: "KeychainCommand.shell"
+        case .direct: "KeychainCommand.direct"
+        }
+    }
+
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(self, children: ["kind": description]) }
+}
+
 /// One POST to the token endpoint. Failures carry no body and no token.
 public enum OAuthRefreshOutcome: Sendable, Equatable {
     case granted(OAuthTokenGrant)
