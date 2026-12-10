@@ -1,89 +1,91 @@
 # Edge Agent Dashboard
 
-App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su qualsiasi schermo), la console degli agenti di questo Mac: quote residue degli abbonamenti, sessioni che aspettano te o sono al lavoro, dettaglio della richiesta piu' urgente e token degli ultimi 14 giorni.
+🇮🇹 [Leggi questo README in italiano](README.it.md)
 
-Provider: **Claude Code**, **Codex** e **Antigravity**. Ognuno si puo' nascondere dalle Impostazioni ("Show Claude", "Show Codex", "Show Antigravity"): nasconderlo filtra schede, righe, conteggi, ticker e dettaglio, ma non ferma la raccolta dei dati.
+A native macOS app that shows, on a Corsair Xeneon Edge (or in a window on any screen), the console of this Mac's coding agents: remaining subscription quota, sessions waiting for you or at work, the detail of the most urgent request, and tokens over the last 14 days.
 
-La finestra si chiama "Xeneon AI Dashboard"; il pacchetto resta `Edge Dashboard.app` (il percorso installato e il LaunchAgent dipendono dal nome).
+Providers: **Claude Code**, **Codex** and **Antigravity**. Each can be hidden from Settings ("Show Claude", "Show Codex", "Show Antigravity"): hiding one filters cards, rows, counts, ticker and detail, but does not stop data collection.
 
-![Dashboard sul Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
+The window is called "Xeneon AI Dashboard"; the bundle stays `EdgeDashboard.app` (the installed path and the LaunchAgent depend on that name).
 
-*Sull'Edge: a sinistra le quote con `BURN`, al centro le sessioni su due righe, a destra il dettaglio che segue la richiesta piu' urgente; in basso il ticker colorato e `SYNCED`.*
+![Dashboard on the Xeneon Edge (2560x720)](docs/screenshots/dashboard-2560x720.jpg)
 
-## Aspetto
+*On the Edge: quota with `BURN` on the left, sessions on two lines in the middle, on the right the detail that follows the most urgent request; at the bottom the coloured ticker and `SYNCED`.*
 
-Una console scura: sfondo `#0E1416` con una griglia sottile, schede arrotondate su una superficie traslucida, barra in alto e ticker in basso a tutta larghezza. Lo stato si legge dal colore, mai dal solo colore (c'e' sempre anche il testo): ciano per `WORKING`, verde per `READY`, ambra per chi aspetta te, corallo per gli errori; i provider hanno i loro (Claude arancio, Codex viola, Antigravity azzurro). Solo in `Live` si muovono la pulsazione dei pallini `WAITING` e `WORKING`, l'alone di `NEW`, le transizioni degli eventi e il ticker; con `Still` o "Riduci movimento" sta tutto fermo.
+## Look
 
-- **Tre zone nel layout largo**, in proporzione 25/50/25: `ACCOUNT QUOTA` a sinistra, le sessioni al centro, `DETAIL` a destra.
-- **Altezza minima 720**: la finestra non scende sotto 500 × 720 punti (la prima apertura e' 1440 × 720), cosi' `TECHNICAL` e le righe del dettaglio restano in vista. Sull'Edge la misura e' 2560 × 720.
-- **`BURN`** (in ogni scheda quota): quanto della finestra mostrata (5 ore o 7 giorni) si consuma all'ora, in `%/h`, con uno sparkline delle ultime 3 ore. La velocita' e' la media degli ultimi 30 minuti e serve almeno due letture in quell'intervallo, altrimenti c'e' `—`; lo sparkline ha un punto ogni 10 minuti e salta quelli senza letture. Un calo della percentuale e' un azzeramento della finestra e conta come 0. Le letture (solo provider, finestra, percentuale e ora) restano 24 ore: dopo un riavvio o un lungo spegnimento la curva riparte da quelle. Non e' una previsione: non stima quando la quota finisce.
-- **`● SYNCED` / `● STALE · <PROVIDER>`**: in fondo a destra, accanto al ticker. `SYNCED` se i dati dei provider mostrati sono aggiornati; altrimenti `STALE` con i nomi dei provider con dati vecchi o non leggibili, separati da `·` (per esempio `● STALE · CLAUDE · CODEX`).
-- **"Aumenta contrasto"** di macOS: il testo secondario passa a `#DDE4E5`, bordi e superfici delle schede si fanno piu' densi; i colori di stato non cambiano (`dashboard-2560x720-contrast.jpg`).
+A dark console: `#0E1416` background with a thin grid, rounded cards on a translucent surface, a top bar and a full-width ticker at the bottom. State is read from colour, never from colour alone (there is always text too): cyan for `WORKING`, green for `READY`, amber for whoever is waiting for you, coral for errors; providers have their own (Claude orange, Codex violet, Antigravity light blue). Only in `Live` do things move: the pulse of the `WAITING` and `WORKING` dots, the `NEW` glow, event transitions and the ticker; with `Still` or "Reduce motion" everything stands still.
 
-## Schermate
+- **Three zones in the wide layout**, 25/50/25: `ACCOUNT QUOTA` on the left, sessions in the middle, `DETAIL` on the right.
+- **720 minimum height**: the window never goes below 500 × 720 points (it first opens at 1440 × 720), so `TECHNICAL` and the detail rows stay in view. On the Edge the size is 2560 × 720.
+- **`BURN`** (in every quota card): how much of the shown window (5 hours or 7 days) is used per hour, in `%/h`, with a sparkline of the last 3 hours. The rate is the average of the last 30 minutes and needs at least two readings in that span, otherwise it shows `—`; the sparkline has one point every 10 minutes and skips those without readings. A drop in the percentage is a window reset and counts as 0. Readings (provider, window, percentage and time only) are kept for 24 hours: after a restart or a long sleep the curve resumes from them. It is not a forecast: it does not estimate when the quota runs out.
+- **`● SYNCED` / `● STALE · <PROVIDER>`**: bottom right, next to the ticker. `SYNCED` when the data of the shown providers is up to date; otherwise `STALE` with the names of the providers whose data is old or unreadable, separated by `·` (for example `● STALE · CLAUDE · CODEX`).
+- macOS **"Increase contrast"**: secondary text becomes `#DDE4E5`, card borders and surfaces get denser; state colours do not change (`dashboard-2560x720-contrast.jpg`).
 
-Generate con `--render-preview` (vedi Risoluzione problemi) su dati di esempio, a 1 pixel per punto, in `docs/screenshots/`.
+## Screenshots
 
-**Risposta pronta.** Il dettaglio mostra quando ha finito, i token di oggi e l'attivita' recente della sessione; niente anteprima della risposta.
+Generated with `--render-preview` (see Troubleshooting) on sample data, at 1 pixel per point, in `docs/screenshots/`.
 
-![Risposta pronta](docs/screenshots/dashboard-2560x720-detail-ready.jpg)
+**Answer ready.** The detail shows when it finished, today's tokens and the session's recent activity; no preview of the answer.
 
-**Riepilogo.** Senza una sessione da seguire: `ATTENTION REQUIRED` con i conteggi, le fonti, i token di oggi e gli ultimi cambi di stato.
+![Answer ready](docs/screenshots/dashboard-2560x720-detail-ready.jpg)
 
-![Riepilogo](docs/screenshots/dashboard-2560x720-overview.jpg)
+**Overview.** With no session to follow: `ATTENTION REQUIRED` with the counts, the sources, today's tokens and the latest state changes.
 
-**Finestra piu' alta di 720.** Le schede quota restano alla misura dell'Edge e lo spazio in piu' va sotto; le sessioni mostrano anche "Inactive and ended".
+![Overview](docs/screenshots/dashboard-2560x720-overview.jpg)
 
-![Finestra alta](docs/screenshots/dashboard-2560x1000-tall.jpg)
+**Window taller than 720.** The quota cards keep the Edge size and the extra room goes below them; sessions also show "Inactive and ended".
 
-**"Aumenta contrasto".** Testo secondario piu' chiaro e bordi piu' densi, stessi colori di stato.
+![Tall window](docs/screenshots/dashboard-2560x1000-tall.jpg)
 
-![Aumenta contrasto](docs/screenshots/dashboard-2560x720-contrast.jpg)
+**"Increase contrast".** Lighter secondary text and denser borders, same state colours.
 
-Tutte le schermate:
+![Increase contrast](docs/screenshots/dashboard-2560x720-contrast.jpg)
 
-| File | Cosa mostra |
+All screenshots:
+
+| File | What it shows |
 |---|---|
-| `dashboard-2560x720.jpg` | Edge, layout largo a tre zone (quote, sessioni, dettaglio), fermo |
-| `dashboard-2560x720-detail-ready.jpg` | dettaglio di una risposta pronta |
-| `dashboard-2560x720-overview.jpg` | riepilogo (`ATTENTION REQUIRED`) |
-| `dashboard-2560x720-contrast.jpg` | come il primo, con "Aumenta contrasto" |
-| `dashboard-2560x720-pulse.jpg` | come il primo, al picco della pulsazione delle righe che aspettano te |
-| `dashboard-2560x720-detail-request.jpg` | dettaglio fissato su una domanda, gruppo "Inactive and ended" chiuso |
-| `dashboard-2560x720-unavailable.jpg` | dati non disponibili o non aggiornati (`STALE`) |
-| `dashboard-2560x1000-tall.jpg` | finestra piu' alta: schede quota ferme alla misura dell'Edge |
-| `dashboard-1280x360.jpg` | Edge a meta' misura |
-| `dashboard-1440x900.jpg` | layout medio: quote e sessioni |
-| `dashboard-1440x900-detail.jpg` | layout medio con il dettaglio (Statistics) sopra le sessioni |
-| `dashboard-600x900.jpg` | layout stretto a una colonna |
-| `dashboard-600x900-detail.jpg` | layout stretto con il dettaglio a tutta altezza |
-| `dashboard-500x720.jpg` | dimensione minima della finestra |
+| `dashboard-2560x720.jpg` | Edge, wide three-zone layout (quota, sessions, detail), still |
+| `dashboard-2560x720-detail-ready.jpg` | detail of a ready answer |
+| `dashboard-2560x720-overview.jpg` | overview (`ATTENTION REQUIRED`) |
+| `dashboard-2560x720-contrast.jpg` | like the first, with "Increase contrast" |
+| `dashboard-2560x720-pulse.jpg` | like the first, at the peak of the pulse of the rows waiting for you |
+| `dashboard-2560x720-detail-request.jpg` | detail pinned on a question, "Inactive and ended" group collapsed |
+| `dashboard-2560x720-unavailable.jpg` | data unavailable or out of date (`STALE`) |
+| `dashboard-2560x1000-tall.jpg` | taller window: quota cards held at the Edge size |
+| `dashboard-1280x360.jpg` | Edge at half size |
+| `dashboard-1440x900.jpg` | medium layout: quota and sessions |
+| `dashboard-1440x900-detail.jpg` | medium layout with the detail (Statistics) over the sessions |
+| `dashboard-600x900.jpg` | narrow one-column layout |
+| `dashboard-600x900-detail.jpg` | narrow layout with the full-height detail |
+| `dashboard-500x720.jpg` | minimum window size |
 
-## Capacità
+## Capabilities
 
-| Provider | Sessioni | Quote | Stato |
+| Provider | Sessions | Quota | Status |
 |---|---|---|---|
-| Claude | da `claude agents --json --all` (ogni 2 s con la finestra visibile, 15 s nascosta, sospeso con gli schermi spenti) piu' gli hook di Claude Code | dalla status line e, se attivata, dall'endpoint Anthropic (non documentato) | pronto. Se `claude agents` fallisce resta l'ultimo elenco, con le righe segnate "stale data", mai "zero sessioni". Se gli hook sentono la sessione dopo l'ultima lettura riuscita prevale quello che sanno loro (una chiusura la mostra "process ended") e la riga non e' piu' segnata; senza letture riuscite per 24 ore le sessioni elencate escono. Le quote mostrano l'ora della lettura. Il dettaglio di una richiesta mostra le domande con le opzioni (`AskUserQuestion`), il piano proposto (`ExitPlanMode`, al massimo 10 righe) e il comando di un permesso ("Command" per `Bash`, "Request" per gli altri strumenti); una sessione chiusa da un errore dell'API mostra "Error" con la categoria (per esempio "Usage limit reached") e i dettagli: parziale, perche' l'evento `StopFailure` non e' ancora stato visto dal vivo |
-| Codex | dagli hook di Codex (vedi [Configurare gli agenti](#configurare-gli-agenti)) piu' i rollout in `~/.codex/sessions`; le attese di permesso arrivano da `PermissionRequest` | dall'app server di Codex (`codex app-server`, bucket `codex`, finestre 5 h e 7 giorni) | parziale: gli altri bucket e le altre finestre non sono mostrati; le domande (`request_user_input`) non passano dagli hook e non sono rilevate; nessun controllo diretto delle sessioni |
-| Antigravity | dagli hook utente in `~/.gemini/config/hooks.json` (vedi [Configurare gli agenti](#configurare-gli-agenti)); le domande arrivano da `ask_question` | da `agy usage --json` (gruppi di modelli con finestre 5 h e settimanale; l'anello mostra il primo gruppo gia' usato, gli altri sono elencati sotto), "Quota account Antigravity tramite CLI" | parziale: le richieste di permesso non sono rilevate; gli stati di accesso e di chiave API non sono distinti; i bucket con solo un conteggio e le finestre sconosciute non sono mostrati; non e' verificato se le quote di CLI e IDE siano lo stesso pool; nessun controllo diretto delle conversazioni |
+| Claude | from `claude agents --json --all` (every 2 s with the window visible, 15 s hidden, paused with the displays off) plus the Claude Code hooks | from the status line and, if enabled, from the Anthropic endpoint (undocumented) | ready. If `claude agents` fails the last list stays, with rows marked "stale data", never "zero sessions". If the hooks hear from a session after the last successful read, what they know wins (a close shows "process ended") and the row is no longer marked; with no successful read for 24 hours the listed sessions drop out. Quota shows the time of the reading. A request's detail shows questions with their options (`AskUserQuestion`), the proposed plan (`ExitPlanMode`, at most 10 lines) and a permission's command ("Command" for `Bash`, "Request" for other tools); a session stopped by an API error shows "Error" with the category (for example "Usage limit reached") and the details: partial, because the `StopFailure` event has not been seen live yet |
+| Codex | from the Codex hooks (see [Configuring the agents](#configuring-the-agents)) plus the rollouts in `~/.codex/sessions`; permission waits come from `PermissionRequest` | from the Codex app server (`codex app-server`, `codex` bucket, 5 h and 7 day windows) | partial: other buckets and windows are not shown; questions (`request_user_input`) do not go through the hooks and are not detected; no direct control of sessions |
+| Antigravity | from the user hooks in `~/.gemini/config/hooks.json` (see [Configuring the agents](#configuring-the-agents)); questions come from `ask_question` | from `agy usage --json` (model groups with 5 h and weekly windows; the ring shows the first group already used, the others are listed below), "Antigravity account quota via CLI" | partial: permission requests are not detected; sign-in and API key states are not told apart; count-only buckets and unknown windows are not shown; whether CLI and IDE quotas are the same pool is not verified; no direct control of conversations |
 
-## Requisiti
+## Requirements
 
-- macOS 27 o successivo
-- Per compilare: Xcode con SDK macOS 27 e Swift 6.4. Le sole Command Line Tools non bastano: non hanno il plugin `SwiftUIMacros` (`@State`, `@Entry`). Per installare con Homebrew non serve nulla di tutto questo.
-- Nessuna dipendenza esterna: solo SDK Apple
+- macOS 27 or later
+- To build: Xcode with the macOS 27 SDK and Swift 6.4. The Command Line Tools alone are not enough: they lack the `SwiftUIMacros` plugin (`@State`, `@Entry`). Installing with Homebrew needs none of this.
+- No external dependencies: Apple SDKs only
 
-## Compilare
+## Building
 
 ```sh
 scripts/build-app.sh
 ```
 
-Crea `dist/EdgeDashboard.app` (firma ad-hoc, cartella ignorata da git). La versione si cambia nel file `VERSION`.
+Creates `dist/EdgeDashboard.app` (ad-hoc signed, folder ignored by git). The version lives in the `VERSION` file.
 
-L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-icon.swift`; per rigenerarla dopo una modifica: `scripts/make-icon.sh`.
+The icon (`resources/AppIcon.icns`) is drawn in code by `scripts/generate-icon.swift`; to regenerate it after a change: `scripts/make-icon.sh`.
 
-## Installare con Homebrew
+## Installing with Homebrew
 
 ```sh
 brew tap maurosala/edge-dashboard https://github.com/maurosala/xeneon-ai-dashboard
@@ -92,260 +94,260 @@ brew install --cask edge-dashboard
 edge-dashboard-hook setup
 ```
 
-Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applications`, collega `edge-dashboard-hook` nel `bin` di Homebrew e installa e carica il LaunchAgent (come `scripts/install.sh`). `brew trust` serve una volta sola: Homebrew non carica i cask di tap di terzi finche' non li segni come fidati. L'app ha solo la firma ad-hoc: il cask le toglie l'attributo di quarantena, altrimenti Gatekeeper la blocca.
+The cask downloads the prebuilt app from the latest release, puts it in `/Applications`, links `edge-dashboard-hook` into Homebrew's `bin`, and installs and loads the LaunchAgent (like `scripts/install.sh`). `brew trust` is needed once: Homebrew does not load casks from third-party taps until you mark them trusted. The app only has an ad-hoc signature: the cask removes its quarantine attribute, otherwise Gatekeeper blocks it.
 
-`edge-dashboard-hook setup` collega la dashboard a Claude Code, a Codex e ad Antigravity: mostra le modifiche a `~/.claude/settings.json`, `~/.codex/hooks.json` e `~/.gemini/config/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `edge-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
+`edge-dashboard-hook setup` connects the dashboard to Claude Code, Codex and Antigravity: it shows the changes to `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and asks before writing them (see [Configuring the agents](#configuring-the-agents)); then open Codex and run `/hooks` to approve its hooks. The cask does not touch these files on its own. The path written is the one inside the app, which stays the same across `brew upgrade`. `edge-dashboard-hook install` / `uninstall` still work, but only for Claude Code and without showing the diff.
 
-Aggiornare: `brew upgrade --cask edge-dashboard` (chiude l'app, la sostituisce e la riavvia).
+Updating: `brew upgrade --cask edge-dashboard` (quits the app, replaces it and restarts it).
 
-Disinstallare: **prima** `edge-dashboard-hook teardown`, poi `brew uninstall --cask edge-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code, Codex e Antigravity continuano a funzionare: gli hook non fanno nulla (quelli di Antigravity rispondono solo `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi), ma la status line resta vuota invece di tornare alla tua.
+Uninstalling: **first** `edge-dashboard-hook teardown`, then `brew uninstall --cask edge-dashboard`. With `--zap` it also deletes history and logs. If you skip the teardown, Claude Code, Codex and Antigravity keep working: the hooks do nothing (Antigravity's only answer `{"decision":"allow"}` to `PreToolUse` and `{}` to other events), but the status line stays empty instead of going back to yours.
 
-Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.edge-dashboard`) e si contenderebbero l'avvio.
+Keep a single copy: an install made with `scripts/install.sh` (app in `~/Applications`) must be removed with `scripts/uninstall.sh` before installing with Homebrew (app in `/Applications`), and a Homebrew install must be removed as above before using `scripts/install.sh`. Both use the same LaunchAgent (`com.maurosala.edge-dashboard`) and would fight over the launch.
 
-## Installare dal sorgente
+## Installing from source
 
 ```sh
 scripts/install.sh
 ```
 
-Lo script, nell'ordine:
+The script, in order:
 
-1. compila (salta con `--no-build`);
-2. copia l'app in `~/Applications/EdgeDashboard.app`;
-3. installa e carica il LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (l'app parte al login; se va in crash riparte, se esci dal menu con "Quit" no);
-4. mostra il diff delle modifiche a `~/.claude/settings.json` e chiede conferma prima di applicarle. Senza risposta interattiva non applica nulla e stampa il comando per farlo dopo.
+1. builds (skip with `--no-build`);
+2. copies the app to `~/Applications/EdgeDashboard.app`;
+3. installs and loads the LaunchAgent `~/Library/LaunchAgents/com.maurosala.edge-dashboard.plist` (the app starts at login; if it crashes it restarts, if you choose "Quit" from the menu it does not);
+4. shows the diff of the changes to `~/.claude/settings.json` and asks before applying them. Without an interactive answer it applies nothing and prints the command to do it later.
 
-Lo script collega solo Claude Code (con `edge-dashboard-hook setup --only claude`). Per Codex e Antigravity esegui poi `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` (e approva gli hook con `/hooks` in Codex) e `setup --only antigravity`.
+The script only connects Claude Code (with `edge-dashboard-hook setup --only claude`). For Codex and Antigravity run `~/Applications/EdgeDashboard.app/Contents/Resources/bin/edge-dashboard-hook setup --only codex` afterwards (and approve the hooks with `/hooks` in Codex) and `setup --only antigravity`.
 
-Opzioni: `--dry-run` (stampa ogni azione e il diff, non cambia nulla), `--no-build`, `--skip-launchctl`.
-Per provare gli script senza toccare il sistema si possono spostare tutte le destinazioni: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, `EDGE_DASHBOARD_DATA_DIR` (e `EDGE_DASHBOARD_LAUNCHCTL` per usare un launchctl finto).
+Options: `--dry-run` (prints every action and the diff, changes nothing), `--no-build`, `--skip-launchctl`.
+To try the scripts without touching the system, every destination can be moved: `EDGE_DASHBOARD_APPS_DIR`, `EDGE_DASHBOARD_LAUNCH_AGENTS_DIR`, `EDGE_DASHBOARD_LOG_FILE`, `EDGE_DASHBOARD_CLAUDE_SETTINGS`, `EDGE_DASHBOARD_CODEX_HOOKS`, `EDGE_DASHBOARD_ANTIGRAVITY_HOOKS`, `EDGE_DASHBOARD_DATA_DIR` (and `EDGE_DASHBOARD_LAUNCHCTL` to use a fake launchctl).
 
-Al primo avvio l'app importa tutto lo storico dei log (circa un minuto con molti GB di transcript): finche' non ha finito mostra "First import of the logs…". Le sessioni elencate da `claude agents` compaiono subito; statistiche e quote arrivano a import finito (ai riavvii successivi si vedono subito quelle gia' in archivio). Dopo, ogni aggiornamento legge solo le righe nuove.
+On first launch the app imports the whole log history (about a minute with many GB of transcripts): until it is done it shows "First import of the logs…". Sessions listed by `claude agents` appear right away; statistics and quota arrive when the import is done (on later launches the archived ones show at once). After that, each update reads only the new lines.
 
-### Font e licenze
+### Fonts and licences
 
-I font stanno in `resources/fonts/` e `scripts/build-app.sh` li copia in `Contents/Resources/Fonts/`: l'app non scarica nulla. Se mancano, l'app scrive su stderr `fonts: bundled fonts unavailable, using system fonts` e usa i font di sistema. Sono Space Grotesk e Space Mono (SIL Open Font License, `OFL-SpaceGrotesk.txt` e `OFL-SpaceMono.txt`) e Ubuntu (Ubuntu Font Licence, `UFL.txt`); i testi delle licenze viaggiano con i file.
+The fonts live in `resources/fonts/` and `scripts/build-app.sh` copies them into `Contents/Resources/Fonts/`: the app downloads nothing. If they are missing, the app writes `fonts: bundled fonts unavailable, using system fonts` to stderr and uses the system fonts. They are Space Grotesk and Space Mono (SIL Open Font License, `OFL-SpaceGrotesk.txt` and `OFL-SpaceMono.txt`) and Ubuntu (Ubuntu Font Licence, `UFL.txt`); the licence texts travel with the files.
 
-## Rilasciare una versione
+## Releasing a version
 
-1. Aggiorna `VERSION` (SemVer `MAJOR.MINOR.PATCH`, senza `v`) e fai il merge su `main`.
-2. Crea e invia il tag con lo stesso valore:
+1. Update `VERSION` (SemVer `MAJOR.MINOR.PATCH`, no `v`) and merge into `main`.
+2. Create and push the tag with the same value:
 
    ```sh
    git tag 1.2.3 && git push origin 1.2.3
    ```
 
-Il workflow `Release` (`.github/workflows/release.yml`) controlla che il tag corrisponda a `VERSION` e che sia su `main`, esegue i test, compila l'app, pubblica la release GitHub con `EdgeDashboard-<versione>.zip` e aggiorna versione e sha256 in `Casks/edge-dashboard.rb` con un commit su `main`. Il workflow `CI` compila e testa ogni push su `main` e ogni pull request.
+The `Release` workflow (`.github/workflows/release.yml`) checks that the tag matches `VERSION` and is on `main`, runs the tests, builds the app, publishes the GitHub release with `EdgeDashboard-<version>.zip` and updates the version and sha256 in `Casks/edge-dashboard.rb` with a commit on `main`. The `CI` workflow builds and tests every push to `main` and every pull request.
 
-## Disinstallare
+## Uninstalling
 
 ```sh
 scripts/uninstall.sh
 ```
 
-Ripristina `settings.json`, toglie gli hook della dashboard da `hooks.json` di Codex e di Antigravity (con `edge-dashboard-hook teardown --only codex` e `--only antigravity`: mostra il diff e chiede conferma; con `--dry-run` mostra solo il diff), scarica e rimuove il LaunchAgent, chiude l'app, la rimuove e chiede se cancellare anche lo storico. Se uno dei due teardown non riesce lo script avvisa, indica come rifarlo a mano, e prosegue. Supporta `--dry-run`, `--skip-launchctl` e gli stessi override. I file di backup `settings.json.edge-dashboard.bak` e `hooks.json.edge-dashboard.bak` restano dove sono.
+Restores `settings.json`, removes the dashboard hooks from the Codex and Antigravity `hooks.json` (with `edge-dashboard-hook teardown --only codex` and `--only antigravity`: shows the diff and asks; with `--dry-run` it only shows the diff), unloads and removes the LaunchAgent, quits the app, removes it and asks whether to delete the history too. If either teardown fails the script warns, says how to redo it by hand, and carries on. Supports `--dry-run`, `--skip-launchctl` and the same overrides. The backup files `settings.json.edge-dashboard.bak` and `hooks.json.edge-dashboard.bak` stay where they are.
 
-**Esegui sempre `scripts/uninstall.sh` prima di cancellare l'app a mano**: `settings.json` e i `hooks.json` di Codex e di Antigravity puntano al binario dentro l'app. Senza l'app quei comandi non fanno nulla (escono con codice 0, senza output; quelli di Antigravity stampano solo la risposta neutra, `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi): gli agenti continuano a funzionare, ma la status line originale non viene piu' mostrata finche' non disinstalli (o non esegui `edge-dashboard-hook teardown` da un'altra copia del binario). Le versioni precedenti scrivevano comandi senza questa protezione: rilancia `edge-dashboard-hook setup` per aggiornarli (in Codex poi riapprova gli hook con `/hooks`).
+**Always run `scripts/uninstall.sh` before deleting the app by hand**: `settings.json` and the Codex and Antigravity `hooks.json` point to the binary inside the app. Without the app those commands do nothing (they exit with code 0 and no output; Antigravity's print only the neutral answer, `{"decision":"allow"}` to `PreToolUse` and `{}` to other events): the agents keep working, but the original status line is no longer shown until you uninstall (or run `edge-dashboard-hook teardown` from another copy of the binary). Earlier versions wrote commands without this guard: run `edge-dashboard-hook setup` again to update them (then re-approve the hooks with `/hooks` in Codex).
 
-La status line originale si ripristina da `original-statusline.json`; se manca o e' illeggibile, da quella salvata in `settings.json.edge-dashboard.bak`. Se non c'e' nessuna delle due, la status line della dashboard viene tolta senza sostituirla e lo script stampa un avviso.
+The original status line is restored from `original-statusline.json`; if that is missing or unreadable, from the one saved in `settings.json.edge-dashboard.bak`. If neither exists, the dashboard's status line is removed without a replacement and the script prints a warning.
 
-## Configurare gli agenti
+## Configuring the agents
 
 ```sh
 edge-dashboard-hook setup [--only claude|codex|antigravity] [--dry-run] [--yes]
 edge-dashboard-hook teardown [--only claude|codex|antigravity] [--dry-run] [--yes]
 ```
 
-`setup` aggiunge gli hook della dashboard, `teardown` li toglie. Per ogni agente, nell'ordine Claude, Codex e Antigravity, il comando mostra il diff del file che cambierebbe (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json`) e chiede "Apply to <percorso>? [y/N]": `y` o `yes`, maiuscole o minuscole, applicano; qualsiasi altra risposta (o nessuna, e anche `s` o `si`, accettati dalle versioni precedenti) salta quell'agente. Se il file e' gia' a posto stampa "<Nome>: already configured". Il file viene riscritto nel formato della dashboard (chiavi ordinate, rientro di 2 spazi, `"chiave" : valore`): se quello attuale e' scritto in un altro formato, il diff parte dal file gia' riformattato, cosi' mostra solo le modifiche reali, ed e' preceduto da "Note: the file will be reformatted."
+`setup` adds the dashboard hooks, `teardown` removes them. For each agent, in the order Claude, Codex, Antigravity, the command shows the diff of the file it would change (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json`) and asks "Apply to <path>? [y/N]": `y` or `yes`, in any case, applies; any other answer (or none, including `s` or `si`, which earlier versions accepted) skips that agent. If the file is already set it prints "<Name>: already configured". The file is rewritten in the dashboard's format (sorted keys, 2-space indent, `"key" : value`): if the current one is formatted differently, the diff starts from the already reformatted file, so it shows only the real changes, and is preceded by "Note: the file will be reformatted."
 
-- `--only claude|codex|antigravity`: un solo agente;
-- `--dry-run`: stampa i diff e non scrive nulla;
-- `--yes`: applica senza chiedere.
+- `--only claude|codex|antigravity`: a single agent;
+- `--dry-run`: prints the diffs and writes nothing;
+- `--yes`: applies without asking.
 
-Prima della prima modifica il file viene copiato una sola volta in `<file>.edge-dashboard.bak`; la scrittura e' atomica, segue i symlink e conserva i permessi. Se il file cambia tra il diff e la conferma non viene scritto: rilancia il comando. Un errore su un agente non annulla quelli gia' applicati (codice di uscita 70).
+Before the first change the file is copied once to `<file>.edge-dashboard.bak`; the write is atomic, follows symlinks and keeps permissions. If the file changes between the diff and the confirmation it is not written: run the command again. An error on one agent does not undo those already applied (exit code 70).
 
-In Codex `setup` aggiunge a `hooks.json` un hook per `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` e `SubagentStop` (comando `edge-dashboard-hook hook codex <Evento>`, asincrono con timeout 5 s; `SessionEnd` sincrono con timeout 3 s). Codex esegue solo gli hook approvati: dopo il setup **apri Codex ed esegui `/hooks`** per approvarli. Se l'app viene rimossa i comandi non fanno nulla (escono con codice 0, senza output). `teardown` toglie solo le voci della dashboard; se in `hooks.json` non resta altro, cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta). `~/.codex/config.toml` non viene mai toccato.
+In Codex, `setup` adds to `hooks.json` a hook for `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Stop`, `Interrupt`, `SubagentStart` and `SubagentStop` (command `edge-dashboard-hook hook codex <Event>`, asynchronous with a 5 s timeout; `SessionEnd` synchronous with a 3 s timeout). Codex runs only approved hooks: after setup **open Codex and run `/hooks`** to approve them. If the app is removed the commands do nothing (they exit with code 0 and no output). `teardown` removes only the dashboard's entries; if nothing else is left in `hooks.json` it deletes the file (if it is a symlink it does not delete it: it writes `{}` into the file it points to). `~/.codex/config.toml` is never touched.
 
-In Antigravity `setup` aggiunge a `~/.gemini/config/hooks.json` una sola voce, con chiave `edge-dashboard`, con un hook per `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, `PreToolUse` e `PostToolUse` (comando `edge-dashboard-hook hook antigravity <Evento>`, timeout 5 s; `PreToolUse` risponde sempre `{"decision":"allow"}`, non blocca mai uno strumento, gli altri eventi `{}`). Se l'app viene rimossa i comandi escono con codice 0 e danno la stessa risposta, senza registrare nulla. Quel file globale serve l'App, la CLI e l'IDE di Antigravity. Gli hook valgono per le conversazioni nuove, non per quelle gia' aperte. `setup` sostituisce per intero la voce `edge-dashboard` (anche con un percorso vecchio) e non tocca nessun'altra chiave; se la voce non e' un oggetto, o il file non e' un oggetto JSON, rifiuta e non scrive. `teardown` toglie solo la chiave `edge-dashboard`; se non resta altro cancella il file (se e' un symlink non lo cancella: scrive `{}` nel file a cui punta).
+In Antigravity, `setup` adds to `~/.gemini/config/hooks.json` a single entry, keyed `edge-dashboard`, with a hook for `SessionStart`, `PreInvocation`, `PostInvocation`, `Stop`, `PreToolUse` and `PostToolUse` (command `edge-dashboard-hook hook antigravity <Event>`, 5 s timeout; `PreToolUse` always answers `{"decision":"allow"}` and never blocks a tool, other events `{}`). If the app is removed the commands exit with code 0 and give the same answer, recording nothing. That global file serves the Antigravity App, CLI and IDE. The hooks apply to new conversations, not to those already open. `setup` replaces the whole `edge-dashboard` entry (even one with an old path) and touches no other key; if the entry is not an object, or the file is not a JSON object, it refuses and writes nothing. `teardown` removes only the `edge-dashboard` key; if nothing else is left it deletes the file (if it is a symlink it does not delete it: it writes `{}` into the file it points to).
 
-Per Claude `setup` / `teardown` fanno le stesse modifiche di `install` / `uninstall` (descritte sotto), ma mostrando prima il diff.
+For Claude, `setup` / `teardown` make the same changes as `install` / `uninstall` (described below), but show the diff first.
 
-## Cosa modifica in Claude Code
+## What it changes in Claude Code
 
-In `~/.claude/settings.json` (backup una sola volta in `settings.json.edge-dashboard.bak`):
+In `~/.claude/settings.json` (backed up once to `settings.json.edge-dashboard.bak`):
 
-- aggiunge un hook per ciascuno di questi 10 eventi: `UserPromptSubmit`, `Stop`, `SessionStart`, `SessionEnd` (sincroni, come prima), `PreToolUse`, `Notification`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure` (asincroni). Comando `edge-dashboard-hook hook <Evento>`, timeout 5 s, esce sempre con codice 0;
-- gli hook asincroni (`"async": true`) non rallentano mai Claude Code e non possono decidere nulla: niente permessi, blocchi o riscritture. `PostToolUse` e `PostToolUseFailure` usano il matcher `AskUserQuestion|ExitPlanMode` (solo domande e piani); gli altri non hanno matcher. Poiche' Claude Code non applica il timeout agli hook asincroni, il relay si ferma da solo dopo 2 s;
-- chi aveva gia' installato la versione precedente viene aggiornato sul posto: `PreToolUse` e `Notification` diventano asincroni, i 4 eventi nuovi si aggiungono, nessun duplicato e le voci di altri non vengono toccate;
-- incapsula la status line: `edge-dashboard-hook statusline` salva i limiti e poi esegue il comando originale, restituendo lo stesso output. Il comando originale e' conservato nella cartella dati (`original-statusline.json`);
-- i comandi sono protetti: se l'app viene rimossa senza disinstallare non fanno nulla (escono con codice 0, senza output) e Claude Code continua a funzionare, con la status line vuota;
-- non rimuove ne' sostituisce nulla di quello che c'e'; la disinstallazione toglie solo le voci dell'app e ripristina la status line originale.
+- adds a hook for each of these 10 events: `UserPromptSubmit`, `Stop`, `SessionStart`, `SessionEnd` (synchronous, as before), `PreToolUse`, `Notification`, `PermissionRequest`, `PostToolUse`, `PostToolUseFailure`, `StopFailure` (asynchronous). Command `edge-dashboard-hook hook <Event>`, 5 s timeout, always exits with code 0;
+- asynchronous hooks (`"async": true`) never slow Claude Code down and cannot decide anything: no permissions, blocks or rewrites. `PostToolUse` and `PostToolUseFailure` use the matcher `AskUserQuestion|ExitPlanMode` (questions and plans only); the others have no matcher. Since Claude Code does not apply the timeout to asynchronous hooks, the relay stops on its own after 2 s;
+- anyone who installed the previous version is updated in place: `PreToolUse` and `Notification` become asynchronous, the 4 new events are added, no duplicates, and other people's entries are left alone;
+- wraps the status line: `edge-dashboard-hook statusline` saves the limits and then runs the original command, returning the same output. The original command is kept in the data folder (`original-statusline.json`);
+- the commands are guarded: if the app is removed without uninstalling they do nothing (they exit with code 0 and no output) and Claude Code keeps working, with an empty status line;
+- it removes or replaces nothing that is already there; uninstalling removes only the app's entries and restores the original status line.
 
-`~/.codex/config.toml` non viene toccato e `~/.codex/hooks.json` cambia solo con `setup` / `teardown` (anche quello lanciato da `scripts/uninstall.sh`); `~/.claude/projects` e `~/.codex/sessions` sono letti in sola lettura.
+`~/.codex/config.toml` is not touched and `~/.codex/hooks.json` changes only with `setup` / `teardown` (including the one run by `scripts/uninstall.sh`); `~/.claude/projects` and `~/.codex/sessions` are read-only.
 
-## Dove stanno i dati
+## Where the data lives
 
 `~/Library/Application Support/EdgeDashboard/`:
 
-- `dashboard.sqlite` storico dei token, piu' 24 ore di campioni di quota (solo provider, finestra, percentuale e ora) per il BURN
-- `hook-events.jsonl` eventi ricevuti dagli hook (ruotato a 5 MB in `.1`)
-- `claude-limits.json` ultimi limiti letti dalla status line
-- `sessions.json` stato delle sessioni recenti (cosi' una richiesta di permesso resta visibile dopo un riavvio dell'app)
-- `original-statusline.json` status line originale (solo mentre l'integrazione e' attiva): **serve alla disinstallazione**
-- `requests.sock` socket locale da cui l'app riceve il testo delle richieste di Claude (solo mentre l'app e' aperta, nessun dato su disco)
+- `dashboard.sqlite` token history, plus 24 hours of quota samples (provider, window, percentage and time only) for BURN
+- `hook-events.jsonl` events received from the hooks (rotated at 5 MB into `.1`)
+- `claude-limits.json` latest limits read from the status line
+- `sessions.json` state of recent sessions (so a permission request stays visible after an app restart)
+- `original-statusline.json` original status line (only while the integration is active): **needed to uninstall**
+- `requests.sock` local socket the app receives Claude's request text on (only while the app is open, no data on disk)
 
-Log dell'app: `~/Library/Logs/EdgeDashboard.log`.
+App log: `~/Library/Logs/EdgeDashboard.log`.
 
-## Modalita'
+## Modes
 
-Si sceglie dal menu, dalle Impostazioni ("Window": Edge / Standard / Floating) o dal pulsante in alto a destra della dashboard.
+Chosen from the menu, from Settings ("Window": Edge / Standard / Floating) or from the button at the top right of the dashboard.
 
-- **Edge**: senza bordi a tutto schermo sullo schermo che contiene `XENEON EDGE` nel nome o ha 2560x720 pixel. E' la predefinita se l'Edge e' collegato; se l'Edge si scollega la finestra passa a Standard e ci torna quando lo ricolleghi.
-- **Standard**: finestra normale ridimensionabile su qualsiasi schermo, con posizione ricordata. Usata se l'Edge manca all'avvio. Se l'Edge viene collegato dopo non c'e' nessun salto automatico: si cambia dal menu.
-- **Floating**: come Standard, ma resta sopra le altre finestre senza rubare il focus. Non implica "Su tutte le Scrivanie"; a tutto schermo smette di galleggiare e riprende all'uscita.
-- **Full Screen**: da Standard o Floating, con il pulsante verde o con "Full Screen" (⌃⌘F) nel menu; la stessa voce la riporta in finestra. Il layout si adatta alla nuova misura. Con `Translucent`, a tutto schermo dietro c'e' il nero della Scrivania dedicata. Se da tutto schermo si passa alla modalita' Edge, la finestra prima esce dal tutto schermo e poi va sull'Edge. La modalita' Edge resta una striscia senza bordi.
+- **Edge**: borderless, full screen on the display whose name contains `XENEON EDGE` or that is 2560x720 pixels. It is the default when the Edge is connected; if the Edge is disconnected the window switches to Standard and goes back when you reconnect it.
+- **Standard**: a normal resizable window on any screen, with its position remembered. Used if the Edge is missing at launch. If the Edge is connected later there is no automatic jump: switch from the menu.
+- **Floating**: like Standard, but stays above other windows without stealing focus. It does not imply "All Desktops"; in full screen it stops floating and resumes on exit.
+- **Full Screen**: from Standard or Floating, with the green button or "Full Screen" (⌃⌘F) in the menu; the same item brings it back to a window. The layout adapts to the new size. With `Translucent`, in full screen the black of the dedicated Space is behind it. Switching from full screen to Edge mode first leaves full screen, then moves to the Edge. Edge mode stays a borderless strip.
 
-Se lo schermo di una finestra sparisce, la finestra viene spostata su uno schermo disponibile.
+If a window's screen disappears, the window is moved to an available screen.
 
-Il layout segue la misura: **largo** (quote, sessioni e dettaglio affiancati al 25/50/25 sotto la barra in alto), **medio** (quote e sessioni; il dettaglio si apre sopra le sessioni toccando una riga) e **stretto** (una colonna; il dettaglio a tutta altezza con "‹ Sessions" per tornare). Ogni zona scorre per conto suo. Il pulsante del grafico (STATISTICS) è un interruttore: un clic mostra le statistiche, un secondo clic nello stesso punto torna alle sessioni. Un clic su una riga fissa il dettaglio su quella sessione (la riga si contorna); per tornare a seguire da solo la richiesta più urgente: nel layout largo un secondo clic sulla riga fissata, nei layout medio e stretto la chiusura del dettaglio (✕ o "‹ Sessions"). Nei layout medio e stretto un clic su una riga apre sempre il dettaglio su quella sessione. Un clic su una scheda quota mostra solo le sessioni di quel provider: la scheda si illumina nel colore del provider e l'intestazione delle sessioni aggiunge "ONLY CLAUDE", con i conteggi della lista filtrata. Un secondo clic sulla stessa scheda, o sull'etichetta, le mostra di nuovo tutte; un clic su un'altra scheda passa a quel provider. Il filtro non viene salvato, e la barra in alto, il ticker e il dettaglio restano su tutte le sessioni, cosi' una richiesta di un altro provider resta in evidenza.
+The layout follows the size: **wide** (quota, sessions and detail side by side at 25/50/25 under the top bar), **medium** (quota and sessions; the detail opens over the sessions when you tap a row) and **narrow** (one column; full-height detail with "‹ Sessions" to go back). Each zone scrolls on its own. The chart button (STATISTICS) is a toggle: one click shows the statistics, a second click in the same place goes back to the sessions. A click on a row pins the detail on that session (the row gets an outline); to go back to following the most urgent request on its own: in the wide layout a second click on the pinned row, in the medium and narrow layouts closing the detail (✕ or "‹ Sessions"). In the medium and narrow layouts a click on a row always opens the detail on that session. A click on a quota card shows only that provider's sessions: the card lights up in the provider's colour and the sessions header adds "ONLY CLAUDE", with the counts of the filtered list. A second click on the same card, or on the label, shows them all again; a click on another card switches to that provider. The filter is not saved, and the top bar, the ticker and the detail stay on all sessions, so a request from another provider stays in view.
 
-## Supervisione
+## Supervision
 
-Il pannello di destra ("DETAIL") segue da solo la sessione che merita attenzione, oppure resta su quella che hai scelto tu.
+The right-hand panel ("DETAIL") follows on its own the session that deserves attention, or stays on the one you chose.
 
-- **AUTO**: in alto a destra del pannello compare `AUTO · SUPERVISING`, e la riga mostrata nell'elenco e' contornata e segnata con ◉. Le priorita':
-  1. una richiesta (`Waiting for approval` / `Waiting for answer`): sempre la piu' vecchia;
-  2. un errore degli ultimi 10 minuti;
-  3. una risposta pronta degli ultimi 10 minuti;
-  4. una sessione al lavoro.
+- **AUTO**: `AUTO · SUPERVISING` appears at the top right of the panel, and the row shown in the list is outlined and marked with ◉. Priorities:
+  1. a request (`Waiting for approval` / `Waiting for answer`): always the oldest;
+  2. an error from the last 10 minutes;
+  3. a ready answer from the last 10 minutes;
+  4. a working session.
 
-  Il pannello non salta tra sessioni di pari priorita' e non cambia quando una sessione al lavoro cambia strumento. Una risposta pronta perde la precedenza su una sessione al lavoro dopo 10 minuti, anche senza nuovi eventi. Senza nulla di tutto questo mostra il riepilogo (`SYSTEM OPERATIONAL`).
-- **MANUAL**: toccare una riga (dell'elenco o di "Recent activity") fissa il pannello su quella sessione. Al posto dell'indicatore compare il pulsante `SHOW MOST URGENT`, che torna in AUTO. Il secondo tocco sulla riga fissata (layout largo) e la chiusura del dettaglio (✕ o "‹ Sessions") tornano anch'essi in AUTO.
-- **Richieste non viste**: se arriva una richiesta mentre sei in MANUAL, o con il dettaglio chiuso nei layout medio e stretto, la riga prende l'etichetta `NEW`, il conteggio `N NEEDS YOU` in alto si contorna di giallo e `SHOW MOST URGENT` diventa giallo. Tutto si spegne alla scelta successiva: le richieste visibili in quel momento contano come viste, quelle comparse dopo no. Con `Live` l'etichetta `NEW` si illumina una sola volta per richiesta, anche se la riga viene ridisegnata.
-- **Elenco**: richieste, poi `ERRORS` (errori degli ultimi 10 minuti), risposte pronte, sessioni al lavoro e "Inactive and ended". Dentro ogni gruppo l'ordine non cambia quando cambia lo strumento.
-- **Barra in alto**: il nome del Mac e le pillole `N WORKING` (ciano), `N NEEDS YOU` (ambra, in evidenza se maggiore di 0), `N READY` (verde) e `N ERRORS` (corallo, solo se ci sono errori degli ultimi 10 minuti); a destra STATISTICS, le impostazioni e la modalita' della finestra.
-- **Recent activity**: sotto l'elenco, il registro degli eventi (richieste, risposte pronte, inizio del lavoro, cambi di strumento piu' tenui, errori con la categoria, fine delle sessioni), dal piu' recente, al massimo 200. Aperto, occupa tutta l'altezza che l'elenco lascia libera e scorre se gli eventi sono di piu'. Nel layout largo, se l'elenco lascia spazio, e' aperto; negli altri casi parte chiuso. La scelta di aprirlo o chiuderlo resta salvata. Un tocco su una riga fissa il dettaglio su quella sessione, se esiste ancora.
-- **Ticker in basso**: gli ultimi 10 eventi principali (`14:05 // CLAUDE NEEDS YOU // 14:04 // CODEX ANSWER READY …`), ognuno nel colore del suo stato (ambra chi aspetta te, verde le risposte pronte, ciano il lavoro, corallo gli errori); a destra `● SYNCED` o `● STALE · <PROVIDER>`. Senza eventi mostra i conteggi (`2 WORKING // 1 NEEDS YOU // 3 READY`). Con `Still` o "Riduci movimento" non scorre: mostra gli eventi piu' recenti che entrano nella larghezza.
-- **Dettaglio di una richiesta**: `NEEDS YOU · WAITING FOR APPROVAL` (o `WAITING FOR ANSWER`) con il tempo di attesa, il motivo, la domanda, il piano o il comando quando ci sono (strumento e comando in riquadri bordati d'ambra) e la cartella. Nessun pulsante approva, risponde o apre la sessione: la dashboard osserva soltanto, e alla sessione si va dall'app in cui gira.
-- **Dettaglio di una sessione al lavoro**: durata, ultima operazione ("Last operation"), `Session tokens today` (solo se la sessione ha token oggi) e `RECENT ACTIVITY` con i suoi ultimi 5 eventi. Pid, percorso completo e stato del processo stanno in `TECHNICAL`, chiusa di default; la scelta resta salvata.
-- **Risposta pronta**: l'ora del completamento ("Completed"). Nessuna anteprima della risposta: si legge nell'app della sessione.
-- **Errore**: la categoria (per esempio "Usage limit reached"), quando Claude la manda, e l'ora ("Failed").
-- Anche le risposte pronte e gli errori mostrano `Session tokens today` (se ci sono token oggi), `RECENT ACTIVITY` con gli ultimi 5 eventi della sessione e `TECHNICAL`, come una sessione al lavoro.
-- **Riepilogo (`SYSTEM OPERATIONAL`)**: i conteggi di sessioni al lavoro, pronte e inattive (lo stesso numero di "Inactive and ended (N)" nell'elenco, sessioni terminate comprese); le fonti con un problema, con lo stesso testo della scheda quota (per esempio "agy CLI not found", oppure "data not updated: timeout" per una lettura fallita), oppure "All sources connected"; i token di oggi di questo Mac ("This Mac today"); gli ultimi 5 cambi di stato (i cambi di strumento restano nel dettaglio della sessione). Le statistiche restano sul pulsante STATISTICS.
-- **Riepilogo `ATTENTION REQUIRED`**: lo stesso riepilogo quando ci sono richieste o errori degli ultimi 10 minuti (in MANUAL, o con la supervisione spenta). Il titolo diventa giallo e i conteggi iniziano con `N NEEDS YOU` (giallo) e `N ERRORS` (corallo).
-- **Quote e token**: la zona a sinistra si chiama `ACCOUNT QUOTA` perche' mostra la quota degli account; "This Mac today" (statistiche e riepilogo) e' l'uso di questo Mac; `Session tokens today` (dettaglio) quello della sessione. L'occupazione del contesto non e' mostrata.
-- **Impostazione**: in Settings…, sezione `Supervision`, la spunta `Follow the most urgent session automatically` (attiva di default). Spenta, l'app parte sul riepilogo (`SYSTEM OPERATIONAL`, o `ATTENTION REQUIRED` se c'e' qualcosa in attesa) e non entra mai in AUTO: `SHOW MOST URGENT` fissa la sessione piu' urgente (la richiesta piu' vecchia, poi l'errore piu' vecchio), e se la sessione fissata sparisce torna al riepilogo.
+  The panel does not jump between sessions of equal priority and does not change when a working session switches tool. A ready answer loses precedence over a working session after 10 minutes, even without new events. With none of these it shows the overview (`SYSTEM OPERATIONAL`).
+- **MANUAL**: tapping a row (in the list or in "Recent activity") pins the panel on that session. In place of the indicator the `SHOW MOST URGENT` button appears, which goes back to AUTO. A second tap on the pinned row (wide layout) and closing the detail (✕ or "‹ Sessions") also go back to AUTO.
+- **Unseen requests**: if a request arrives while you are in MANUAL, or with the detail closed in the medium and narrow layouts, the row gets the `NEW` label, the `N NEEDS YOU` count at the top gets a yellow outline and `SHOW MOST URGENT` turns yellow. Everything clears at your next choice: requests visible at that moment count as seen, those that appear later do not. With `Live` the `NEW` label glows only once per request, even if the row is redrawn.
+- **List**: requests, then `ERRORS` (errors from the last 10 minutes), ready answers, working sessions and "Inactive and ended". Within each group the order does not change when the tool changes.
+- **Top bar**: the Mac's name and the pills `N WORKING` (cyan), `N NEEDS YOU` (amber, highlighted when above 0), `N READY` (green) and `N ERRORS` (coral, only when there are errors from the last 10 minutes); on the right STATISTICS, settings and the window mode.
+- **Recent activity**: under the list, the event log (requests, ready answers, start of work, fainter tool changes, errors with their category, session ends), newest first, at most 200. When open, it takes all the height the list leaves free and scrolls when there are more events. In the wide layout, if the list leaves room, it is open; otherwise it starts collapsed. The choice to open or close it is saved. A tap on a row pins the detail on that session, if it still exists.
+- **Bottom ticker**: the last 10 main events (`14:05 // CLAUDE NEEDS YOU // 14:04 // CODEX ANSWER READY …`), each in its state's colour (amber for waiting on you, green for ready answers, cyan for work, coral for errors); on the right `● SYNCED` or `● STALE · <PROVIDER>`. With no events it shows the counts (`2 WORKING // 1 NEEDS YOU // 3 READY`). With `Still` or "Reduce motion" it does not scroll: it shows the most recent events that fit the width.
+- **Request detail**: `NEEDS YOU · WAITING FOR APPROVAL` (or `WAITING FOR ANSWER`) with the waiting time, the reason, the question, the plan or the command when present (tool and command in amber-bordered boxes) and the folder. No button approves, answers or opens the session: the dashboard only observes, and you reach the session from the app it runs in.
+- **Working session detail**: duration, last operation ("Last operation"), `Session tokens today` (only when the session has tokens today) and `RECENT ACTIVITY` with its last 5 events. Pid, full path and process state are in `TECHNICAL`, collapsed by default; the choice is saved.
+- **Ready answer**: the completion time ("Completed"). No preview of the answer: you read it in the session's app.
+- **Error**: the category (for example "Usage limit reached"), when Claude sends it, and the time ("Failed").
+- Ready answers and errors also show `Session tokens today` (when there are tokens today), `RECENT ACTIVITY` with the session's last 5 events and `TECHNICAL`, like a working session.
+- **Overview (`SYSTEM OPERATIONAL`)**: the counts of working, ready and inactive sessions (the same number as "Inactive and ended (N)" in the list, ended sessions included); sources with a problem, with the same text as the quota card (for example "agy CLI not found", or "data not updated: timeout" for a failed read), or "All sources connected"; this Mac's tokens today ("This Mac today"); the last 5 state changes (tool changes stay in the session detail). Statistics stay on the STATISTICS button.
+- **`ATTENTION REQUIRED` overview**: the same overview when there are requests or errors from the last 10 minutes (in MANUAL, or with supervision off). The title turns yellow and the counts start with `N NEEDS YOU` (yellow) and `N ERRORS` (coral).
+- **Quota and tokens**: the left zone is called `ACCOUNT QUOTA` because it shows the accounts' quota; "This Mac today" (statistics and overview) is this Mac's usage; `Session tokens today` (detail) is the session's. Context usage is not shown.
+- **Setting**: in Settings…, `Supervision` section, the `Follow the most urgent session automatically` checkbox (on by default). When off, the app starts on the overview (`SYSTEM OPERATIONAL`, or `ATTENTION REQUIRED` if something is waiting) and never enters AUTO: `SHOW MOST URGENT` pins the most urgent session (the oldest request, then the oldest error), and if the pinned session disappears it goes back to the overview.
 
-Un provider nascosto ("Show …" spento) non compare in nessuna di queste parti: ne' nelle priorita', ne' tra le richieste non viste, ne' nel registro o nel ticker.
+A hidden provider ("Show …" off) appears in none of these parts: not in the priorities, not among unseen requests, not in the log or the ticker.
 
-## Menu nella barra
+## Menu bar menu
 
-- Modalita' (Edge / Standard / Floating), con la corrente spuntata; Edge solo se e' collegato
+- Mode (Edge / Standard / Floating), with the current one checked; Edge only when it is connected
 - Show Window
-- Full Screen (⌃⌘F), solo in Standard e Floating
-- Keep Displays Awake (attiva/sospende il blocco dello spegnimento schermo)
+- Full Screen (⌃⌘F), only in Standard and Floating
+- Keep Displays Awake (turns the display-sleep block on and off)
 - Refresh Now
-- Read Limits from Anthropic (attiva/disattiva la lettura dei limiti e il rinnovo del token di Claude Code, vedi Privacy), con sotto lo stato della lettura, che inizia con `Anthropic limits:`:
-  - `updated at 09:05` (oppure `updated yesterday at 23:59`, `updated on 30/11 at 14:07` se non e' di oggi);
-  - `waiting…` prima della prima lettura, `off` con la spunta tolta;
-  - `Claude Code token not found`, `` token expired, run `claude` to renew it `` o `` access denied, run `claude` to renew the login ``: avvia `claude` per rinnovare il login;
-  - `` login expired, run `claude` in Terminal and log in ``: Anthropic ha rifiutato il rinnovo automatico del token (vedi Privacy);
-  - `` token renewed but not saved, run `claude` in Terminal and log in ``: i limiti si aggiornano con un token rinnovato che la dashboard tiene solo in memoria, perche' non e' riuscita a salvarlo nel Portachiavi (vedi Privacy);
-  - `cannot save the renewed token in the Keychain`: la voce del Portachiavi non si puo' riscrivere, quindi il token non viene rinnovato (vedi Privacy);
-  - `network unavailable, retrying` (rete assente, server occupato o troppe richieste) e `unrecognized response`.
+- Read Limits from Anthropic (turns on and off the limits read and the Claude Code token renewal, see Privacy), with the read status below it, starting with `Anthropic limits:`:
+  - `updated at 09:05` (or `updated yesterday at 23:59`, `updated on 30/11 at 14:07` when it is not from today);
+  - `waiting…` before the first read, `off` with the checkbox cleared;
+  - `Claude Code token not found`, `` token expired, run `claude` to renew it `` or `` access denied, run `claude` to renew the login ``: start `claude` to renew the login;
+  - `` login expired, run `claude` in Terminal and log in ``: Anthropic refused the automatic token renewal (see Privacy);
+  - `` token renewed but not saved, run `claude` in Terminal and log in ``: limits update with a renewed token the dashboard keeps only in memory, because it could not save it in the Keychain (see Privacy);
+  - `cannot save the renewed token in the Keychain`: the Keychain item cannot be rewritten, so the token is not renewed (see Privacy);
+  - `network unavailable, retrying` (no network, busy server or too many requests) and `unrecognized response`.
 
-  Se una lettura fallisce dopo una riuscita compare una seconda riga, `Last update at ...`, cosi' si vede quanto sono vecchi i limiti mostrati. Dopo il risveglio dal riposo l'app aspetta 5 secondi prima di leggere, e se la rete non e' ancora pronta riprova una volta dopo 30 secondi.
-- Settings… (⌘,): aspetto, modalita' della finestra, provider mostrati (vedi Impostazioni di aspetto), limiti Anthropic (la stessa spunta del menu, con il rinnovo del token spiegato) e supervisione (vedi Supervisione)
+  If a read fails after a successful one a second line appears, `Last update at ...`, so you can see how old the shown limits are. After waking from sleep the app waits 5 seconds before reading, and if the network is not ready yet it retries once after 30 seconds.
+- Settings… (⌘,): appearance, window mode, shown providers (see Appearance settings), Anthropic limits (the same checkbox as the menu, with the token renewal explained) and supervision (see Supervision)
 - Quit
 
-Le scorciatoie ⌃⌘F e ⌘, funzionano anche a menu chiuso, mentre la finestra della dashboard o delle impostazioni e' in primo piano.
+The ⌃⌘F and ⌘, shortcuts also work with the menu closed, while the dashboard or settings window is in front.
 
-## Impostazioni di aspetto
+## Appearance settings
 
-"Settings…" nel menu apre una piccola finestra con l'aspetto della dashboard, la modalita' della finestra e i provider mostrati. Le scelte valgono subito, in ogni modalita', e restano salvate nelle preferenze dell'app.
+"Settings…" in the menu opens a small window with the dashboard's appearance, the window mode and the shown providers. Choices apply at once, in every mode, and are saved in the app's preferences.
 
-- **Background**: `Solid` (predefinito) o `Translucent`. `Translucent` lascia vedere cio' che c'e' dietro, come il profilo "Pro" del Terminale; griglia, testi e pannelli restano pieni.
-- **Opacity**: da 30% a 100% (predefinito 80%), quanto e' scuro il fondo semitrasparente; "Full Opacity" la riporta al 100%. Attiva solo con `Translucent`.
-- **Blur**: attiva di default, sfoca cio' che sta dietro la finestra. Spenta, resta solo il fondo traslucido, che per leggibilita' non scende sotto il 60% di opacita' (la finestra lo ricorda con una nota). Attiva solo con `Translucent`.
-- **Animations**: `Live` (predefinito) o `Still`. `Still` ferma ogni movimento.
-  - Il fondo, la griglia, i pannelli e il grafico sono sempre fermi.
-  - Con `Live` si muovono solo due cose in modo continuo: la pulsazione dei pallini `WAITING` e `WORKING` (con l'alone ambra delle righe che aspettano te) e il ticker in basso. Le muove Core Animation, non SwiftUI: l'app non ridisegna nulla a ogni fotogramma. L'app chiede 20 fotogrammi al secondo, ma macOS puo' non rispettarlo.
-  - Con `Live` i cambiamenti (una riga che cambia stato, il valore di un anello, il dettaglio che passa a un'altra sessione, una richiesta appena arrivata che si illumina una volta) hanno una transizione di 0,2 s; l'aggiornamento ogni 5 s non anima nulla se non cambia un valore.
-  - `Still` e "Riduci movimento" di macOS fermano tutto: le animazioni continue, le transizioni e l'illuminazione delle richieste appena arrivate. Le animazioni continue si fermano anche con la finestra coperta o nascosta e con gli schermi spenti.
-  - Consumo misurato (build release, finestra Standard visibile, una richiesta in attesa, `top` ogni 5 s): circa 0,4% di CPU per l'app sia con `Live` sia con `Still` (obiettivo: sotto il 5%). Con `Live` il lavoro dei fotogrammi passa al WindowServer di macOS, che compone la finestra: nelle stesse prove consumava 15–20 punti in piu' che con `Still`. Su un Mac sempre acceso `Still` resta la scelta piu' leggera.
-  - Costo complessivo con la finestra visibile: app circa 0,4%; letture di `claude agents` ogni 2 s circa il 3,5% di un core, nei processi figli (circa 0,07 s di CPU a lettura, non contati nello 0,4% dell'app); WindowServer 15–20 punti in piu' con `Live`.
-  - Quote di Codex: l'app tiene aperto un proprio processo `codex app-server` (circa 75 MB di memoria residente, CPU quasi zero tra una lettura e l'altra), interrogato ogni 60 s con la finestra visibile e ogni 300 s nascosta. Con gli schermi spenti il processo viene chiuso e riparte al risveglio; se Codex non e' installato non parte nulla.
+- **Background**: `Solid` (default) or `Translucent`. `Translucent` lets you see what is behind, like Terminal's "Pro" profile; grid, text and panels stay solid.
+- **Opacity**: from 30% to 100% (default 80%), how dark the semi-transparent background is; "Full Opacity" brings it back to 100%. Active only with `Translucent`.
+- **Blur**: on by default, blurs what is behind the window. When off, only the translucent background remains, which for legibility does not go below 60% opacity (the window says so with a note). Active only with `Translucent`.
+- **Animations**: `Live` (default) or `Still`. `Still` stops all motion.
+  - The background, grid, panels and chart are always still.
+  - With `Live` only two things move continuously: the pulse of the `WAITING` and `WORKING` dots (with the amber glow of the rows waiting for you) and the bottom ticker. Core Animation moves them, not SwiftUI: the app redraws nothing on every frame. The app asks for 20 frames per second, but macOS may not honour it.
+  - With `Live` changes (a row changing state, a ring's value, the detail switching to another session, a newly arrived request glowing once) have a 0.2 s transition; the refresh every 5 s animates nothing unless a value changes.
+  - `Still` and macOS "Reduce motion" stop everything: continuous animations, transitions and the glow of newly arrived requests. Continuous animations also stop with the window covered or hidden and with the displays off.
+  - Measured usage (release build, Standard window visible, one request waiting, `top` every 5 s): about 0.4% CPU for the app with both `Live` and `Still` (target: under 5%). With `Live` the frame work moves to macOS's WindowServer, which composites the window: in the same tests it used 15–20 points more than with `Still`. On an always-on Mac `Still` remains the lightest choice.
+  - Total cost with the window visible: app about 0.4%; `claude agents` reads every 2 s about 3.5% of one core, in child processes (about 0.07 s of CPU per read, not counted in the app's 0.4%); WindowServer 15–20 points more with `Live`.
+  - Codex quota: the app keeps its own `codex app-server` process open (about 75 MB resident memory, almost zero CPU between reads), queried every 60 s with the window visible and every 300 s hidden. With the displays off the process is closed and restarts on wake; if Codex is not installed nothing starts.
 
-Accessibilita': "Riduci trasparenza" di macOS rende i pannelli opachi (senza cambiare la preferenza salvata), "Aumenta contrasto" rinforza bordi e testi.
+Accessibility: macOS "Reduce transparency" makes the panels opaque (without changing the saved preference), "Increase contrast" strengthens borders and text.
 
 ## Privacy
 
-Tutto resta sul Mac, con tre eccezioni.
+Everything stays on the Mac, with three exceptions.
 
-**Anthropic.** L'app contatta solo due indirizzi di Anthropic, sempre in HTTPS: `api.anthropic.com` per i limiti e `platform.claude.com` per rinnovare il login. Ogni 5 minuti fa una richiesta GET a `api.anthropic.com` per leggere i tuoi limiti (5 ore e settimana), usando il token di Claude Code, letto dal Portachiavi a ogni richiesta. **Rinnovo del token:** quando il token di Claude Code e' scaduto, o scade entro 5 minuti, e serve per leggere i limiti, la dashboard lo rinnova da sola come fa Claude Code: rilegge la voce del Portachiavi (se nel frattempo `claude` l'ha gia' rinnovata usa quella), controlla prima di tutto di poterla riscrivere (account della voce leggibile, dimensione che `security` accetta: se no il menu dice `cannot save the renewed token in the Keychain` e non invia nulla, cosi' il refresh token non viene consumato), invia il refresh token con una richiesta POST a `platform.claude.com`, riscrive nella voce "Claude Code-credentials" solo il nuovo token, il nuovo refresh token e la nuova scadenza (tutto il resto resta com'e') con `security`, e rilegge la voce per controllare che il salvataggio sia riuscito. Se Anthropic ha gia' dato il nuovo token ma il salvataggio non riesce, il vecchio refresh token non vale piu': la dashboard usa allora il nuovo token tenendolo solo in memoria fino alla chiusura (mai su disco), il menu dice `` token renewed but not saved, run `claude` in Terminal and log in ``, e il rinnovo successivo usa il refresh token in memoria, mai quello vecchio, finche' la voce del Portachiavi non cambia. Un rinnovo alla volta; dopo un errore riprova non prima di 15 minuti (subito dopo il risveglio dal riposo); se Anthropic rifiuta il rinnovo il menu dice `` login expired, run `claude` in Terminal and log in `` e l'app non riprova finche' la voce non cambia. In caso di errore non scrive mai nel Portachiavi. Token e refresh token stanno solo nella voce del Portachiavi (e, nel caso del token non salvato, nella memoria dell'app): mai in file, log o variabili d'ambiente. Per scrivere la voce l'app fa come Claude Code: se la voce sta in una riga di `security -i` (al massimo 4096 byte) la passa sullo standard input; se e' piu' lunga (succede quando la voce contiene anche gli accessi MCP, `mcpOAuth`) la passa, in esadecimale, come argomento di un singolo processo `security add-generic-password` di breve durata, avviato senza shell e con l'ambiente vuoto, scelta approvata da Mauro: per quei pochi istanti il valore e' visibile negli argomenti del processo agli altri programmi dello stesso utente, come quando lo scrive Claude Code. I redirect non vengono seguiti (il token non puo' finire su un altro indirizzo) e viene accettata solo una risposta dall'indirizzo chiamato; la sessione di rete e' effimera, senza cache ne' cookie su disco. Per disattivare lettura e rinnovo togli la spunta a "Read Limits from Anthropic" nel menu o nelle Impostazioni: da quel momento l'app non legge il Portachiavi, non rinnova il token e non fa richieste ad Anthropic.
+**Anthropic.** The app contacts only two Anthropic addresses, always over HTTPS: `api.anthropic.com` for the limits and `platform.claude.com` to renew the login. Every 5 minutes it makes a GET request to `api.anthropic.com` to read your limits (5 hours and week), using the Claude Code token, read from the Keychain on every request. **Token renewal:** when the Claude Code token has expired, or expires within 5 minutes, and is needed to read the limits, the dashboard renews it on its own the way Claude Code does: it re-reads the Keychain item (if `claude` has renewed it in the meantime it uses that one), first checks that it can rewrite it (item account readable, a size `security` accepts: if not the menu says `cannot save the renewed token in the Keychain` and nothing is sent, so the refresh token is not used up), sends the refresh token with a POST request to `platform.claude.com`, rewrites in the "Claude Code-credentials" item only the new token, the new refresh token and the new expiry (everything else stays as it is) with `security`, and re-reads the item to check the save succeeded. If Anthropic has already issued the new token but the save fails, the old refresh token is no longer valid: the dashboard then uses the new token keeping it only in memory until it quits (never on disk), the menu says `` token renewed but not saved, run `claude` in Terminal and log in ``, and the next renewal uses the in-memory refresh token, never the old one, until the Keychain item changes. One renewal at a time; after an error it retries no sooner than 15 minutes later (right after waking from sleep); if Anthropic refuses the renewal the menu says `` login expired, run `claude` in Terminal and log in `` and the app does not retry until the item changes. On error it never writes to the Keychain. Token and refresh token live only in the Keychain item (and, for the unsaved token, in the app's memory): never in files, logs or environment variables. To write the item the app does what Claude Code does: if the item fits in one `security -i` line (at most 4096 bytes) it passes it on standard input; if it is longer (this happens when the item also holds MCP sign-ins, `mcpOAuth`) it passes it, in hexadecimal, as an argument to a single short-lived `security add-generic-password` process, started without a shell and with an empty environment, a choice approved by Mauro: for those few moments the value is visible in the process arguments to other programs of the same user, as when Claude Code writes it. Redirects are not followed (the token cannot end up at another address) and only a response from the called address is accepted; the network session is ephemeral, with no cache or cookies on disk. To turn off reading and renewal clear "Read Limits from Anthropic" in the menu or in Settings: from then on the app does not read the Keychain, does not renew the token and makes no requests to Anthropic.
 
-**OpenAI (Codex).** Per leggere le quote di Codex l'app avvia un proprio `codex app-server`, che contatta OpenAI con l'accesso gia' fatto in Codex: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. L'app non legge ne' salva le credenziali di Codex, non chiede mai di rinnovarle e usa solo la lettura dell'account e dei limiti (mai sessioni o richieste al modello). Se Codex non e' installato non parte nulla.
+**OpenAI (Codex).** To read the Codex quota the app starts its own `codex app-server`, which contacts OpenAI with the sign-in already done in Codex: every 60 s with the window visible, every 300 s hidden, no reads with the displays off. The app does not read or store Codex credentials, never asks to renew them and uses only the account and limits reads (never sessions or model requests). If Codex is not installed nothing starts.
 
-**Google (Antigravity).** Per leggere le quote l'app esegue `agy usage --json`, che contatta Google con l'accesso gia' fatto in Antigravity per leggere la quota dell'account: ogni 60 s con la finestra visibile, ogni 300 s nascosta, nessuna lettura con gli schermi spenti. Non invia mai un prompt ne' una richiesta al modello. Se `agy` non e' installata non parte nulla.
+**Google (Antigravity).** To read the quota the app runs `agy usage --json`, which contacts Google with the sign-in already done in Antigravity to read the account quota: every 60 s with the window visible, every 300 s hidden, no reads with the displays off. It never sends a prompt or a model request. If `agy` is not installed nothing starts.
 
-**Titoli delle sessioni (letture locali).** Il titolo di una riga e' il nome dato dal provider, poi la cartella del progetto, poi "Conversation" con le ultime sei cifre esadecimali dell'id (trattini esclusi). Per Codex l'app chiede al proprio `codex app-server`, solo mentre e' gia' avviato per le quote, il nome del thread (`thread/read` senza turni): legge solo `name`, mai l'anteprima ne' il primo messaggio. Se il thread non ha ancora un nome lo richiede alle letture successive, al massimo 5 volte e per 10 minuti dalla prima volta che vede la sessione; dopo 2 scambi falliti smette. Per Antigravity legge in sola lettura `~/.gemini/antigravity/conversation_summaries.db` (non documentato): solo `conversation_id`, `title`, `nesting_depth` e `parent_conversation_id` delle conversazioni gia' viste (una conversazione ancora senza titolo viene riletta al massimo ogni 45 secondi, per 10 minuti), mai `preview`, `raw_summary` o l'indice di ricerca. Il database viene letto senza mai scriverci: nessun byte cambia, nemmeno nei file `-wal` e `-shm`, e non viene creato alcun file in quella cartella. Le conversazioni dei subagent di Antigravity non compaiono come righe ne' nei conteggi. I titoli restano in memoria, non su disco.
+**Session titles (local reads).** A row's title is the name given by the provider, then the project folder, then "Conversation" with the last six hex digits of the id (dashes excluded). For Codex the app asks its own `codex app-server`, only while it is already running for the quota, for the thread name (`thread/read` without turns): it reads only `name`, never the preview or the first message. If the thread has no name yet it asks again on later reads, at most 5 times and for 10 minutes from when it first sees the session; after 2 failed exchanges it stops. For Antigravity it reads `~/.gemini/antigravity/conversation_summaries.db` read-only (undocumented): only `conversation_id`, `title`, `nesting_depth` and `parent_conversation_id` of conversations already seen (a conversation still without a title is re-read at most every 45 seconds, for 10 minutes), never `preview`, `raw_summary` or the search index. The database is read without ever writing to it: no byte changes, not even in the `-wal` and `-shm` files, and no file is created in that folder. Antigravity subagent conversations do not appear as rows or in the counts. Titles stay in memory, not on disk.
 
-Nient'altro lascia il Mac. `hook-events.jsonl` conserva solo i campi che servono alla dashboard: `session_id`, `cwd` (cartella del progetto), nome dell'evento, nome dello strumento (`tool_name`), messaggio e tipo delle notifiche (il messaggio e' registrato com'e', compresi quelli delle richieste MCP di elicitation), `agent_id` dei subagent, e per Codex `turn_id`, `source` (come e' partita la sessione) e `agent_type`, piu' l'orario. **Mai il testo dei prompt, l'input o l'output degli strumenti** (comandi, file, contenuti), ne' le risposte del modello, il percorso del transcript o il motivo (`reason`) delle richieste di permesso. Per Antigravity una riga conserva solo `conversationId`, nome dell'evento, `cwd`, `workspacePaths`, `modelName`, `stepIdx`, `invocationNum`, `fullyIdle`, `terminationReason`, `continuationActive`, di uno strumento solo `id` e nome, e la superficie derivata (`app`, `cli`, `ide`, oppure `unknown` se il percorso del transcript non e' riconosciuto): **mai** `lastUserInput`, gli argomenti degli strumenti (`toolCall.args`), `transcriptPath`, `artifactDirectoryPath` ne' `error`. Viene ruotato a 5 MB (resta un solo file `.1`).
+Nothing else leaves the Mac. `hook-events.jsonl` keeps only the fields the dashboard needs: `session_id`, `cwd` (project folder), event name, tool name (`tool_name`), notification message and type (the message is recorded as is, including MCP elicitation requests), subagents' `agent_id`, and for Codex `turn_id`, `source` (how the session started) and `agent_type`, plus the time. **Never the text of prompts, tool input or output** (commands, files, contents), nor the model's answers, the transcript path or the `reason` of permission requests. For Antigravity a line keeps only `conversationId`, event name, `cwd`, `workspacePaths`, `modelName`, `stepIdx`, `invocationNum`, `fullyIdle`, `terminationReason`, `continuationActive`, of a tool only `id` and name, and the derived surface (`app`, `cli`, `ide`, or `unknown` when the transcript path is not recognised): **never** `lastUserInput`, tool arguments (`toolCall.args`), `transcriptPath`, `artifactDirectoryPath` or `error`. It is rotated at 5 MB (a single `.1` file remains).
 
-**Testo delle richieste (Claude).** Le domande e le opzioni, i piani, il comando o il percorso di una richiesta di permesso, i messaggi delle notifiche e i dettagli degli errori dell'API servono al dettaglio. Il relay degli hook li manda all'app, un oggetto per connessione, sul socket locale `requests.sock` nella cartella dati: il socket e' accessibile solo al proprietario (permessi `0600`, la cartella dati viene resa `0700` all'avvio) e l'app accetta solo processi dello stesso utente. L'app li tiene solo in memoria, e li dimentica appena la sessione va avanti o l'app si chiude. Domande, opzioni, piani, comandi e dettagli degli errori non finiscono mai in un file (`hook-events.jsonl`, `sessions.json`, il database o altro) ne' nei log; se l'app non e' aperta il relay li scarta. Il messaggio di una notifica fa eccezione: come prima di questa versione, `hook-events.jsonl` lo registra comunque nella riga dell'evento `Notification` (vedi sopra).
+**Request text (Claude).** Questions and options, plans, a permission request's command or path, notification messages and API error details are used by the detail. The hook relay sends them to the app, one object per connection, on the local socket `requests.sock` in the data folder: the socket is accessible only to its owner (permissions `0600`, the data folder is made `0700` at launch) and the app accepts only processes of the same user. The app keeps them only in memory, and forgets them as soon as the session moves on or the app quits. Questions, options, plans, commands and error details never end up in a file (`hook-events.jsonl`, `sessions.json`, the database or anything else) or in the logs; if the app is not open the relay discards them. A notification's message is the exception: as before this version, `hook-events.jsonl` records it anyway in the `Notification` event line (see above).
 
-**Registro degli eventi.** "Recent activity" e il ticker tengono per ogni evento solo provider, sessione, progetto, tipo di stato, nome dello strumento, categoria dell'errore, ora e fonte (`HOOKS` o `CLAUDE AGENTS`): mai il testo di richieste, prompt, messaggi o risposte. Il registro sta solo in memoria e non viene mai scritto su disco.
+**Event log.** "Recent activity" and the ticker keep for each event only provider, session, project, state kind, tool name, error category, time and source (`HOOKS` or `CLAUDE AGENTS`): never the text of requests, prompts, messages or answers. The log lives only in memory and is never written to disk.
 
-Per cancellare gli eventi basta rimuovere `hook-events.jsonl*` nella cartella dati. **Non cancellare l'intera cartella dati mentre l'integrazione e' installata**: contiene `original-statusline.json`, che serve a ripristinare la status line. Per togliere tutto usa `scripts/uninstall.sh`, che alla fine chiede se cancellare anche lo storico.
+To delete the events just remove `hook-events.jsonl*` in the data folder. **Do not delete the whole data folder while the integration is installed**: it contains `original-statusline.json`, which is needed to restore the status line. To remove everything use `scripts/uninstall.sh`, which at the end asks whether to delete the history too.
 
-## Fonti delle quote
+## Quota sources
 
-La zona `ACCOUNT QUOTA` ha una scheda per provider. Ogni scheda mostra la quota **residua** ("REMAINING 38%") e in alto a destra l'ora dell'ultima lettura: "14:47" se e' di oggi, "yesterday 23:40", oppure "30/11 14:07"; senza nessuna lettura non c'e' l'ora. Accanto, ⇄ porta nell'anello l'altra finestra (5 ore o 7 giorni). Le letture vengono dalle sessioni (status line di Claude, rollout di Codex), dall'endpoint Anthropic (non documentato, se attivo), dall'app server di Codex o dalla CLI `agy` di Antigravity.
+The `ACCOUNT QUOTA` zone has one card per provider. Each card shows the **remaining** quota ("REMAINING 38%") and at the top right the time of the last reading: "14:47" if from today, "yesterday 23:40", or "30/11 14:07"; with no reading there is no time. Next to it, ⇄ puts the other window (5 hours or 7 days) in the ring. Readings come from sessions (Claude status line, Codex rollouts), from the Anthropic endpoint (undocumented, if enabled), from the Codex app server or from Antigravity's `agy` CLI.
 
-Le letture restano separate per fonte, mai mescolate. Una lettura fresca dal provider (da Anthropic, se attiva, dall'app server Codex o dalla CLI `agy` di Antigravity, entro 30 minuti) vince sempre su quelle ricavate dalle sessioni (status line di Claude, rollout di Codex); altrimenti si mostra la lettura piu' recente, anche una dal provider ormai vecchia. Se le fonti differiscono di oltre 5 punti la scheda dice "sources disagree". Una finestra il cui reset e' gia' passato mostra "awaiting update" senza percentuale. Una finestra mai usata (Antigravity indica un reset al 1970) mostra il residuo, 100%, con "not yet used".
+Readings are kept separate per source, never mixed. A fresh reading from the provider (from Anthropic if enabled, the Codex app server or Antigravity's `agy` CLI, within 30 minutes) always wins over those derived from sessions (Claude status line, Codex rollouts); otherwise the most recent reading is shown, even an old one from the provider. If sources differ by more than 5 points the card says "sources disagree". A window whose reset has already passed shows "awaiting update" without a percentage. A never-used window (Antigravity reports a reset in 1970) shows the remaining quota, 100%, with "not yet used".
 
-## Risoluzione problemi
+## Troubleshooting
 
-- L'app non parte al login: controlla `~/Library/Logs/EdgeDashboard.log` e `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
-- Verificare l'aspetto senza schermo: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <cartella>` salva le anteprime JPEG elencate in Schermate (animazioni ferme su una fase fissa, quindi riproducibili). Non scrive nelle preferenze dell'app.
-- Claude Code non aggiorna la dashboard: verifica che `settings.json` contenga le voci `edge-dashboard-hook` e che il percorso esista ancora (dopo aver spostato l'app rilancia `edge-dashboard-hook setup` dalla nuova posizione: aggiorna il percorso in `settings.json`, in `~/.codex/hooks.json` di Codex e in `~/.gemini/config/hooks.json` di Antigravity).
+- The app does not start at login: check `~/Library/Logs/EdgeDashboard.log` and `launchctl print gui/$UID/com.maurosala.edge-dashboard`.
+- Checking the look without a screen: `dist/EdgeDashboard.app/Contents/MacOS/EdgeDashboard --render-preview <folder>` saves the JPEG previews listed in Screenshots (animations frozen at a fixed phase, so reproducible). It does not write to the app's preferences.
+- Claude Code does not update the dashboard: check that `settings.json` contains the `edge-dashboard-hook` entries and that the path still exists (after moving the app run `edge-dashboard-hook setup` again from the new location: it updates the path in `settings.json`, in Codex's `~/.codex/hooks.json` and in Antigravity's `~/.gemini/config/hooks.json`).
 
-## Verifica manuale
+## Manual checks
 
-Il target dell'app non ha test automatici: le regole stanno in Core e sono coperte da `swift test` (scenari A–E, O, P della specifica). Queste verifiche si fanno a mano, con l'app in esecuzione.
+The app target has no automated tests: the rules live in Core and are covered by `swift test` (scenarios A–E, O, P of the spec). These checks are done by hand, with the app running.
 
-| Test | Cosa fare | Atteso |
+| Test | What to do | Expected |
 |---|---|---|
-| F | `Background` `Solid` e poi `Translucent` | Supervisione, registro e ticker funzionano allo stesso modo nei due casi |
-| G | Muovere `Opacity`, chiudere e riaprire l'app; spegnere `Blur` | Applicata subito, ricordata al riavvio; senza sfocatura non scende sotto il 60% |
-| H | Accendere e spegnere `Blur`, chiudere e riaprire l'app | Testi leggibili, nessun rallentamento visibile, scelta ricordata |
-| I | `Animations` `Live` e poi `Still` (anche con "Riduci movimento") | Con `Still` niente pulsazione e ticker fermo, nessuna transizione; righe, conteggi, NEW e dettaglio si aggiornano comunque |
-| J | Modalita' Standard: ridimensionare tra layout largo, medio e stretto | Layout corretto a ogni misura; AUTO, MANUAL e `SHOW MOST URGENT` funzionano; il dettaglio si apre e chiude con ✕ / "‹ Sessions" |
-| K | Modalita' Floating | Resta sopra le altre finestre senza rubare il focus; trasparenza come in Standard; tocchi su righe e pulsanti funzionano |
-| L | Con lo Xeneon Edge collegato | Riconosciuto; modalita' Edge attiva; occupa tutto lo schermo a 2560 × 720; AUTO/MANUAL funzionano; testi leggibili; scollegandolo la finestra passa a Standard e ricollegandolo torna sull'Edge |
-| M | "Read Limits from Anthropic" attiva | Il menu dice `Anthropic limits: updated at …` e la scheda Claude mostra la lettura; un errore compare nel menu. Non forzare un rinnovo del token per provarlo |
-| N | "Read Limits from Anthropic" spenta | Il menu dice `Anthropic limits: off`; nessuna richiesta ad `api.anthropic.com` o `platform.claude.com` (per esempio con un monitor di rete); le sessioni Claude continuano ad aggiornarsi |
+| F | `Background` `Solid` then `Translucent` | Supervision, log and ticker work the same in both |
+| G | Move `Opacity`, quit and reopen the app; turn off `Blur` | Applied at once, remembered on restart; without blur it does not go below 60% |
+| H | Turn `Blur` on and off, quit and reopen the app | Text legible, no visible slowdown, choice remembered |
+| I | `Animations` `Live` then `Still` (also with "Reduce motion") | With `Still` no pulse and a still ticker, no transitions; rows, counts, NEW and detail still update |
+| J | Standard mode: resize across wide, medium and narrow layouts | Correct layout at every size; AUTO, MANUAL and `SHOW MOST URGENT` work; the detail opens and closes with ✕ / "‹ Sessions" |
+| K | Floating mode | Stays above other windows without stealing focus; transparency as in Standard; taps on rows and buttons work |
+| L | With the Xeneon Edge connected | Recognised; Edge mode active; fills the screen at 2560 × 720; AUTO/MANUAL work; text legible; disconnecting it switches the window to Standard and reconnecting it goes back to the Edge |
+| M | "Read Limits from Anthropic" on | The menu says `Anthropic limits: updated at …` and the Claude card shows the reading; an error shows in the menu. Do not force a token renewal to test it |
+| N | "Read Limits from Anthropic" off | The menu says `Anthropic limits: off`; no requests to `api.anthropic.com` or `platform.claude.com` (for example with a network monitor); Claude sessions keep updating |
 
-In ciascuna delle tre modalita' (Edge, Standard, Floating):
-- con una sessione al lavoro, una nuova richiesta porta il dettaglio su di lei (`AUTO · SUPERVISING`);
-- toccando un'altra riga il dettaglio resta li' e compare `SHOW MOST URGENT`; una nuova richiesta prende `NEW`, contorna `N NEEDS YOU` e colora di giallo il pulsante;
-- `SHOW MOST URGENT` torna in AUTO sulla richiesta piu' vecchia;
-- con la spunta `Follow the most urgent session automatically` spenta, l'app parte sul riepilogo (`SYSTEM OPERATIONAL`, o `ATTENTION REQUIRED` con richieste o errori) e il pulsante fissa la sessione senza tornare in AUTO.
+In each of the three modes (Edge, Standard, Floating):
+- with a working session, a new request brings the detail to it (`AUTO · SUPERVISING`);
+- tapping another row keeps the detail there and `SHOW MOST URGENT` appears; a new request gets `NEW`, outlines `N NEEDS YOU` and turns the button yellow;
+- `SHOW MOST URGENT` goes back to AUTO on the oldest request;
+- with the `Follow the most urgent session automatically` checkbox off, the app starts on the overview (`SYSTEM OPERATIONAL`, or `ATTENTION REQUIRED` with requests or errors) and the button pins the session without going back to AUTO.
 
-## Limiti noti
+## Known limits
 
-- Antigravity: le richieste di permesso non sono rilevate (solo `ask_question` fa attendere una domanda); gli stati di accesso e di chiave API non sono distinti dagli errori temporanei; i bucket con solo un conteggio e le finestre diverse da 5 ore e settimana non compaiono; non e' verificato se CLI e IDE condividano la stessa quota. Gli hook valgono per le conversazioni nuove dopo `edge-dashboard-hook setup --only antigravity`.
-- Codex: le quote mostrano solo il bucket `codex` e le finestre di 5 ore e 7 giorni; gli altri bucket e finestre non compaiono.
-- Codex: senza gli hook (`edge-dashboard-hook setup --only codex`, poi `/hooks` in Codex) le sessioni vengono solo dai rollout e le richieste di permesso non sono rilevate. Le domande di Codex (`request_user_input`) non passano dagli hook in nessun caso.
-- Per le sessioni elencate da `claude agents` lo stato viene da li' e si aggiorna a ogni lettura. Per una sessione nota solo dagli hook, dopo che approvi un permesso la riga resta gialla ("Waiting for approval") finche' lo strumento approvato non finisce e Claude passa allo strumento successivo o si ferma: per un comando lento (test, build) puo' durare minuti.
-- Il testo delle richieste di Claude (domande, piani, comandi, messaggi, dettagli degli errori) arriva solo mentre l'app e' aperta e resta solo in memoria: con l'app chiusa, o dopo un riavvio, il dettaglio di una richiesta vista prima mostra solo lo strumento ("Tool: Bash"), o "The content is available in the source app". Le richieste di accesso di rete della sandbox mostrano solo il messaggio della notifica.
-- Se un'altra copia dell'app sta gia' ricevendo il testo delle richieste, o il percorso della cartella dati e' troppo lungo per un socket (oltre 103 byte), questa copia funziona senza testo delle richieste e il dettaglio mostra solo lo strumento.
-- Una richiesta di permesso o una domanda nota solo dagli hook, senza risposta, passa a *Idle* dopo 12 ore senza eventi di quella sessione.
-- L'attivita' dei subagent non chiude un'attesa di permesso della sessione principale.
-- I limiti di Claude mostrano "—" e "Not available" se la status line non li fornisce: in quel caso si vedono solo i token effettivi delle ultime 5 ore, mai percentuali stimate.
-- BURN di Claude: la linea ha una risoluzione di pochi minuti, perche' l'API dei limiti viene letta ogni 5 minuti.
-- BURN di Antigravity: la linea puo' risultare a gradini; e' il comportamento atteso, da verificare dal vivo.
-- Occupazione del contesto: non e' mostrata da nessuna parte, perche' nessuna fonte la fornisce.
-- Anteprima della risposta: esclusa per privacy. Per leggerla si va nell'app della sessione.
-- Registro degli eventi ("Recent activity" e ticker): sta solo in memoria. All'avvio viene ricostruito dagli ultimi 512 KB del log degli hook (`hook-events.jsonl`, piu' il file ruotato se serve), saltando le righe illeggibili. La ricostruzione parte da zero, quindi per una sessione iniziata prima di quella porzione puo' aggiungere una prima riga (per esempio "Working") che dal vivo non sarebbe comparsa.
-- Le sessioni che arrivano solo da `claude agents` non hanno cronologia dopo un riavvio: il registro riparte dal primo cambio osservato. Per le sessioni note anche agli hook, da `claude agents` si registra solo la fine del processo; un evento visto solo da `claude agents` puo' arrivare in ritardo fino all'intervallo di lettura (2 s con la finestra visibile, 15 s nascosta).
+- Antigravity: permission requests are not detected (only `ask_question` makes a question wait); sign-in and API key states are not told apart from transient errors; count-only buckets and windows other than 5 hours and weekly do not appear; whether CLI and IDE share the same quota is not verified. The hooks apply to new conversations after `edge-dashboard-hook setup --only antigravity`.
+- Codex: quota shows only the `codex` bucket and the 5 hour and 7 day windows; other buckets and windows do not appear.
+- Codex: without the hooks (`edge-dashboard-hook setup --only codex`, then `/hooks` in Codex) sessions come only from the rollouts and permission requests are not detected. Codex questions (`request_user_input`) never go through the hooks.
+- For sessions listed by `claude agents` the state comes from there and updates on every read. For a session known only from the hooks, after you approve a permission the row stays yellow ("Waiting for approval") until the approved tool finishes and Claude moves to the next tool or stops: for a slow command (tests, build) this can take minutes.
+- Claude's request text (questions, plans, commands, messages, error details) arrives only while the app is open and stays only in memory: with the app closed, or after a restart, the detail of a request seen before shows only the tool ("Tool: Bash"), or "The content is available in the source app". Sandbox network access requests show only the notification message.
+- If another copy of the app is already receiving the request text, or the data folder path is too long for a socket (over 103 bytes), this copy works without request text and the detail shows only the tool.
+- A permission request or a question known only from the hooks, unanswered, turns *Idle* after 12 hours without events from that session.
+- Subagent activity does not end a permission wait of the main session.
+- Claude limits show "—" and "Not available" when the status line does not provide them: in that case only the actual tokens of the last 5 hours are shown, never estimated percentages.
+- Claude BURN: the line has a resolution of a few minutes, because the limits API is read every 5 minutes.
+- Antigravity BURN: the line may look stepped; that is expected, to be verified live.
+- Context usage: not shown anywhere, because no source provides it.
+- Answer preview: left out for privacy. To read it you go to the session's app.
+- Event log ("Recent activity" and ticker): lives only in memory. At launch it is rebuilt from the last 512 KB of the hook log (`hook-events.jsonl`, plus the rotated file when needed), skipping unreadable lines. The rebuild starts from scratch, so for a session started before that slice it may add a first row (for example "Working") that would not have appeared live.
+- Sessions that come only from `claude agents` have no history after a restart: the log restarts from the first observed change. For sessions also known to the hooks, only the process end is recorded from `claude agents`; an event seen only by `claude agents` may arrive late, by up to the read interval (2 s with the window visible, 15 s hidden).
