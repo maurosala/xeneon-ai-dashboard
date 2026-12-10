@@ -1,5 +1,6 @@
-/// Fixed values of the `agy usage --json` output (agy 1.5.26) and of the arguments the dashboard runs.
-enum AntigravityCLIKeys {
+/// Fixed values of the `agy usage --json` output (agy 1.5.26) and of the arguments the dashboard runs. Public only
+/// for `minimumVersion`, which the app's copy names.
+public enum AntigravityCLIKeys {
     // MARK: Binary lookup, in this order (no login-shell PATH)
     static let binaryEnvironmentKey = "AGY_BINARY"
     static let systemBinaryPaths = ["/opt/homebrew/bin/agy", "/usr/local/bin/agy"]
@@ -10,8 +11,8 @@ enum AntigravityCLIKeys {
     static let usageArguments = ["usage", "--json"]
     static let versionArguments = ["--version"]
 
-    /// Oldest `agy` whose `usage --json` output is known.
-    static let minimumVersion = "1.5.22"
+    /// Oldest `agy` whose `usage --json` output is known; the one place it is written.
+    public static let minimumVersion = "1.5.22"
 
     // MARK: Envelope keys
     static let status = "status"

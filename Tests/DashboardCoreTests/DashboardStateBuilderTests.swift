@@ -226,11 +226,26 @@ private func antigravityReading(observedAt: Date, resetsAt: Date) -> ProviderLim
         QuotaGroupDisplay(name: "Claude and GPT Models", fiveHour: .unavailable(recentEffectiveTokens: 0), weekly: .estimated(0, resetsAt: reset)),
     ])
     #expect(display.groupsAfterPrimary.map(\.name) == ["Claude and GPT Models"])
+    // More than one group: the ring's group is named, so the ring is attributable.
+    #expect(display.primaryGroupName == "Gemini Models")
 
     figures.limits[.antigravity] = [antigravityReading(observedAt: now, resetsAt: reset)]
     let fresh = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: now).limits[.antigravity])
     #expect(fresh.groups.first?.weekly == .official(50, resetsAt: reset))
     #expect(fresh.groups.last?.weekly == .official(0, resetsAt: reset))
+}
+
+/// A single group needs no name: the card's header already says whose quota it is.
+@Test func singleGroupIsNotNamed() throws {
+    let reset = now.addingTimeInterval(3600)
+    let gemini = QuotaGroupReading(name: "Gemini Models", fiveHour: nil, weekly: window(10, minutes: 10_080, resetsAt: reset))
+    var figures = ArchiveFigures.none
+    figures.limits[.antigravity] = [ProviderLimits(
+        provider: .antigravity, fiveHour: nil, weekly: gemini.weekly, observedAt: now, source: .antigravityCLI, groups: [gemini]
+    )]
+    let display = try #require(DashboardStateBuilder.build(sessions: [], figures: figures, now: now).limits[.antigravity])
+    #expect(display.groups.map(\.name) == ["Gemini Models"])
+    #expect(display.primaryGroupName == nil)
 }
 
 /// Claude and Codex readings carry no groups; neither does a saved Antigravity row from before groups.
@@ -252,5 +267,6 @@ private func antigravityReading(observedAt: Date, resetsAt: Date) -> ProviderLim
         let display = try #require(state.limits[provider])
         #expect(display.groups.isEmpty, "\(provider)")
         #expect(display.groupsAfterPrimary.isEmpty, "\(provider)")
+        #expect(display.primaryGroupName == nil, "\(provider)")
     }
 }

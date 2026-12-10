@@ -69,7 +69,7 @@ extension Copy {
         case (.notInstalled, .antigravity): "CLI agy non trovata"
         case (.notInstalled, _): "\(providerName(provider)) non trovato"
         case (.loginRequired, _): "Accedi a \(providerName(provider)) per leggere le quote"
-        case (.unsupportedVersion, .antigravity): "Aggiorna agy alla 1.5.22 o successiva"
+        case (.unsupportedVersion, .antigravity): "Aggiorna agy alla \(AntigravityCLIKeys.minimumVersion) o successiva"
         case (.unsupportedVersion, _): "Versione di \(providerName(provider)) non supportata"
         case (.quotaNotApplicable, _): "Account API: nessuna quota di abbonamento"
         }

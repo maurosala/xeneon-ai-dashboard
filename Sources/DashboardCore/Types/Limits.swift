@@ -162,6 +162,10 @@ extension ProviderLimitDisplay {
     /// show.
     public var groupsAfterPrimary: [QuotaGroupDisplay] { Array(groups.dropFirst()) }
 
+    /// The primary group's name, which the card shows by its ring when other groups are listed too, so the ring is
+    /// attributable; nil with one group or none (the header already says whose quota it is).
+    public var primaryGroupName: String? { groups.count > 1 ? groups.first?.name : nil }
+
     /// The display of one window: the card's ring shows the chosen one, its secondary row the other.
     public func window(_ kind: LimitWindowKind) -> LimitDisplay {
         switch kind {

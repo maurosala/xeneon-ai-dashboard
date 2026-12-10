@@ -2,11 +2,12 @@ import SwiftUI
 import DashboardCore
 
 /// One provider's quota card: the ring section on the selected window (remaining share, larger than the ring; the
-/// other window when only that one has a reading: `QuotaWindowChoice`), the other window as a tappable secondary row,
-/// the model groups after the primary one (`QuotaGroupRows`), then the source and freshness line. A provider whose
-/// integration gives no reading (`QuotaCardStatus`: not installed, signed out, unsupported version, API account, needs
-/// setup) shows its status line under the name instead, or under its reading when the status leaves it valid (not
-/// installed, signed out: Ruling R3); one with no display at all, "nessuna lettura".
+/// other window when only that one has a reading: `QuotaWindowChoice`; the primary group's name when other groups are
+/// listed), the other window as a tappable secondary row, the model groups after the primary one (`QuotaGroupRows`),
+/// then the source and freshness line. A provider whose integration gives no reading (`QuotaCardStatus`: not
+/// installed, signed out, unsupported version, API account, needs setup) shows its status line under the name instead,
+/// or under its reading when the status leaves it valid (not installed, signed out: Ruling R3); one with no display at
+/// all, "nessuna lettura".
 struct QuotaCard: View {
     let provider: Provider
     let display: ProviderLimitDisplay?
@@ -26,8 +27,8 @@ struct QuotaCard: View {
             if let display, showsReadout {
                 let shown = QuotaWindowChoice.shown(selected: selected, display: display)
                 QuotaRingSection(
-                    provider: provider, window: display.window(shown), kind: shown,
-                    isDivergent: display.isDivergent, now: now, style: style, scale: scale
+                    provider: provider, window: display.window(shown), kind: shown, isDivergent: display.isDivergent,
+                    groupName: display.primaryGroupName, now: now, style: style, scale: scale
                 )
                 QuotaSecondaryRow(
                     kind: shown.other, window: display.window(shown.other),

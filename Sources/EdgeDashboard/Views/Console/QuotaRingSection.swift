@@ -10,6 +10,8 @@ struct QuotaRingSection: View {
     let window: LimitDisplay
     let kind: LimitWindowKind
     let isDivergent: Bool
+    /// The model group the ring shows, under the header (`ProviderLimitDisplay.primaryGroupName`); nil shows nothing.
+    let groupName: String?
     let now: Date
     let style: QuotaCardStyle
     let scale: CGFloat
@@ -24,6 +26,12 @@ struct QuotaRingSection: View {
             )
             VStack(alignment: .leading, spacing: 0) {
                 QuotaCardHeader(provider: provider, isDivergent: isDivergent, scale: scale)
+                if let groupName {
+                    Text(groupName)
+                        .hudMono(Theme.FontSize.quotaSecondary, tracking: Theme.Tracking.quotaSecondary, scale: scale)
+                        .textCase(.uppercase)
+                        .truncationMode(.tail)
+                }
                 if style.placesResetBesideValue {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: Theme.Quota.readoutGap * scale) {
