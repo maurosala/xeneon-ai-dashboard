@@ -30,6 +30,12 @@ extension SessionSnapshot {
         if case .noProcess = liveness { true } else { false }
     }
 
+    /// "background task": a Bash tool command still runs while the session does not work (it waits or has its answer
+    /// ready), its process alive. The state stays what it is: Claude can be answered.
+    public var showsBackgroundCommand: Bool {
+        runsBackgroundCommand == true && !state.isWorking && !hasEndedProcess
+    }
+
     /// The source stopped answering (`claude agents` reads failing): the row shows its last known state, flagged.
     public var isStale: Bool {
         if case .stale = freshness { true } else { false }

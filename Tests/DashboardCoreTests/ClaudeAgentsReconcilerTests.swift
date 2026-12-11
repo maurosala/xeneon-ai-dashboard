@@ -24,6 +24,18 @@ struct ClaudeAgentsReconcilerTests {
         ClaudeAgentsReconciler.reconcile(previous: previous, entries: entries, now: date ?? now)
     }
 
+    /// The background command flag of a read reaches the snapshot; a process that left the list clears it.
+    @Test func carriesTheBackgroundCommandFlagUntilTheProcessIsGone() {
+        var entry = interactive("s", .idle)
+        entry.hasBackgroundCommand = true
+        let first = reconcile([entry])
+        #expect(first["s"]?.runsBackgroundCommand == true)
+        let quiet = reconcile([interactive("s", .idle)], previous: first)
+        #expect(quiet["s"]?.runsBackgroundCommand != true)
+        let gone = reconcile([], previous: first, at: now.addingTimeInterval(5))
+        #expect(gone["s"]?.runsBackgroundCommand != true)
+    }
+
     @Test func mapsStatusAndStateTable() {
         let result = reconcile([
             interactive("busy", .busy), interactive("idle", .idle), interactive("odd", .unknown),

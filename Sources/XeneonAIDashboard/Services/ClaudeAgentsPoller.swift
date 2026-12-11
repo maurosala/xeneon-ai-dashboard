@@ -73,7 +73,9 @@ final class ClaudeAgentsPoller {
     private func read() async {
         let outcome: ClaudeAgentsPollOutcome
         if let binary = ClaudeBinaryLocator.locate() {
-            outcome = .read(await ClaudeAgentsReader.read(executable: binary))
+            let read = await ClaudeAgentsReader.read(executable: binary)
+            // Process reads (one per child of each session) run off the main actor.
+            outcome = .read(await Task.detached { read.map { ClaudeBackgroundCommandProbe.annotate($0) } }.value)
         } else {
             outcome = .binaryMissing
         }

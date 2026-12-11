@@ -31,6 +31,15 @@ struct ClaudeSessionMergerTests {
         #expect(session.lastAction == "Edit")
     }
 
+    /// The hook's ready answer wins the state and the agents' background command flag stays: the row shows both.
+    @Test func hookReadyKeepsTheAgentsBackgroundCommand() throws {
+        var idle = agents(.idle(since: now))
+        idle.runsBackgroundCommand = true
+        let session = try merge(hook: hook(.ready(since: now.addingTimeInterval(-60))), agents: idle)
+        #expect(session.state == .ready(since: now.addingTimeInterval(-60)))
+        #expect(session.showsBackgroundCommand)
+    }
+
     @Test func hookReadyRefinesAgentsIdle() throws {
         let readySince = now.addingTimeInterval(-300)
         let session = try merge(hook: hook(.ready(since: readySince)), agents: agents(.idle(since: now)))

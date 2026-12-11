@@ -101,6 +101,8 @@ extension Copy {
     static let processEnded = "process ended"
     /// Accessibility hint of the pinned row: a second tap returns the detail to following (wide layout).
     static let unpinRowHint = "Tap again to show the most urgent session"
+    /// Tag of a Claude row whose Bash command still runs in the background while the session waits or is done.
+    static let backgroundCommand = "background task"
     /// Tag of a row whose source stopped answering (its state is the last one read).
     static let staleSession = "stale data"
     /// Disclosure marks of the collapsible groups ("Inactive and ended", "Recent activity"): collapsed, expanded.

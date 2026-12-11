@@ -130,13 +130,16 @@ public struct SessionSnapshot: Equatable, Identifiable, Codable, Sendable {
     /// True when the session was first seen already waiting: how long it waited is unknown.
     public internal(set) var waitObservedOnly: Bool
     public internal(set) var pid: Int32?
+    /// A Bash tool command of the session still runs in the background (`claude agents` sessions only); nil when not,
+    /// and in views saved before this existed.
+    public internal(set) var runsBackgroundCommand: Bool?
 
     public var id: String { "\(provider.rawValue):\(sessionId)" }
 
     public init(
         provider: Provider, sessionId: String, project: String, state: SessionState, lastAction: String?,
         liveness: Liveness = .unknown, freshness: SessionFreshness = .fresh, name: String? = nil,
-        cwd: String? = nil, waitObservedOnly: Bool = false, pid: Int32? = nil
+        cwd: String? = nil, waitObservedOnly: Bool = false, pid: Int32? = nil, runsBackgroundCommand: Bool? = nil
     ) {
         self.provider = provider
         self.sessionId = sessionId
@@ -149,6 +152,7 @@ public struct SessionSnapshot: Equatable, Identifiable, Codable, Sendable {
         self.cwd = cwd
         self.waitObservedOnly = waitObservedOnly
         self.pid = pid
+        self.runsBackgroundCommand = runsBackgroundCommand
     }
 }
 

@@ -22,4 +22,10 @@ public enum ClaudeAgentsKeys {
 
     /// Identity of an entry with neither `sessionId` nor `id`: "pid@startedAt-ms".
     static let processIdentitySeparator = "@"
+
+    // Background commands (`ClaudeBackgroundCommandProbe`)
+    /// In the arguments of every Bash tool command: its shell sources a snapshot under `~/.claude/shell-snapshots/`.
+    static let shellSnapshotMarker = "/.claude/shell-snapshots/"
+    /// Room for children beyond the count first reported, in case some start meanwhile.
+    static let childPIDsHeadroom = 16
 }

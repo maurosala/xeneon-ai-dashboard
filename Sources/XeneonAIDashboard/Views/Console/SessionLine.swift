@@ -90,6 +90,7 @@ struct SessionLine: View {
 
     @ViewBuilder
     private var tags: some View {
+        if session.showsBackgroundCommand { OutlinedTag(text: Copy.backgroundCommand, scale: scale) }
         if session.hasEndedProcess { OutlinedTag(text: Copy.processEnded, scale: scale) }
         if session.isStale { OutlinedTag(text: Copy.staleSession, color: Theme.Palette.staleNote, scale: scale) }
     }

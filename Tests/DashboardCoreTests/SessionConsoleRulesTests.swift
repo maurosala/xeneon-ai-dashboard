@@ -54,6 +54,30 @@ private func ended(_ snapshot: SessionSnapshot) -> SessionSnapshot {
     #expect(ids(groups.active) == ["wait-old", "wait-new", "ready", "work-new", "work-old"])
 }
 
+/// The "background task" tag: a Bash command still running while the session is not working, its process alive.
+@Test func backgroundCommandTagShowsOnlyWhileTheSessionIsNotWorking() {
+    func flagged(_ state: SessionState) -> SessionSnapshot {
+        var snapshot = session(.claude, "s", state)
+        snapshot.runsBackgroundCommand = true
+        return snapshot
+    }
+    #expect(flagged(.ready(since: at(0))).showsBackgroundCommand)
+    #expect(flagged(.waiting(.question, since: at(0))).showsBackgroundCommand)
+    #expect(flagged(.idle(since: at(0))).showsBackgroundCommand)
+    #expect(!flagged(.working(since: at(0))).showsBackgroundCommand)
+    #expect(!ended(flagged(.ready(since: at(0)))).showsBackgroundCommand)
+    #expect(!session(.claude, "s", .ready(since: at(0))).showsBackgroundCommand)
+}
+
+/// Views saved before the flag existed decode without it.
+@Test func snapshotSavedBeforeTheBackgroundFlagDecodes() throws {
+    let saved = try JSONEncoder().encode(session(.claude, "s", .idle(since: at(0))))
+    var object = try #require(try JSONSerialization.jsonObject(with: saved) as? [String: Any])
+    object.removeValue(forKey: "runsBackgroundCommand")
+    let decoded = try JSONDecoder().decode(SessionSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
+    #expect(!decoded.showsBackgroundCommand)
+}
+
 @Test func endedProcessesJoinTheInactiveGroupWhateverTheirState() {
     let gone = ended(session(.claude, "gone", .ready(since: at(1))))
     let groups = SessionGroups.make([gone, session(.claude, "ready", .ready(since: at(0)))], now: at(60))

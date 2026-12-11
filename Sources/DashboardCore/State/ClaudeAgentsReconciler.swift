@@ -71,7 +71,7 @@ public enum ClaudeAgentsReconciler {
             liveness: liveness(of: entry, previous: previous?.liveness, now: now),
             freshness: .fresh, name: entry.name, cwd: entry.cwd,
             waitObservedOnly: unchanged?.waitObservedOnly ?? (previous == nil && mapped.isWaiting),
-            pid: entry.pid
+            pid: entry.pid, runsBackgroundCommand: entry.hasBackgroundCommand ? true : nil
         )
     }
 
@@ -90,6 +90,7 @@ public enum ClaudeAgentsReconciler {
         var gone = refreshed(snapshot)
         gone.liveness = .noProcess(since: now)
         gone.waitObservedOnly = false
+        gone.runsBackgroundCommand = nil
         switch snapshot.state {
         case .idle, .failed: break
         default: gone.state = .idle(since: now)

@@ -42,6 +42,8 @@ public struct ClaudeAgentEntry: Equatable, Sendable {
     /// Identifier of a background session.
     public var id: String?
     public var waitingFor: ClaudeAgentWaitingFor?
+    /// Not in the JSON: a Bash tool command of the session still runs (`ClaudeBackgroundCommandProbe.annotate`).
+    public var hasBackgroundCommand = false
 
     public init(
         pid: Int32? = nil, cwd: String? = nil, kind: String? = nil, startedAt: Date? = nil, sessionId: String? = nil,
