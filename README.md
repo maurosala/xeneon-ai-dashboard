@@ -389,3 +389,7 @@ In each of the three modes (Edge, Standard, Floating):
 - Answer preview: left out for privacy. To read it you go to the session's app.
 - Event log ("Recent activity" and ticker): lives only in memory. At launch it is rebuilt from the last 512 KB of the hook log (`hook-events.jsonl`, plus the rotated file when needed), skipping unreadable lines. The rebuild starts from scratch, so for a session started before that slice it may add a first row (for example "Working") that would not have appeared live.
 - Sessions that come only from `claude agents` have no history after a restart: the log restarts from the first observed change. For sessions also known to the hooks, only the process end is recorded from `claude agents`; an event seen only by `claude agents` may arrive late, by up to the read interval (2 s with the window visible, 15 s hidden).
+
+## License
+
+[MIT](LICENSE). The bundled fonts keep their own licences (see [Fonts and licences](#fonts-and-licences)).

@@ -389,3 +389,7 @@ In ciascuna delle tre modalita' (Edge, Standard, Floating):
 - Anteprima della risposta: esclusa per privacy. Per leggerla si va nell'app della sessione.
 - Registro degli eventi ("Recent activity" e ticker): sta solo in memoria. All'avvio viene ricostruito dagli ultimi 512 KB del log degli hook (`hook-events.jsonl`, piu' il file ruotato se serve), saltando le righe illeggibili. La ricostruzione parte da zero, quindi per una sessione iniziata prima di quella porzione puo' aggiungere una prima riga (per esempio "Working") che dal vivo non sarebbe comparsa.
 - Le sessioni che arrivano solo da `claude agents` non hanno cronologia dopo un riavvio: il registro riparte dal primo cambio osservato. Per le sessioni note anche agli hook, da `claude agents` si registra solo la fine del processo; un evento visto solo da `claude agents` puo' arrivare in ritardo fino all'intervallo di lettura (2 s con la finestra visibile, 15 s nascosta).
+
+## Licenza
+
+[MIT](LICENSE). I font inclusi mantengono le proprie licenze (vedi [Font e licenze](#font-e-licenze)).
