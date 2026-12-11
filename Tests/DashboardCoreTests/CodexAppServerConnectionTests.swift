@@ -228,3 +228,10 @@ struct CodexBinaryLocatorTests {
         #expect(CodexBinaryLocator.locate(environment: [:], home: home, isExecutable: { _ in false }) == nil)
     }
 }
+
+/// The version sent with `initialize` is the repository's `VERSION`: a release bump must not leave it behind.
+@Test func clientVersionMatchesTheVersionFile() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let version = try String(contentsOf: root.appendingPathComponent("VERSION"), encoding: .utf8)
+    #expect(CodexAppServerKeys.clientVersion == version.trimmingCharacters(in: .whitespacesAndNewlines))
+}
