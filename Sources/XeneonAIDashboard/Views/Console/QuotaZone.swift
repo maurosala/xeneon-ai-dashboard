@@ -5,7 +5,7 @@ import DashboardCore
 /// provider has no card. In the wide and medium layouts the cards share a locked height (`QuotaColumnLayout`); when
 /// their minimums do not fit the column they scroll instead (`ZoneScroll`). `.horizontal` (single-column layout) keeps
 /// their natural heights and puts them side by side when they fit. A card tap filters the session list to its
-/// provider (`ProviderFilterChoice`).
+/// provider (`ProviderFilterChoice`). ⇄ at the right end of the heading switches every card's ring between 5H and 7D.
 struct QuotaZone: View {
     let input: QuotaZoneInput
     let scale: CGFloat
@@ -18,7 +18,14 @@ struct QuotaZone: View {
         // Room for the filtering card's glow, which reaches outside the card.
         let inset = Theme.SessionLine.selectionInset * scale
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
-            SectionLabel(Copy.quotaZoneTitle, scale: scale)
+            HStack(spacing: 0) {
+                SectionLabel(Copy.quotaZoneTitle, scale: scale)
+                if !input.state.quotaProviders.isEmpty {
+                    Spacer(minLength: Theme.Component.sectionTrailingGap * scale)
+                    let other = input.preferences.selectedLimit.other
+                    QuotaSwapButton(kind: other, scale: scale) { input.onSelectLimit(other) }
+                }
+            }
             if axis == .horizontal {
                 ViewThatFits(in: .horizontal) {
                     cards(HStackLayout(alignment: .top, spacing: spacing))
@@ -46,9 +53,9 @@ struct QuotaZone: View {
                 QuotaCard(
                     provider: provider, display: input.state.limits[provider],
                     integration: input.state.integrations[provider], burns: input.state.burn[provider],
-                    selected: input.preferences.limit(for: provider), now: input.now, scale: scale,
+                    selected: input.preferences.selectedLimit, now: input.now, scale: scale,
                     isFiltering: input.filter.current == provider, onToggleFilter: { input.filter.toggle(provider) }
-                ) { kind in input.onSelectLimit(kind, provider) }
+                )
             }
         }
     }

@@ -42,7 +42,7 @@ extension PreviewData {
     static let sessionTokensToday: [SessionSnapshot.ID: Int] = [workingID: 182_400, readyID: 640_000]
     /// The snapshots show Standard; their controls do nothing.
     static let actions = ConsoleActions(
-        showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.window)
+        showStatistics: {}, showSettings: { _ in }, selectLimit: { _ in }, windowMode: .fixed(.window)
     )
 
     private static func makeSessions(freshness claudeFreshness: SessionFreshness) -> [SessionSnapshot] {

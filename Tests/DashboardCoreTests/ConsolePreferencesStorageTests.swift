@@ -7,8 +7,8 @@ import Testing
         let storage = ConsolePreferencesStorage(defaults: defaults)
         #expect(storage.load() == ConsolePreferences())
         #expect(storage.load().visibleProviders == Set(Provider.allCases))
-        #expect(storage.load().limit(for: .claude) == .fiveHour)
-        let saved = ConsolePreferences(visibleProviders: [.claude, .antigravity], selectedLimit: [.codex: .weekly])
+        #expect(storage.load().selectedLimit == .fiveHour)
+        let saved = ConsolePreferences(visibleProviders: [.claude, .antigravity], selectedLimit: .weekly)
         storage.save(saved)
         #expect(ConsolePreferencesStorage(defaults: defaults).load() == saved)
         storage.save(ConsolePreferences(visibleProviders: []))
@@ -19,10 +19,23 @@ import Testing
 @Test func unknownStoredValuesAreIgnored() throws {
     try withDefaultsSuite { defaults in
         defaults.set(["claude", "mistral"], forKey: ConsolePreferencesKeys.visibleProviders)
-        defaults.set(["codex": "weekly", "mistral": "weekly", "claude": "monthly"], forKey: ConsolePreferencesKeys.selectedLimit)
+        defaults.set("monthly", forKey: ConsolePreferencesKeys.selectedLimit)
         let loaded = ConsolePreferencesStorage(defaults: defaults).load()
         #expect(loaded.visibleProviders == [.claude])
-        #expect(loaded.selectedLimit == [.codex: .weekly])
+        #expect(loaded.selectedLimit == .fiveHour)
+    }
+}
+
+/// One window for every card: the ⇄ on the ACCOUNT QUOTA line switches them all. The per-provider choice saved
+/// before (a dictionary under the same key) reads as the default.
+@Test func quotaWindowIsOneChoiceForAllCards() throws {
+    try withDefaultsSuite { defaults in
+        defaults.set(["codex": "weekly"], forKey: ConsolePreferencesKeys.selectedLimit)
+        let storage = ConsolePreferencesStorage(defaults: defaults)
+        #expect(storage.load().selectedLimit == .fiveHour)
+        storage.save(ConsolePreferences(selectedLimit: .weekly))
+        #expect(defaults.string(forKey: ConsolePreferencesKeys.selectedLimit) == "weekly")
+        #expect(ConsolePreferencesStorage(defaults: defaults).load().selectedLimit == .weekly)
     }
 }
 

@@ -64,8 +64,6 @@ extension Theme {
         static let headerGap: CGFloat = 10.4
         /// The name's line ↔ the tags dropped under it.
         static let headerLineGap: CGFloat = 2
-        /// The reading time ↔ ⟳ ↔ ⇄.
-        static let stampGap: CGFloat = 5.2
         static let nameFont: CGFloat = 19.5
         static let nameTracking: CGFloat = 0.025
         /// Labels, times, resets, the other window and the group rows.
@@ -116,7 +114,7 @@ extension Theme {
         static let segmentRadius: CGFloat = 3.9
         static let segmentTrackOpacity = 0.6
 
-        /// ⇄'s tap area reaches this far past the symbol on every side (the Edge is a touch screen), layout unchanged.
+        /// The ⇄ of the ACCOUNT QUOTA heading: its tap area reaches this far past the symbol on every side (the Edge is a touch screen), layout unchanged.
         static let swapTouchInset: CGFloat = 12
         static let tagPaddingH: CGFloat = 10.4
         static let tagPaddingV: CGFloat = 3.9

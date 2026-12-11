@@ -131,10 +131,8 @@ enum Theme {
         static let warning = "exclamationmark.triangle"
         static let settings = "gearshape"
         static let statistics = "chart.bar"
-        /// ⇄ at a quota card's top right: tapping it swaps the windows.
+        /// ⇄ at the right end of the ACCOUNT QUOTA heading: tapping it swaps every card's windows.
         static let swapWindow = "arrow.left.arrow.right"
-        /// ⟳ after the time of a quota card's reading.
-        static let readingTime = "arrow.triangle.2.circlepath"
         /// "‹ Sessions" (single-column detail) and ✕ (the detail panel over the sessions).
         static let back = "chevron.left"
         static let close = "xmark"

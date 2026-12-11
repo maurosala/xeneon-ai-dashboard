@@ -2,8 +2,8 @@ import SwiftUI
 import DashboardCore
 
 /// A card's header line: a dot and the provider name in its colour, then the card's tags; at the right, the time of
-/// the reading ("14:47", "YESTERDAY 23:40") with ⟳, and ⇄. When the tags do not fit they drop under the name; the
-/// time and ⇄ stay on the name's line, and the name never truncates.
+/// the reading ("14:47", "YESTERDAY 23:40"). When the tags do not fit they drop under the name; the time stays on the
+/// name's line, and the name never truncates.
 struct QuotaCardHeader: View {
     let provider: Provider
     var isDivergent = false
@@ -11,8 +11,6 @@ struct QuotaCardHeader: View {
     var groupName: String?
     /// `QuotaText.stamp`; nil shows nothing (no reading: the card's status line says so).
     var stamp: String?
-    /// Only on a card showing a readout with two windows.
-    var swap: QuotaSwapButton?
     let scale: CGFloat
 
     var body: some View {
@@ -65,39 +63,11 @@ struct QuotaCardHeader: View {
     @ViewBuilder
     private var trailing: some View {
         if let stamp {
-            HStack(spacing: Theme.Quota.stampGap * scale) {
-                Text(stamp)
-                    .textCase(.uppercase)
-                Image(systemName: Theme.Symbol.readingTime)
-                    .accessibilityHidden(true)
-            }
-            .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
-            .fixedSize()
-        }
-        if let swap { swap }
-    }
-}
-
-/// ⇄: shows the other window in the ring (saved in `ConsolePreferences.selectedLimit`). Its own button, so a tap on
-/// it never reaches the card's tap (the provider filter): SwiftUI gives the child's gesture priority over the
-/// parent's. The tap area reaches past the symbol (`Theme.Quota.swapTouchInset`) without changing the layout.
-struct QuotaSwapButton: View {
-    /// The window it shows, read as its label ("7d").
-    let kind: LimitWindowKind
-    let scale: CGFloat
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: Theme.Symbol.swapWindow)
+            Text(stamp)
+                .textCase(.uppercase)
                 .consoleMono(Theme.Quota.metaFont, tracking: Theme.Quota.metaTracking, scale: scale)
-                .padding(Theme.Quota.swapTouchInset * scale)
-                .contentShape(Rectangle())
+                .fixedSize()
         }
-        .buttonStyle(.plain)
-        .padding(-Theme.Quota.swapTouchInset * scale)
-        .accessibilityLabel(Copy.windowLabel(kind))
-        .accessibilityHint(Copy.switchWindowHint)
     }
 }
 

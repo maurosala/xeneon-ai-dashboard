@@ -24,8 +24,8 @@ struct ConsoleActions {
     let showStatistics: @MainActor () -> Void
     /// ⚙ and "Open Settings": `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
     let showSettings: @MainActor (_ open: () -> Void) -> Void
-    /// A quota card's ⇄: the other window becomes the card's ring (saved in `ConsolePreferences`).
-    let selectLimit: @MainActor (LimitWindowKind, Provider) -> Void
+    /// The ⇄ of the ACCOUNT QUOTA line: the other window becomes every card's ring (saved in `ConsolePreferences`).
+    let selectLimit: @MainActor (LimitWindowKind) -> Void
     let windowMode: WindowModeChoice
     /// The detail shows that session, pinned (`SessionSnapshot.id`): set once by `AppController`. An Activity Stream
     /// row tap calls it as it is, so a second tap keeps the session there.
@@ -41,7 +41,7 @@ struct ConsoleActions {
     var pin: @MainActor (String) -> Void { pinToggle ?? pinSession }
 
     static let inert = ConsoleActions(
-        showStatistics: {}, showSettings: { _ in }, selectLimit: { _, _ in }, windowMode: .fixed(.edge)
+        showStatistics: {}, showSettings: { _ in }, selectLimit: { _ in }, windowMode: .fixed(.edge)
     )
 
     /// STATISTICS as a toggle: while the statistics are on screen (`isActive`), a second press goes back to following
@@ -125,14 +125,14 @@ struct ProviderFilterChoice {
     let toggle: @MainActor (Provider) -> Void
 }
 
-/// What the quota zone shows: the projected state's cards, the window each one shows, what ⇄ does and the provider
-/// filter a card tap sets.
+/// What the quota zone shows: the projected state's cards, the window they show, what the ⇄ of its heading does
+/// and the provider filter a card tap sets.
 struct QuotaZoneInput {
     /// Projected (`VisibleProjection`): one card per `quotaProviders`.
     let state: DashboardState
     let preferences: ConsolePreferences
     let now: Date
-    let onSelectLimit: @MainActor (LimitWindowKind, Provider) -> Void
+    let onSelectLimit: @MainActor (LimitWindowKind) -> Void
     let filter: ProviderFilterChoice
 }
 

@@ -140,7 +140,7 @@ final class AppController {
         var actions = ConsoleActions(
             showStatistics: { [weak self] in self?.viewModel.showStatistics() },
             showSettings: { [weak self] open in self?.showSettings(open: open) },
-            selectLimit: { [weak self] kind, provider in self?.preferences.selectLimit(kind, for: provider) },
+            selectLimit: { [weak self] kind in self?.preferences.selectLimit(kind) },
             windowMode: windowModeChoice
         )
         actions.pinSession = { [weak self] id in self?.viewModel.pin(id) }

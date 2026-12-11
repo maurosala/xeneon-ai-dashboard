@@ -1,9 +1,9 @@
-/// Which quota window a provider card shows.
+/// Which quota window the quota cards show in their ring.
 public enum LimitWindowKind: String, CaseIterable, Sendable {
     case fiveHour
     case weekly
 
-    /// The window a card shows in its secondary row; its ⇄ selects it.
+    /// The window the cards show in their secondary row; the ⇄ of the ACCOUNT QUOTA line selects it.
     public var other: LimitWindowKind {
         switch self {
         case .fiveHour: .weekly
@@ -12,13 +12,14 @@ public enum LimitWindowKind: String, CaseIterable, Sendable {
     }
 }
 
-/// What the user chose for the console: which providers are shown, which quota window each card shows and whether
+/// What the user chose for the console: which providers are shown, which quota window the cards show and whether
 /// the detail supervises automatically. Hiding a provider only filters the display (`VisibleProjection`); collection
 /// keeps running.
 public struct ConsolePreferences: Equatable, Sendable {
     public var visibleProviders: Set<Provider>
-    /// A provider without an entry shows `ConsolePreferences.defaultLimit`.
-    public var selectedLimit: [Provider: LimitWindowKind]
+    /// The window every card shows in its ring; a card with a reading for the other one only shows that one
+    /// (`QuotaWindowChoice`).
+    public var selectedLimit: LimitWindowKind
     /// "Follow the most urgent session automatically": on, the detail starts in AUTO; off, it starts on the overview
     /// and AUTO never turns on by itself (`DetailSelection`).
     public var supervisionEnabled: Bool
@@ -28,15 +29,11 @@ public struct ConsolePreferences: Equatable, Sendable {
 
     public init(
         visibleProviders: Set<Provider> = Set(Provider.allCases),
-        selectedLimit: [Provider: LimitWindowKind] = [:],
+        selectedLimit: LimitWindowKind = defaultLimit,
         supervisionEnabled: Bool = defaultSupervisionEnabled
     ) {
         self.visibleProviders = visibleProviders
         self.selectedLimit = selectedLimit
         self.supervisionEnabled = supervisionEnabled
-    }
-
-    public func limit(for provider: Provider) -> LimitWindowKind {
-        selectedLimit[provider] ?? Self.defaultLimit
     }
 }

@@ -42,8 +42,8 @@ extension Copy {
     static let divergentSources = "sources disagree"
     /// Status line of a provider with no reading at all.
     static let noReading = "no reading"
-    /// Accessibility hint of a card's ⇄ button (its label is the other window's, "7d").
-    static let switchWindowHint = "Shows this window in the ring"
+    /// Accessibility hint of the ⇄ of the ACCOUNT QUOTA heading (its label is the other window's, "7d").
+    static let switchWindowHint = "Shows this window in every card's ring"
     /// Accessibility hint of a card while its provider filters the session list.
     static let showAllSessionsHint = "Shows all sessions"
     /// Accessibility hint of a card: tapping it filters the session list to its provider.

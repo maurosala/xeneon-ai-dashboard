@@ -1,7 +1,7 @@
 import SwiftUI
 import DashboardCore
 
-/// One provider's quota card, top to bottom: the header (dot and name, the time of the reading with ⟳, and ⇄); the
+/// One provider's quota card, top to bottom: the header (dot and name, the time of the reading); the
 /// ring's window (`QuotaRingSection`: ring, remaining share, reset, burn box), the selected one or the other when
 /// only that one has a reading (`QuotaWindowChoice`); a divider, then the other window as a row and the model groups
 /// after the primary one (`QuotaGroupRows`). Given more height than it needs, the rows spread out. A provider whose
@@ -11,7 +11,6 @@ import DashboardCore
 ///
 /// The whole card is a button: a tap filters the session list to its provider, or clears the filter when it is
 /// already on (`SessionProviderFilter`); the filtering card is the bright "followed" card in the provider colour.
-/// ⇄ keeps its own tap.
 struct QuotaCard: View {
     let provider: Provider
     let display: ProviderLimitDisplay?
@@ -23,10 +22,8 @@ struct QuotaCard: View {
     let scale: CGFloat
     /// The session list shows only this provider.
     let isFiltering: Bool
-    /// A tap anywhere on the card but ⇄.
+    /// A tap anywhere on the card.
     let onToggleFilter: () -> Void
-    /// The window to show in the ring (⇄), saved as the preference. A fallback never calls it.
-    let onSelect: (LimitWindowKind) -> Void
 
     @Environment(\.increaseContrast) private var increaseContrast
 
@@ -48,7 +45,7 @@ struct QuotaCard: View {
         .padding(.vertical, Theme.Quota.paddingV * scale)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .consoleCard(isFiltering ? .followed(color) : .neutral, scale: scale)
-        // The padding and the gaps are the card's too; ⇄, a child button, keeps its taps.
+        // The padding and the gaps are the card's too.
         .contentShape(Rectangle())
         .onTapGesture(perform: onToggleFilter)
         .accessibilityElement(children: .contain)
@@ -63,7 +60,7 @@ struct QuotaCard: View {
     private func readout(_ display: ProviderLimitDisplay) -> some View {
         let shown = QuotaWindowChoice.shown(selected: selected, display: display)
         let window = display.window(shown)
-        header(display, swapTo: shown.other)
+        header(display)
         Spacer(minLength: Theme.Quota.rowGap * scale)
         QuotaRingSection(
             provider: provider, window: window, kind: shown,
@@ -95,11 +92,10 @@ struct QuotaCard: View {
         QuotaCardStatus.showsReadout(integration: integration, hasReading: display?.hasReading ?? false)
     }
 
-    private func header(_ display: ProviderLimitDisplay, swapTo other: LimitWindowKind) -> QuotaCardHeader {
+    private func header(_ display: ProviderLimitDisplay) -> QuotaCardHeader {
         QuotaCardHeader(
             provider: provider, isDivergent: display.isDivergent, groupName: display.primaryGroupName,
-            stamp: QuotaText.stamp(display, now: now),
-            swap: QuotaSwapButton(kind: other, scale: scale) { onSelect(other) }, scale: scale
+            stamp: QuotaText.stamp(display, now: now), scale: scale
         )
     }
 
