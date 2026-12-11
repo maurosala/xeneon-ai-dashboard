@@ -1,6 +1,8 @@
+<p align="center"><img src="resources/AppIcon.png" width="180" alt="Xeneon AI Dashboard icon"></p>
+
 # Xeneon AI Dashboard
 
-🇬🇧 [Read this README in English](README.md)
+<p align="center"><a href="README.md">English</a> | <b>Italiano</b></p>
 
 App nativa per macOS che mostra, su un Corsair Xeneon Edge (o in una finestra su qualsiasi schermo), la console degli agenti di questo Mac: quote residue degli abbonamenti, sessioni che aspettano te o sono al lavoro, dettaglio della richiesta piu' urgente e token degli ultimi 14 giorni.
 
@@ -83,7 +85,7 @@ scripts/build-app.sh
 
 Crea `dist/XeneonAIDashboard.app` (firma ad-hoc, cartella ignorata da git). La versione si cambia nel file `VERSION`.
 
-L'icona (`resources/AppIcon.icns`) è disegnata in codice da `scripts/generate-icon.swift`; per rigenerarla dopo una modifica: `scripts/make-icon.sh`.
+L'icona è disegnata in Illustrator: il sorgente è `resources/AppIcon.svg` (e `resources/AppIcon.ai`). Dopo una modifica, `scripts/export-icon.sh` esporta da Illustrator il master 1024 px `resources/AppIcon.png` e `scripts/make-icon.sh` ne ricava `resources/AppIcon.icns`.
 
 ## Installare con Homebrew
 
@@ -98,9 +100,18 @@ Il cask scarica l'app gia' compilata dall'ultima release, la mette in `/Applicat
 
 `xeneon-ai-dashboard-hook setup` collega la dashboard a Claude Code, a Codex e ad Antigravity: mostra le modifiche a `~/.claude/settings.json`, `~/.codex/hooks.json` e `~/.gemini/config/hooks.json` e chiede conferma prima di scriverle (vedi [Configurare gli agenti](#configurare-gli-agenti)); poi apri Codex ed esegui `/hooks` per approvare i suoi hook. Il cask non tocca questi file da solo. Il percorso scritto e' quello dentro l'app, che resta lo stesso dopo ogni `brew upgrade`. `xeneon-ai-dashboard-hook install` / `uninstall` funzionano ancora, ma solo per Claude Code e senza mostrare il diff.
 
-Aggiornare: `brew upgrade --cask xeneon-ai-dashboard` (chiude l'app, la sostituisce e la riavvia).
+### Aggiornare con Homebrew
 
-Disinstallare: **prima** `xeneon-ai-dashboard-hook teardown`, poi `brew uninstall --cask xeneon-ai-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code, Codex e Antigravity continuano a funzionare: gli hook non fanno nulla (quelli di Antigravity rispondono solo `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi), ma la status line resta vuota invece di tornare alla tua.
+```sh
+brew update
+brew upgrade --cask xeneon-ai-dashboard
+```
+
+`brew update` scarica il tap, dove ogni rilascio aggiorna il cask; `brew outdated --cask` dice se c'e' una versione nuova. `brew upgrade` chiude l'app, la sostituisce in `/Applications` e la riavvia tramite il LaunchAgent. Non serve rilanciare `xeneon-ai-dashboard-hook setup`: gli hook puntano dentro l'app, un percorso che resta lo stesso tra un aggiornamento e l'altro. Impostazioni, storico e log restano dove sono.
+
+### Disinstallare con Homebrew
+
+**Prima** `xeneon-ai-dashboard-hook teardown`, poi `brew uninstall --cask xeneon-ai-dashboard`. Con `--zap` cancella anche storico e log. Se salti il teardown Claude Code, Codex e Antigravity continuano a funzionare: gli hook non fanno nulla (quelli di Antigravity rispondono solo `{"decision":"allow"}` a `PreToolUse` e `{}` agli altri eventi), ma la status line resta vuota invece di tornare alla tua.
 
 Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.xeneon-ai-dashboard`) e si contenderebbero l'avvio.
 
