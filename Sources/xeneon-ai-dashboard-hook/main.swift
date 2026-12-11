@@ -5,7 +5,7 @@ import Foundation
 // never write anything to stdout but the relayed status line or the hook response: a broken dashboard must not
 // break the agent. `hook` ends by `AppConstants.hookRelayDeadline` whatever happens. Nothing written to stderr ever
 // includes stdin or request text. `install` / `uninstall` and `setup` / `teardown` are run by hand or by the install
-// scripts.
+// scripts. `quota` prints the remaining quota for agents and scripts (`QuotaCommand`).
 
 signal(SIGPIPE, SIG_IGN)
 
@@ -126,6 +126,14 @@ case SetupCopy.setupSubcommand:
 
 case SetupCopy.teardownSubcommand:
     exit(runSetupCommand(teardown: true))
+
+case QuotaCommandCopy.subcommand:
+    let result = QuotaCommand.run(
+        arguments: Array(arguments.dropFirst()), databaseURL: paths.database, now: Date(), timeZone: .current
+    )
+    try? FileHandle.standardOutput.write(contentsOf: result.stdout)
+    if !result.stderr.isEmpty { try? FileHandle.standardError.write(contentsOf: Data(result.stderr.utf8)) }
+    exit(result.exitCode)
 
 default:
     warn(usage)
