@@ -115,6 +115,33 @@ brew upgrade --cask xeneon-ai-dashboard
 
 Keep a single copy: an install made with `scripts/install.sh` (app in `~/Applications`) must be removed with `scripts/uninstall.sh` before installing with Homebrew (app in `/Applications`), and a Homebrew install must be removed as above before using `scripts/install.sh`. Both use the same LaunchAgent (`com.maurosala.xeneon-ai-dashboard`) and would fight over the launch.
 
+## Asking for the remaining quota
+
+Any agent or script can ask how much of each provider's quota is left:
+
+```sh
+xeneon-ai-dashboard-hook quota
+xeneon-ai-dashboard-hook quota --json
+xeneon-ai-dashboard-hook quota --provider codex --json
+```
+
+```text
+claude  (anthropicAPI, read 2 min ago)
+  5h  87% left  resets 18:29
+  7d  66% left  resets Wed 00:59
+antigravity  (antigravityCLI, read 29 s ago)
+  5h  100% left  resets 19:27
+  7d  81.6% left  resets Thu 10:27
+  Gemini Models          5h 100% left · 7d 81.6% left
+  Claude and GPT models  5h 100% left (not used yet) · 7d 100% left (not used yet)
+```
+
+With `--json` each provider has `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` and `groups` (Antigravity's model groups); each window has a `status` and, when it has them, `remainingPercent`, `usedPercent` and `resetsAt` (ISO 8601, UTC). `status` is `official` (fresh reading), `estimated` (older than 30 minutes, shown with "~"), `notYetUsed` (all of it left), `resetSinceObserved` (the window has reset since the reading) or `unavailable`.
+
+The numbers are the quota cards' own: the command reads the dashboard's database (read-only, no network, no `codex` or `agy` launched), so they are as fresh as the running dashboard, which updates about every minute; `ageSeconds` tells how old they are. Exit codes: `0` with output, `1` when there is no reading yet (stdout empty, message on stderr), `2` for bad arguments.
+
+Homebrew puts the command on the PATH. After `scripts/install.sh` it is inside the app: `~/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook`.
+
 ## Installing from source
 
 ```sh

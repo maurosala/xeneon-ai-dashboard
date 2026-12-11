@@ -115,6 +115,33 @@ brew upgrade --cask xeneon-ai-dashboard
 
 Tieni una copia sola: un'installazione fatta con `scripts/install.sh` (app in `~/Applications`) va rimossa con `scripts/uninstall.sh` prima di installare con Homebrew (app in `/Applications`), e una fatta con Homebrew va rimossa come sopra prima di usare `scripts/install.sh`. Le due usano lo stesso LaunchAgent (`com.maurosala.xeneon-ai-dashboard`) e si contenderebbero l'avvio.
 
+## Chiedere la quota residua
+
+Qualsiasi agente o script puo' chiedere quanto resta della quota di ogni provider:
+
+```sh
+xeneon-ai-dashboard-hook quota
+xeneon-ai-dashboard-hook quota --json
+xeneon-ai-dashboard-hook quota --provider codex --json
+```
+
+```text
+claude  (anthropicAPI, read 2 min ago)
+  5h  87% left  resets 18:29
+  7d  66% left  resets Wed 00:59
+antigravity  (antigravityCLI, read 29 s ago)
+  5h  100% left  resets 19:27
+  7d  81.6% left  resets Thu 10:27
+  Gemini Models          5h 100% left · 7d 81.6% left
+  Claude and GPT models  5h 100% left (not used yet) · 7d 100% left (not used yet)
+```
+
+Con `--json` ogni provider ha `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` e `groups` (i gruppi di modelli di Antigravity); ogni finestra ha uno `status` e, quando li ha, `remainingPercent`, `usedPercent` e `resetsAt` (ISO 8601, UTC). `status` vale `official` (lettura recente), `estimated` (piu' vecchia di 30 minuti, mostrata con "~"), `notYetUsed` (tutta disponibile), `resetSinceObserved` (la finestra si e' azzerata dopo la lettura) o `unavailable`.
+
+I numeri sono quelli delle schede delle quote: il comando legge il database della dashboard (in sola lettura, senza rete, senza avviare `codex` o `agy`), quindi sono aggiornati quanto la dashboard in esecuzione, che legge circa ogni minuto; `ageSeconds` dice quanto sono vecchi. Codici di uscita: `0` con risultato, `1` se non c'e' ancora nessuna lettura (stdout vuoto, messaggio su stderr), `2` per argomenti sbagliati.
+
+Con Homebrew il comando e' nel PATH. Dopo `scripts/install.sh` sta dentro l'app: `~/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook`.
+
 ## Installare dal sorgente
 
 ```sh
