@@ -29,7 +29,7 @@ enum CodexAppServerKeys {
     static let clientName = "xeneon_ai_dashboard"
     static let clientTitle = "Xeneon AI Dashboard"
     /// Keep in step with the repository's `VERSION` file.
-    static let clientVersion = "1.0.1"
+    static let clientVersion = "1.0.2"
     static let clientInfo = "clientInfo"
     static let clientInfoName = "name"
     static let clientInfoTitle = "title"
