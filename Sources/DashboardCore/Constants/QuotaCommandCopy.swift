@@ -29,7 +29,9 @@ public enum QuotaCommandCopy {
     static let secondsUnit = "s"
     static let minutesUnit = "min"
     static let hoursUnit = "h"
-    /// Reset time on the report's day, and on any other day.
+    /// Reset time on the report's day, on another day of the coming week, and six days away or more (with the date:
+    /// the weekday alone would read as this week's).
     static let sameDayTimeFormat = "HH:mm"
     static let otherDayTimeFormat = "EEE HH:mm"
+    static let distantDayTimeFormat = "EEE d MMM HH:mm"
 }

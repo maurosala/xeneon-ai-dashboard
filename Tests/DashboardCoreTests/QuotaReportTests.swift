@@ -153,6 +153,16 @@ struct QuotaReportTests {
         """)
     }
 
+    /// A reset six days or more away carries its date: "Wed 09:00" would read as today's (a weekly window that has
+    /// just started resets on the same weekday next week).
+    @Test func textGivesTheDateOfAResetAWeekAway() {
+        let nextWeek = Self.now.addingTimeInterval(7 * 86400 - 3600) // Wed 2026-12-16 00:33, the weekday of now
+        let codex = reading(fiveHour: window(44), weekly: window(1, resetsAt: nextWeek, minutes: 10080))
+        let report = QuotaReportBuilder.report(readings: [.codex: [codex]], now: Self.now)
+        let text = QuotaReportFormatter.text(report, now: Self.now, timeZone: TimeZone(identifier: "UTC")!)
+        #expect(text.contains("7d  99% left  resets Wed 16 Dec 00:33"))
+    }
+
     @Test func textMarksEachStatus() {
         let elapsed = Self.now.addingTimeInterval(-60)
         let stale = reading(fiveHour: window(44), weekly: window(90, resetsAt: elapsed), ageSeconds: 2 * 3600)

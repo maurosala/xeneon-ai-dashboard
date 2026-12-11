@@ -5,6 +5,8 @@ public enum QuotaReportFormatter {
     private typealias Copy = QuotaCommandCopy
     private static let secondsPerMinute = 60
     private static let secondsPerHour = 3600
+    /// From this many days ahead a reset time carries its date.
+    private static let distantDays = 6
 
     /// Sorted keys, ISO 8601 dates in UTC; a `nil` value is left out.
     public static func json(_ report: QuotaReport) throws -> Data {
@@ -73,7 +75,13 @@ public enum QuotaReportFormatter {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: AppConstants.timestampLocaleIdentifier)
         formatter.timeZone = timeZone
-        formatter.dateFormat = calendar.isDate(date, inSameDayAs: now) ? Copy.sameDayTimeFormat : Copy.otherDayTimeFormat
+        formatter.dateFormat = timeFormat(date, now: now, calendar: calendar)
         return formatter.string(from: date)
+    }
+
+    private static func timeFormat(_ date: Date, now: Date, calendar: Calendar) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return Copy.sameDayTimeFormat }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: date)).day ?? 0
+        return days >= distantDays ? Copy.distantDayTimeFormat : Copy.otherDayTimeFormat
     }
 }
