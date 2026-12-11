@@ -57,4 +57,20 @@ struct AnthropicUsageParserTests {
     @Test func missingResetsAtRejectsThatWindow() {
         #expect(parse(#"{"five_hour":{"utilization":3}}"#) == nil)
     }
+
+    /// Until the first message of a window the endpoint sends it with `resets_at` null: a window not yet started,
+    /// all of it left (the card shows 100% and the 5H view stays reachable).
+    @Test func nullResetsAtIsAWindowNotYetUsed() throws {
+        let json = #"{"five_hour":{"utilization":0.0,"resets_at":null},"seven_day":{"utilization":27.0,"resets_at":"2026-12-15T23:59:59.865406+00:00"}}"#
+        let fiveHour = try #require(parse(json)?.fiveHour)
+        #expect(fiveHour.isNotYetUsed)
+        #expect(fiveHour.usedPercent == 0)
+        #expect(fiveHour.windowMinutes == 300)
+        let display = DashboardStateBuilder.display(for: fiveHour, observedAt: observedAt, recentEffectiveTokens: 0, now: observedAt)
+        #expect(display.remainingPercent == 100)
+    }
+
+    @Test func malformedResetsAtRejectsThatWindow() {
+        #expect(parse(#"{"five_hour":{"utilization":3,"resets_at":"soon"}}"#) == nil)
+    }
 }

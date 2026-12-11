@@ -1,7 +1,8 @@
 import Foundation
 
 /// Parses the Anthropic usage endpoint response (`five_hour` / `seven_day`, each with `utilization` 0-100 and ISO 8601
-/// `resets_at`). Other fields are ignored; a missing, null or malformed window is nil.
+/// `resets_at`). Other fields are ignored; a missing, null or malformed window is nil. A window with `resets_at` null
+/// has not started (no message since the last one ended): it is read as not yet used.
 /// Never throws: nil when no window could be read.
 public enum AnthropicUsageParser {
     private typealias K = AnthropicUsageKeys
@@ -15,10 +16,9 @@ public enum AnthropicUsageParser {
     }
 
     private static func window(_ value: Any?, minutes: Int) -> LimitWindow? {
-        guard let raw = value as? [String: Any],
-              let used = number(raw[K.utilization]),
-              let resetsAt = (raw[K.resetsAt] as? String).flatMap(TimestampParser.parse)
-        else { return nil }
+        guard let raw = value as? [String: Any], let used = number(raw[K.utilization]) else { return nil }
+        if raw[K.resetsAt] is NSNull { return .notYetUsed(usedPercent: used, windowMinutes: minutes) }
+        guard let resetsAt = (raw[K.resetsAt] as? String).flatMap(TimestampParser.parse) else { return nil }
         return LimitWindow(usedPercent: used, windowMinutes: minutes, resetsAt: resetsAt)
     }
 

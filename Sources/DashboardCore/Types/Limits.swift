@@ -14,6 +14,11 @@ public struct LimitWindow: Codable, Equatable, Sendable {
     /// The window has not started: its reset is at or before the Unix epoch, or anyway before 2000 (no stored field,
     /// so saved readings decode as before).
     public var isNotYetUsed: Bool { resetsAt < AppConstants.notYetUsedResetCutoff }
+
+    /// A window that has not started, for a source that says so without a reset: its reset is the Unix epoch.
+    static func notYetUsed(usedPercent: Double, windowMinutes: Int) -> LimitWindow {
+        LimitWindow(usedPercent: usedPercent, windowMinutes: windowMinutes, resetsAt: Date(timeIntervalSince1970: 0))
+    }
 }
 
 /// Where a quota reading came from. Readings of different sources are stored and shown apart, never merged.
