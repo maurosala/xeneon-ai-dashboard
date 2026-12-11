@@ -26,7 +26,9 @@ struct SessionsZone: View {
         VStack(alignment: .leading, spacing: Theme.Size.labelGap * scale) {
             HStack(spacing: Theme.SessionLine.itemGap * scale) {
                 SectionLabel(title: Copy.sessionsZoneTitle, counts: zones.hasNoProviders ? [] : headerCounts, scale: scale)
-                if let provider = zones.filter.current { filterTag(provider) }
+                // The tag is taller than the heading: it overflows the line, centred on it, instead of pushing the
+                // list down while the filter is on.
+                if let provider = zones.filter.current { filterTag(provider).fixedSize().frame(height: 0) }
             }
             ZoneScroll {
                 VStack(alignment: .leading, spacing: Theme.SessionLine.rowSpacing * scale) {
