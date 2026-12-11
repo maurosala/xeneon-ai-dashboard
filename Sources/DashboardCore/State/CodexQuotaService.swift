@@ -17,7 +17,10 @@ import Foundation
 /// - `suspend()` waits for the queued work; `shutDown()` (quitting) does not: it closes the server at once, bounded
 ///   by the connection's close sequence, and nothing is applied or started after it.
 /// - Failures: a broken exchange (launch, handshake, exit, timeout, unreadable line) drops the connection, so the next
-///   read starts a new server; an RPC error or an undecodable result keeps it. A server that exited while idle is
+///   read starts a new server. So does any other failed read (an RPC error or an undecodable result of `account/read`
+///   or `account/rateLimits/read`): a server keeps the sign-in it started with, and after a new `codex login` it fails
+///   with 401 ("invalidated oauth token") for as long as it runs, while a new one reads the current token. The backoff
+///   bounds the restarts. An RPC error on `thread/read` keeps the connection. A server that exited while idle is
 ///   dropped when the next read begins, so that read starts a new one instead of failing. `.unsupportedFormat` (an unsupported
 ///   version) only ever comes from decoding a request's result; the connection's own `.unsupportedFormat` (a bad line
 ///   anywhere on the stream fails the pending request) becomes `.unreadableStream`, transient.
@@ -147,6 +150,8 @@ public actor CodexQuotaService: ProviderQuotaService {
             guard let limits = reading.providerLimits(observedAt: now()) else { return .account(subscription) }
             return .limits(limits)
         } catch {
+            // A new server at the next read: the cure for a sign-in this one no longer has (see the type's doc).
+            await disconnect()
             return .failure(error)
         }
     }

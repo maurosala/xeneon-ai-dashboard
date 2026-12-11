@@ -15,7 +15,8 @@
 #   exitMidRequest exit with status 3 on the first request
 #   exitOnInit     exit with status 3 on `initialize`, before answering it (a server that fails on start)
 #   silent         never answer requests
-#   spawnChild     after the handshake start `sleep 30 &` and send `fake/pid` with this shell's pid (the group id)
+#   spawnChild     after the handshake start `sleep 30 &` and send `fake/pid` with this shell's pid (the group id);
+#                  answers the quota requests like ok, so the read succeeds and the server stays up
 #
 # The quota modes answer `account/read` and `account/rateLimits/read` with the committed fixtures next to this
 # script (their `result`, under the request's id); other requests get the `echo` answer.
@@ -29,6 +30,8 @@
 #   foreignRead    a ChatGPT account whose rate-limits result has only `rateLimits`, of another bucket
 #   badEnvelope    a ChatGPT account, but a rate-limits result of an unknown shape (no `rateLimits` member)
 #   garbage        a ChatGPT account, then a line that is not JSON instead of the rate-limits reply
+#   rpcError       a ChatGPT account, then a JSON-RPC error instead of the rate-limits result (what a server whose
+#                  sign-in token was invalidated by a later login answers, for as long as it runs)
 #   signIn         signed out at the first `account/read`, then `account/updated`; signed in (ChatGPT) afterwards
 #   nullWindows    a ChatGPT account whose `codex` bucket has both windows null
 #   otherWindows   like ok for the first rate-limits read; afterwards a 300 min window without `resetsAt` and a
@@ -104,6 +107,7 @@ on_limits_read() {
     case "$FAKE_MODE" in
         badEnvelope) send "{\"id\":$1,\"result\":{\"rateLimitsV3\":{}}}" ;;
         garbage) send 'not json' ;;
+        rpcError) send "{\"id\":$1,\"error\":{\"code\":-32603,\"message\":\"failed to fetch codex rate limits: 401 Unauthorized\"}}" ;;
         foreignRead) send "{\"id\":$1,\"result\":{\"rateLimits\":$foreign_bucket,\"rateLimitsByLimitId\":null}}" ;;
         nullWindows) send "{\"id\":$1,\"result\":{\"rateLimitsByLimitId\":{\"codex\":{\"limitId\":\"codex\",\"primary\":null,\"secondary\":null}}}}" ;;
         otherWindows)
@@ -130,7 +134,7 @@ on_limits_read() {
 
 is_quota_mode() {
     case "$FAKE_MODE" in
-        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|signIn|nullWindows|otherWindows|threads|threadsExit) return 0 ;;
+        ok|signedOut|apiKey|exitAfterInit|exitWhenIdle|sparseUpdate|foreignUpdate|foreignRead|badEnvelope|garbage|rpcError|signIn|nullWindows|otherWindows|threads|threadsExit|spawnChild) return 0 ;;
         *) return 1 ;;
     esac
 }

@@ -168,6 +168,11 @@ struct CodexQuotaServiceTests {
             #expect(harness.applied.count == 1)
             #expect(outcome.integrationStatus == .unsupportedVersion)
             #expect(await harness.service.failures == 1)
+
+            // A failed read is never retried on the same server (it may hold a stale sign-in).
+            await harness.service.readNow()
+            #expect(harness.opened.count == 2)
+            #expect(await harness.service.failures == 2)
         }
     }
 
@@ -235,6 +240,26 @@ struct CodexQuotaServiceTests {
 
     /// Ruling R5: a server that exited while idle is not reused. The next read starts a new one and succeeds: no
     /// failed read, no "dati datati" blip, no backoff step.
+    /// A rate-limits read answered with an RPC error fails, and the next read starts a new server: a server keeps the
+    /// sign-in it started with, so after a new `codex login` only a new one reads the valid token (seen live: 401
+    /// "invalidated oauth token" from the old server for as long as it ran).
+    @Test func rpcErrorOnAQuotaReadRestartsTheServer() async throws {
+        try await withHarness("rpcError") { harness in
+            await harness.service.readNow()
+            let outcome = try #require(harness.applied.first)
+            guard case .failure(.rpc) = outcome else {
+                Issue.record("expected an RPC error, got \(outcome)")
+                return
+            }
+            #expect(await harness.service.failures == 1)
+
+            await harness.service.readNow()
+            #expect(harness.opened.count == 2)
+            #expect(harness.receivedMethods.filter { $0 == "initialize" }.count == 2)
+            #expect(await harness.service.failures == 2)
+        }
+    }
+
     @Test func idleServerExitStartsANewServerAtTheNextRead() async throws {
         try await withHarness("exitWhenIdle") { harness in
             await harness.service.readNow()
