@@ -54,6 +54,8 @@ final class DashboardViewModel {
     @ObservationIgnored let requestHighlights = RequestHighlightLedger()
 
     @ObservationIgnored private var engine: DashboardEngine?
+    /// A refresh read the end of a Claude turn (the app asks the Anthropic limits again).
+    @ObservationIgnored var onClaudeTurnEnded: (() -> Void)?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var pendingScope: IngestionScope?
     @ObservationIgnored private var clockTask: Task<Void, Never>?
@@ -95,7 +97,7 @@ final class DashboardViewModel {
     private func runRefreshes() async {
         while let scope = pendingScope, let engine, !Task.isCancelled {
             pendingScope = nil
-            await engine.ingest(now: Date(), scope: scope)
+            if await engine.ingest(now: Date(), scope: scope) { onClaudeTurnEnded?() }
             await update { engine, now in try await engine.rebuild(now: now) }
             isImporting = false
         }

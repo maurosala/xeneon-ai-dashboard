@@ -65,6 +65,7 @@ final class AppController {
         viewModel.start(paths: paths, anthropicAPIEnabled: usagePoller.isEnabled)
         startRequestListener(paths)
         usagePoller.onEnabledChange = { [weak self] in self?.viewModel.setAnthropicAPIEnabled($0) }
+        viewModel.onClaudeTurnEnded = { [weak self] in self?.usagePoller.turnEnded() }
         startWatching(paths)
         usagePoller.start()
         setKeepsDisplaysAwake(true)

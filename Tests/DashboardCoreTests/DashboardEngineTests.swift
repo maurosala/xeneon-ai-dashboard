@@ -91,6 +91,24 @@ private func codexHookLine(_ event: String, at date: Date, extra: String = "") -
 }
 
 @Suite struct DashboardEngineTests {
+    /// A pass reports whether a Claude turn ended (`Stop`, `StopFailure`), so the Anthropic quota is asked again.
+    /// Codex turns and subagents do not count.
+    @Test func ingestReportsAClaudeTurnThatEnded() async throws {
+        let box = try EngineSandbox()
+        defer { box.cleanUp() }
+        let engine = try box.makeEngine()
+        try box.appendHookEvents([hookLine("UserPromptSubmit", session: "s1", at: now)])
+        #expect(await engine.ingest(now: now.addingTimeInterval(1)) == false)
+        try box.appendHookEvents([hookLine("Stop", session: "s1", at: now.addingTimeInterval(10))])
+        #expect(await engine.ingest(now: now.addingTimeInterval(11)) == true)
+        try box.appendHookEvents([codexHookLine("Stop", at: now.addingTimeInterval(20))])
+        #expect(await engine.ingest(now: now.addingTimeInterval(21)) == false)
+        try box.appendHookEvents([subagentHookLine("Stop", session: "s1", agent: "a1", at: now.addingTimeInterval(30))])
+        #expect(await engine.ingest(now: now.addingTimeInterval(31)) == false)
+        try box.appendHookEvents([hookLine("StopFailure", session: "s1", at: now.addingTimeInterval(40))])
+        #expect(await engine.ingest(now: now.addingTimeInterval(41)) == true)
+    }
+
     @Test func codexHookAndRolloutMergeIntoOneSession() async throws {
         let box = try EngineSandbox()
         defer { box.cleanUp() }

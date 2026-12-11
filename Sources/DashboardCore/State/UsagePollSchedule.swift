@@ -13,6 +13,9 @@ public struct UsagePollSchedule: Sendable {
 
     public var nextDelay: TimeInterval { delay }
 
+    /// Slower than normal after a failure or a 429: extra requests (a turn that ended) would defeat the backoff.
+    public var isBackingOff: Bool { delay > AppConstants.usagePollInterval }
+
     public func shouldRequest(credential: ClaudeCredential?, now: Date) -> Bool {
         guard let credential, credential.expiresAt > now else { return false }
         return credential.expiresAt != rejectedExpiry

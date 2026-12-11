@@ -1,6 +1,7 @@
 import Foundation
 
-/// Asks Anthropic for the Claude limits every few minutes (spec: anthropic-usage-limits). Everything with side
+/// Asks Anthropic for the Claude limits every few minutes (spec: anthropic-usage-limits), and again when a Claude turn
+/// ends (`turnEnded`), at most once per `AppConstants.usageTurnEndMinInterval`. Everything with side
 /// effects is injected, so the loop is tested with fakes; the app passes the Keychain read, the HTTP client, the
 /// store and `Task.sleep`.
 ///
@@ -46,6 +47,10 @@ public actor UsagePollLoop {
     private var loopTask: Task<Void, Never>?
     private var isQuickRetryArmed = false
     private var nextDelayOverride: TimeInterval?
+    /// When the last request was sent; a turn end waits for `usageTurnEndMinInterval` after it.
+    private var lastRequestAt: Date?
+    /// When the running loop's current wait ends (past while a poll is in flight).
+    private var nextPollAt: Date?
 
     public init(isEnabled: Bool = true, read: @escaping Read, fetch: @escaping Fetch, apply: @escaping Apply,
                 sleep: @escaping Sleep, now: @escaping Now, onStatus: @escaping StatusSink, renew: Renew? = nil) {
@@ -77,6 +82,16 @@ public actor UsagePollLoop {
         restart(after: 0, armsQuickRetry: false)
     }
 
+    /// A Claude turn ended, so its usage is in the limits: polls once `usageTurnEndMinInterval` has passed since the
+    /// last request, unless a poll is already due by then. Nothing while stopped, disabled or backing off.
+    public func turnEnded() {
+        guard isStarted, isEnabled, !schedule.isBackingOff else { return }
+        let current = now()
+        let due = lastRequestAt.map { max(current, $0.addingTimeInterval(AppConstants.usageTurnEndMinInterval)) } ?? current
+        if let nextPollAt, nextPollAt <= due { return }
+        restart(after: due.timeIntervalSince(current), armsQuickRetry: false)
+    }
+
     /// After a wake from sleep: polls once the network had `usageWakePollDelay` to come back. A token renewal that
     /// failed may be tried again at once.
     public func wake() {
@@ -103,6 +118,7 @@ public actor UsagePollLoop {
 
     private func restart(after delay: TimeInterval, armsQuickRetry: Bool) {
         if armsQuickRetry { isQuickRetryArmed = true }
+        nextPollAt = now().addingTimeInterval(delay)
         let previous = loopTask
         previous?.cancel()
         loopTask = Task { [weak self] in
@@ -117,7 +133,9 @@ public actor UsagePollLoop {
             while !Task.isCancelled {
                 await pollOnce()
                 guard !Task.isCancelled else { return }
-                try await sleep(takeNextDelay())
+                let delay = takeNextDelay()
+                nextPollAt = now().addingTimeInterval(delay)
+                try await sleep(delay)
             }
         } catch {
             // `sleep` throws only when the loop is cancelled (stop, toggle off, pollNow, wake): nothing to do.
@@ -150,6 +168,7 @@ public actor UsagePollLoop {
             await publish(.unauthorized)
             return
         }
+        lastRequestAt = requestTime
         let outcome = await fetch(credential.accessToken, requestTime)
         guard !Task.isCancelled else { return }
         record(outcome, credential: credential)

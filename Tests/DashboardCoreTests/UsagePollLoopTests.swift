@@ -38,6 +38,8 @@ private final class Fakes: Sendable {
         var fetchGate: Gate?
         /// Fetch waits (cancellable) for a long time, then still answers: a reply that lands as the poll is cancelled.
         var fetchHangsUntilCancelled = false
+        /// What `now` returns; tests move it forward.
+        var clock = Fakes.now
 
         var reads = 0
         var fetches = 0
@@ -75,7 +77,7 @@ private final class Fakes: Sendable {
             fetch: { _, _ in await self.fetch() },
             apply: { _ in self.apply() },
             sleep: { try await self.sleep($0) },
-            now: { Fakes.now },
+            now: { self[\.clock] },
             onStatus: { status in self.set { $0.statuses.append(status) } }
         )
     }
@@ -131,6 +133,63 @@ private func settle() async {
 }
 
 struct UsagePollLoopTests {
+    /// A Claude turn that ended once the minimum interval has passed since the last request: asked at once.
+    @Test func turnEndPollsAtOnceAfterTheMinimumInterval() async {
+        let fakes = Fakes()
+        let loop = fakes.makeLoop()
+        await loop.start()
+        #expect(await eventually { fakes[\.delays].count == 1 })
+        fakes.set { $0.clock = Fakes.now.addingTimeInterval(AppConstants.usageTurnEndMinInterval + 30) }
+        await loop.turnEnded()
+        #expect(await eventually { fakes[\.fetches] == 2 && fakes[\.delays].count == 2 })
+        #expect(fakes[\.delays] == [AppConstants.usagePollInterval, AppConstants.usagePollInterval])
+        await loop.stop()
+    }
+
+    /// Soon after a request the turn end waits until the minimum interval has passed: at most one request a minute.
+    @Test func turnEndSoonAfterARequestWaitsForTheMinimumInterval() async {
+        let fakes = Fakes()
+        let loop = fakes.makeLoop()
+        await loop.start()
+        #expect(await eventually { fakes[\.delays].count == 1 })
+        fakes.set { $0.clock = Fakes.now.addingTimeInterval(20) }
+        await loop.turnEnded()
+        #expect(await eventually { fakes[\.delays].count == 2 })
+        #expect(fakes[\.delays].last == AppConstants.usageTurnEndMinInterval - 20)
+        #expect(fakes[\.fetches] == 1)
+        await loop.turnEnded()
+        await settle()
+        #expect(fakes[\.delays].count == 2, "a poll already due sooner is kept")
+        await loop.stop()
+    }
+
+    /// While the schedule backs off (errors, 429) a turn end asks nothing: the backoff holds.
+    @Test func turnEndDoesNothingWhileBackingOff() async {
+        let fakes = Fakes(outcomes: [.failed])
+        let loop = fakes.makeLoop()
+        await loop.start()
+        #expect(await eventually { fakes[\.delays].count == 1 })
+        #expect(fakes[\.delays] == [AppConstants.usagePollInterval * AppConstants.usagePollBackoffFactor])
+        fakes.set { $0.clock = Fakes.now.addingTimeInterval(AppConstants.usageTurnEndMinInterval + 30) }
+        await loop.turnEnded()
+        await settle()
+        #expect(fakes[\.fetches] == 1)
+        #expect(fakes[\.delays].count == 1)
+        await loop.stop()
+    }
+
+    @Test func turnEndDoesNothingWhenDisabledOrStopped() async {
+        let fakes = Fakes()
+        let disabled = fakes.makeLoop(isEnabled: false)
+        await disabled.start()
+        await disabled.turnEnded()
+        let stopped = fakes.makeLoop()
+        await stopped.turnEnded()
+        await settle()
+        #expect(fakes[\.reads] == 0)
+        await disabled.stop()
+    }
+
     @Test func disabledNeverReadsTheCredential() async {
         let fakes = Fakes()
         let loop = fakes.makeLoop(isEnabled: false)

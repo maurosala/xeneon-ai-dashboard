@@ -91,6 +91,8 @@ public enum AppConstants {
     /// Backoff after 429/5xx/network errors grows by this factor at each failure, up to the cap.
     public static let usagePollBackoffFactor: TimeInterval = 2
     public static let usagePollMaxBackoff: TimeInterval = 1800
+    /// A Claude turn that ended asks the limits again, but never sooner than this after the last request.
+    public static let usageTurnEndMinInterval: TimeInterval = 60
     /// After a wake from sleep the poll waits this long, so the network has time to come back.
     public static let usageWakePollDelay: TimeInterval = 5
     /// The first network error after start or wake is retried once after this long, before the normal backoff.

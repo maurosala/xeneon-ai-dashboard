@@ -80,6 +80,11 @@ final class AnthropicUsagePoller {
         send { await $0.start() }
     }
 
+    /// A Claude turn ended: the loop asks again once its minimum interval allows (`UsagePollLoop.turnEnded`).
+    func turnEnded() {
+        send { await $0.turnEnded() }
+    }
+
     func stop() {
         if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
         wakeObserver = nil

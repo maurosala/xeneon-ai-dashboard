@@ -89,6 +89,15 @@ public struct SessionEvent: Equatable, Sendable {
 extension SessionEvent {
     /// The `SessionSnapshot.ID` of the session the event belongs to.
     var sessionKey: SessionSnapshot.ID { "\(provider.rawValue):\(sessionId)" }
+
+    /// A Claude session's own turn ended (`Stop`, `StopFailure`), so its usage now counts in the Anthropic limits.
+    var endsAClaudeTurn: Bool {
+        guard provider == .claude, !isFromSubagent else { return false }
+        switch kind {
+        case .stopped, .failed: return true
+        default: return false
+        }
+    }
 }
 
 /// A tool named by an event, and when (`ClaudePermissionPairing`). Codable: it is part of the saved session state.

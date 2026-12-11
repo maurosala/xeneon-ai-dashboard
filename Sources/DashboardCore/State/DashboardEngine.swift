@@ -275,16 +275,20 @@ public actor DashboardEngine {
 
     /// One ingestion pass: its events go to the session state machine, what it stored to the next figures read.
     /// The actor is free while the pass runs.
-    public func ingest(now: Date, scope: IngestionScope = .all) async {
+    /// - Returns: whether a recent event ended a Claude turn (the Anthropic limits are worth asking again).
+    @discardableResult
+    public func ingest(now: Date, scope: IngestionScope = .all) async -> Bool {
         readFiguresBeforeFirstPass(now: now)
         let replay = startActivityReplay(now: now)
         passesInFlight += 1
         let pass = await ingestion.run(scope)
         passesInFlight -= 1
         let before = sessions
+        var endedClaudeTurn = false
         do {
             let events = SessionEventFilter.recent(try pass.events.get(), now: now)
             for event in events { apply(event) }
+            endedClaudeTurn = events.contains { $0.endsAClaudeTurn }
             ingestionError = Self.summary(of: pass.errors)
         } catch IngestionError.nothingReadable(let errors) {
             ingestionError = Self.summary(of: errors)
@@ -297,6 +301,7 @@ public actor DashboardEngine {
         record(pass.changes)
         refreshTitles(now: now)
         if let replay { seedActivity(with: await replay.value) }
+        return endedClaudeTurn
     }
 
     /// One event to the sessions and request texts, and the change it made to the activity log.
