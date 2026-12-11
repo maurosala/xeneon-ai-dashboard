@@ -12,6 +12,10 @@ DIST_DIR="$REPO_ROOT/dist"
 DIST_APP="$DIST_DIR/$APP_BUNDLE"
 ICON_NAME="AppIcon"
 ICON_FILE="$REPO_ROOT/resources/$ICON_NAME.icns"
+# Sorgente dell'icona (Illustrator) e master PNG 1024 px da cui make-icon.sh crea l'.icns.
+ICON_SVG="$REPO_ROOT/resources/$ICON_NAME.svg"
+ICON_AI="$REPO_ROOT/resources/$ICON_NAME.ai"
+ICON_MASTER_PNG="$REPO_ROOT/resources/$ICON_NAME.png"
 
 # Destinazioni, sovrascrivibili (per provare gli script senza toccare il sistema reale).
 APPS_DIR="${XENEON_AI_DASHBOARD_APPS_DIR:-$HOME/Applications}"

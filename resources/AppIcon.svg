@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Xeneon AI Dashboard app icon. Source art: open in Illustrator to edit,
+     then run scripts/export-icon.sh and scripts/make-icon.sh. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="512" cy="470" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0F3D4C"/>
+      <stop offset="0.5" stop-color="#061A22"/>
+      <stop offset="1" stop-color="#02070A"/>
+    </radialGradient>
+    <linearGradient id="barFront" x1="574" y1="300" x2="450" y2="724" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2FEFF"/>
+      <stop offset="0.45" stop-color="#7DEBFF"/>
+      <stop offset="1" stop-color="#1A9CC0"/>
+    </linearGradient>
+    <linearGradient id="barBack" x1="330" y1="300" x2="694" y2="724" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9AF2FF"/>
+      <stop offset="0.5" stop-color="#2AB4D6"/>
+      <stop offset="1" stop-color="#0C6A88"/>
+    </linearGradient>
+    <linearGradient id="eq" x1="0" y1="740" x2="0" y2="806" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7DEBFF"/>
+      <stop offset="1" stop-color="#1A9CC0" stop-opacity="0.2"/>
+    </linearGradient>
+    <filter id="glowWide" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="30"/>
+    </filter>
+    <filter id="glowSoft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <clipPath id="tileClip">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
+    </clipPath>
+  </defs>
+
+  <!-- Tile -->
+  <rect id="tile" x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+
+  <!-- Faint floor grid -->
+  <g id="grid" clip-path="url(#tileClip)" stroke="#2FD8F0" stroke-width="2" opacity="0.10">
+    <line x1="160" y1="830" x2="864" y2="830"/>
+    <line x1="190" y1="868" x2="834" y2="868"/>
+    <line x1="512" y1="812" x2="512" y2="900"/>
+    <line x1="420" y1="812" x2="380" y2="900"/>
+    <line x1="604" y1="812" x2="644" y2="900"/>
+  </g>
+
+  <!-- Neon border -->
+  <rect x="116" y="116" width="792" height="792" rx="170" fill="none" stroke="#3EE8FF" stroke-width="12" opacity="0.7" filter="url(#glowSoft)"/>
+  <rect id="border" x="116" y="116" width="792" height="792" rx="170" fill="none" stroke="#5FF0FF" stroke-width="5"/>
+
+  <!-- HUD brackets -->
+  <g id="brackets" fill="none" stroke="#2FD8F0" stroke-width="5" stroke-linejoin="round" opacity="0.85">
+    <path d="M262 300 H222 L200 322 V702 L222 724 H262"/>
+    <path d="M762 300 H802 L824 322 V702 L802 724 H762"/>
+  </g>
+
+  <!-- HUD rings -->
+  <g id="hud" fill="none" stroke-linecap="round">
+    <circle cx="512" cy="512" r="250" stroke="#1E9FB5" stroke-width="3" opacity="0.4"/>
+    <circle cx="512" cy="512" r="205" stroke="#1E9FB5" stroke-width="2" opacity="0.25"/>
+    <path d="M325.6 289.9 A290 290 0 0 1 698.4 289.9" stroke="#46EEFF" stroke-width="18" stroke-linecap="butt" stroke-dasharray="3 11" opacity="0.6"/>
+    <g stroke="#46EEFF" opacity="0.6" filter="url(#glowSoft)" stroke-width="14">
+      <path d="M277.1 426.5 A250 250 0 0 1 426.5 277.1"/>
+      <path d="M746.9 597.5 A250 250 0 0 1 597.5 746.9"/>
+    </g>
+    <g stroke="#6FF3FF">
+      <path d="M277.1 426.5 A250 250 0 0 1 426.5 277.1" stroke-width="10"/>
+      <path d="M746.9 597.5 A250 250 0 0 1 597.5 746.9" stroke-width="10"/>
+      <path d="M576.7 270.5 A250 250 0 0 1 738.6 406.3" stroke-width="4" opacity="0.8"/>
+      <path d="M447.3 753.5 A250 250 0 0 1 277.1 597.5" stroke-width="4" opacity="0.8"/>
+    </g>
+  </g>
+
+  <!-- X glow -->
+  <g id="x-glow" fill="#3EE8FF" opacity="0.55" filter="url(#glowWide)">
+    <polygon points="330,300 450,300 694,724 574,724"/>
+    <polygon points="574,300 694,300 450,724 330,724"/>
+  </g>
+
+  <!-- X mark: back bar "\" cut by the front bar "/" -->
+  <g id="x-mark">
+    <polygon points="330,300 450,300 694,724 574,724" fill="url(#barBack)"/>
+    <polygon points="574,300 694,300 450,724 330,724" fill="#04131A" stroke="#04131A" stroke-width="16" stroke-linejoin="miter"/>
+    <polygon points="574,300 694,300 450,724 330,724" fill="url(#barFront)"/>
+    <line x1="580" y1="306" x2="342" y2="718" stroke="#FFFFFF" stroke-width="4" opacity="0.75"/>
+  </g>
+
+  <!-- Equalizer -->
+  <g id="equalizer" fill="url(#eq)">
+    <rect x="439" y="786" width="9" height="20"/>
+    <rect x="454" y="776" width="9" height="30"/>
+    <rect x="469" y="768" width="9" height="38"/>
+    <rect x="484" y="756" width="9" height="50"/>
+    <rect x="499" y="772" width="9" height="34"/>
+    <rect x="514" y="744" width="9" height="62"/>
+    <rect x="529" y="762" width="9" height="44"/>
+    <rect x="544" y="752" width="9" height="54"/>
+    <rect x="559" y="774" width="9" height="32"/>
+    <rect x="574" y="784" width="9" height="22"/>
+  </g>
+</svg>
