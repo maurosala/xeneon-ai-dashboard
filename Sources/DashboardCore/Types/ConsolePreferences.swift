@@ -1,5 +1,5 @@
 /// Which quota window the quota cards show in their ring.
-public enum LimitWindowKind: String, CaseIterable, Sendable {
+public enum LimitWindowKind: String, Codable, CaseIterable, Sendable {
     case fiveHour
     case weekly
 

@@ -136,6 +136,37 @@ private let readFixture = "rate-limits-read-0.174.0-alpha.17"
         #expect(snapshot.providerLimits(observedAt: Date()) == nil)
     }
 
+    /// A plan with a weekly limit only (seen live: `self_serve_business_prolite`, `secondary: null`): no window of
+    /// 300 minutes at all, so the five-hour one is not offered, which is not the same as missing data.
+    @Test func weeklyOnlyPlanMarksTheFiveHourWindowNotOffered() throws {
+        let json = #"""
+        {"rateLimitsByLimitId":{"codex":{"limitId":"codex",
+         "primary":{"usedPercent":0,"windowDurationMins":10080,"resetsAt":1797591432},"secondary":null}}}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        let limits = try #require(snapshot.providerLimits(observedAt: Date(timeIntervalSince1970: 1_797_000_000)))
+        #expect(limits.fiveHour == nil)
+        #expect(limits.weekly?.windowMinutes == 10_080)
+        #expect(limits.windowsNotOffered == [.fiveHour])
+    }
+
+    /// A 300-minute window that is there but unreadable (no reset) is missing data, never "not offered".
+    @Test func unreadableFiveHourWindowIsNotMarkedNotOffered() throws {
+        let json = #"""
+        {"rateLimits":{"primary":{"usedPercent":5,"windowDurationMins":300},
+                       "secondary":{"usedPercent":8,"windowDurationMins":10080,"resetsAt":20}}}
+        """#
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: Data(json.utf8))
+        let limits = try #require(snapshot.providerLimits(observedAt: Date()))
+        #expect(limits.fiveHour == nil)
+        #expect(limits.windowsNotOffered == nil)
+    }
+
+    @Test func bothWindowsPresentMarkNothingNotOffered() throws {
+        let snapshot = try CodexAppServerDecoder.rateLimits(from: member(readFixture, "result"))
+        #expect(try #require(snapshot.providerLimits(observedAt: Date())).windowsNotOffered == nil)
+    }
+
     @Test func rateLimitsRejectsNegativePercent() {
         let json = #"{"rateLimits":{"primary":{"usedPercent":-1,"windowDurationMins":300,"resetsAt":10}}}"#
         #expect(throws: CodexAppServerError.self) { try CodexAppServerDecoder.rateLimits(from: Data(json.utf8)) }

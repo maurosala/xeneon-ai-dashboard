@@ -19,6 +19,12 @@ struct QuotaWindowChoiceTests {
         #expect(QuotaWindowChoice.shown(selected: .weekly, display: fiveHourOnly) == .fiveHour)
     }
 
+    /// A window the plan does not have is no reading: a card set to 5H shows the weekly ring.
+    @Test func notOfferedWindowFallsBackToTheOther() {
+        let weeklyPlan = display(fiveHour: .notOffered, weekly: .official(0, resetsAt: reset))
+        #expect(QuotaWindowChoice.shown(selected: .fiveHour, display: weeklyPlan) == .weekly)
+    }
+
     /// Official, estimated and reset-since-observed are all readings: the selected window keeps the ring.
     @Test func selectedWindowWinsWhenItHasAReading() {
         for selectedWindow in [LimitDisplay.official(10, resetsAt: reset), .estimated(10, resetsAt: reset),

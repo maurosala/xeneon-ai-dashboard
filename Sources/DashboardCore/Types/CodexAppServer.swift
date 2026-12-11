@@ -71,14 +71,20 @@ public struct CodexRateLimitsSnapshot: Equatable, Sendable {
     }
 
     /// The reading of this snapshot: windows of 300 min are the five-hour one, of 10080 min the weekly one. Other
-    /// durations and windows missing duration or reset are dropped; `nil` when neither maps.
+    /// durations and windows missing duration or reset are dropped; `nil` when neither maps. A kind with no window of
+    /// its duration at all (not one present but unreadable) is not offered by the plan (`windowsNotOffered`).
     public func providerLimits(observedAt: Date) -> ProviderLimits? {
         let windows = [primary, secondary].compactMap { $0 }
         let fiveHour = windows.lazy.compactMap { Self.limitWindow($0, minutes: CodexRolloutKeys.fiveHourWindowMinutes) }.first
         let weekly = windows.lazy.compactMap { Self.limitWindow($0, minutes: CodexRolloutKeys.weeklyWindowMinutes) }.first
         guard fiveHour != nil || weekly != nil else { return nil }
+        let durations: [(LimitWindowKind, Int)] = [
+            (.fiveHour, CodexRolloutKeys.fiveHourWindowMinutes), (.weekly, CodexRolloutKeys.weeklyWindowMinutes),
+        ]
+        let notOffered = durations.filter { _, minutes in !windows.contains { $0.windowMinutes == minutes } }.map(\.0)
         return ProviderLimits(
-            provider: .codex, fiveHour: fiveHour, weekly: weekly, observedAt: observedAt, source: .codexAppServer
+            provider: .codex, fiveHour: fiveHour, weekly: weekly, observedAt: observedAt, source: .codexAppServer,
+            windowsNotOffered: notOffered.isEmpty ? nil : notOffered
         )
     }
 

@@ -66,7 +66,7 @@ extension QuotaBurn {
     ) -> QuotaBurn? {
         switch window {
         case .official, .estimated: return burns?[kind]
-        case .notYetUsed, .resetSinceObserved, .unavailable: return nil
+        case .notYetUsed, .resetSinceObserved, .notOffered, .unavailable: return nil
         }
     }
 }

@@ -42,8 +42,12 @@ public struct DashboardStateBuilder: Sendable {
     /// Pure display rule: no window, or a corrupt used share (negative or not finite: Ruling R9) → unavailable, never
     /// an invented level; a window that has not started (reset before 2000) → not yet used, whatever the reading's
     /// age; elapsed window → reset since observed; observed more than `staleLimitsAge` ago → estimate ("~");
-    /// otherwise official. A finite share over 100 is kept: over quota is real, and shows 0% remaining.
-    public static func display(for window: LimitWindow?, observedAt: Date, recentEffectiveTokens: Int, now: Date) -> LimitDisplay {
+    /// otherwise official. A finite share over 100 is kept: over quota is real, and shows 0% remaining. No window
+    /// that the reading says the plan does not have (`notOffered`) → not offered, never unavailable.
+    public static func display(
+        for window: LimitWindow?, observedAt: Date, recentEffectiveTokens: Int, now: Date, notOffered: Bool = false
+    ) -> LimitDisplay {
+        if window == nil, notOffered { return .notOffered }
         guard let window, isValid(window.usedPercent) else { return .unavailable(recentEffectiveTokens: recentEffectiveTokens) }
         guard !window.isNotYetUsed else { return .notYetUsed(window.usedPercent) }
         guard window.resetsAt > now else { return .resetSinceObserved(resetsAt: window.resetsAt) }
@@ -64,8 +68,14 @@ public struct DashboardStateBuilder: Sendable {
         let primary = QuotaSelection.primary(readings: readings, disabledSources: disabledSources, now: now)
         let observedAt = primary?.observedAt ?? now
         return ProviderLimitDisplay(
-            fiveHour: display(for: primary?.fiveHour, observedAt: observedAt, recentEffectiveTokens: recent?.fiveHour ?? 0, now: now),
-            weekly: display(for: primary?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now),
+            fiveHour: display(
+                for: primary?.fiveHour, observedAt: observedAt, recentEffectiveTokens: recent?.fiveHour ?? 0, now: now,
+                notOffered: primary?.isNotOffered(.fiveHour) ?? false
+            ),
+            weekly: display(
+                for: primary?.weekly, observedAt: observedAt, recentEffectiveTokens: recent?.weekly ?? 0, now: now,
+                notOffered: primary?.isNotOffered(.weekly) ?? false
+            ),
             source: primary?.quotaSource ?? .unknown,
             observedAt: primary?.observedAt,
             isDivergent: QuotaSelection.divergence(readings: readings, disabledSources: disabledSources, now: now),

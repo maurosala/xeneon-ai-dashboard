@@ -111,6 +111,26 @@ private func session(_ id: String, _ state: SessionState) -> SessionSnapshot {
     #expect(state.limits[.codex]?.weekly == .unavailable(recentEffectiveTokens: 0))
 }
 
+@Test func windowTheReadingSaysIsNotOfferedShowsAsNotOffered() throws {
+    let store = try UsageStore(inMemory: ())
+    let reset = now.addingTimeInterval(86400)
+    try store.saveReading(ProviderLimits(
+        provider: .codex, fiveHour: nil, weekly: window(20, minutes: 10080, resetsAt: reset), observedAt: now,
+        source: .codexAppServer, windowsNotOffered: [.fiveHour]
+    ))
+    let state = try DashboardStateBuilder(store: store, calendar: rome).build(sessions: [], now: now)
+    #expect(state.limits[.codex]?.fiveHour == .notOffered)
+    #expect(state.limits[.codex]?.weekly == .official(20, resetsAt: reset))
+    #expect(state.limits[.codex]?.fiveHour.hasReading == false)
+    #expect(state.limits[.codex]?.fiveHour.remainingPercent == nil)
+}
+
+@Test func readingSavedBeforeNotOfferedExistedDecodesWithoutIt() throws {
+    let json = #"{"provider":"codex","observedAt":1,"fiveHour":null,"weekly":null,"source":"codexAppServer"}"#
+    let limits = try JSONDecoder().decode(ProviderLimits.self, from: Data(json.utf8))
+    #expect(limits.windowsNotOffered == nil)
+}
+
 @Test func buildCountsWaitingAndWorking() throws {
     let store = try UsageStore(inMemory: ())
     let sessions = [

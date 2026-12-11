@@ -49,6 +49,7 @@ public enum QuotaReportFormatter {
     private static func amount(_ window: QuotaWindowReport) -> String {
         switch window.status {
         case .resetSinceObserved: return Copy.resetSinceObserved
+        case .notOffered: return Copy.notOffered
         case .unavailable: return Copy.unavailable
         case .official, .estimated, .notYetUsed:
             guard let remaining = window.remainingPercent else { return Copy.unavailable }

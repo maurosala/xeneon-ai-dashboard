@@ -23,8 +23,8 @@ public enum QuotaReportBuilder {
             observedAt: observedAt,
             ageSeconds: max(Int(now.timeIntervalSince(observedAt)), 0),
             sourcesDisagree: QuotaSelection.divergence(readings: readings, disabledSources: [], now: now),
-            fiveHour: window(primary.fiveHour, observedAt: observedAt, now: now),
-            weekly: window(primary.weekly, observedAt: observedAt, now: now),
+            fiveHour: window(primary.fiveHour, observedAt: observedAt, now: now, notOffered: primary.isNotOffered(.fiveHour)),
+            weekly: window(primary.weekly, observedAt: observedAt, now: now, notOffered: primary.isNotOffered(.weekly)),
             groups: (primary.groups ?? []).map { group in
                 QuotaGroupReport(
                     name: group.name,
@@ -35,8 +35,10 @@ public enum QuotaReportBuilder {
         )
     }
 
-    private static func window(_ window: LimitWindow?, observedAt: Date, now: Date) -> QuotaWindowReport {
-        let display = DashboardStateBuilder.display(for: window, observedAt: observedAt, recentEffectiveTokens: 0, now: now)
+    private static func window(_ window: LimitWindow?, observedAt: Date, now: Date, notOffered: Bool = false) -> QuotaWindowReport {
+        let display = DashboardStateBuilder.display(
+            for: window, observedAt: observedAt, recentEffectiveTokens: 0, now: now, notOffered: notOffered
+        )
         let remaining = display.remainingPercent.map(rounded)
         switch display {
         case .official(let used, let resetsAt):
@@ -47,6 +49,8 @@ public enum QuotaReportBuilder {
             return QuotaWindowReport(status: .notYetUsed, remainingPercent: remaining, usedPercent: rounded(used), resetsAt: nil)
         case .resetSinceObserved(let resetsAt):
             return QuotaWindowReport(status: .resetSinceObserved, remainingPercent: nil, usedPercent: nil, resetsAt: resetsAt)
+        case .notOffered:
+            return QuotaWindowReport(status: .notOffered, remainingPercent: nil, usedPercent: nil, resetsAt: nil)
         case .unavailable:
             return QuotaWindowReport(status: .unavailable, remainingPercent: nil, usedPercent: nil, resetsAt: nil)
         }

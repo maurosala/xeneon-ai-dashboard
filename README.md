@@ -136,7 +136,7 @@ antigravity  (antigravityCLI, read 29 s ago)
   Claude and GPT models  5h 100% left (not used yet) · 7d 100% left (not used yet)
 ```
 
-With `--json` each provider has `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` and `groups` (Antigravity's model groups); each window has a `status` and, when it has them, `remainingPercent`, `usedPercent` and `resetsAt` (ISO 8601, UTC). `status` is `official` (fresh reading), `estimated` (older than 30 minutes, shown with "~"), `notYetUsed` (all of it left), `resetSinceObserved` (the window has reset since the reading) or `unavailable`.
+With `--json` each provider has `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` and `groups` (Antigravity's model groups); each window has a `status` and, when it has them, `remainingPercent`, `usedPercent` and `resetsAt` (ISO 8601, UTC). `status` is `official` (fresh reading), `estimated` (older than 30 minutes, shown with "~"), `notYetUsed` (all of it left), `resetSinceObserved` (the window has reset since the reading), `notOffered` (the plan has no such window: a Codex plan with a weekly limit only; text `no limit on this plan`) or `unavailable` (no data).
 
 The numbers are the quota cards' own: the command reads the dashboard's database (read-only, no network, no `codex` or `agy` launched), so they are as fresh as the running dashboard, which updates about every minute; `ageSeconds` tells how old they are. Exit codes: `0` with output, `1` when there is no reading yet (stdout empty, message on stderr), `2` for bad arguments.
 

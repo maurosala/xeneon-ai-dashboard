@@ -17,7 +17,8 @@ enum QuotaText {
         return Copy.missingValue
     }
 
-    /// "resets in 1h 48m"; "not yet used" for a window that has not started; "Not available" without data;
+    /// "resets in 1h 48m"; "not yet used" for a window that has not started; "No limit on this plan" for a window
+    /// the plan does not have; "Not available" without data;
     /// `nil` after a passed reset (the value says it).
     static func reset(_ display: LimitDisplay, now: Date) -> String? {
         switch display {
@@ -25,6 +26,7 @@ enum QuotaText {
             Copy.resetIn(DurationFormatter.short(resetsAt.timeIntervalSince(now)))
         case .notYetUsed: Copy.notYetUsed
         case .resetSinceObserved: nil
+        case .notOffered: Copy.noLimitOnPlan
         case .unavailable: Copy.notAvailable
         }
     }

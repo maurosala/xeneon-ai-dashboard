@@ -21,6 +21,7 @@ public enum QuotaCommandCopy {
     static let left = "left"
     static let notYetUsedSuffix = "(not used yet)"
     static let resetSinceObserved = "reset since last read"
+    static let notOffered = "no limit on this plan"
     static let unavailable = "no data"
     static let resets = "resets"
     static let sourcesDisagree = "sources disagree"

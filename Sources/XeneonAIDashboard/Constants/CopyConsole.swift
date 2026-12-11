@@ -35,6 +35,8 @@ extension Copy {
     /// A window without data: "—" where the value goes, "Not available" where the reset goes.
     static let missingValue = "—"
     static let notAvailable = "Not available"
+    /// A window the plan does not have (a Codex plan with a weekly limit only).
+    static let noLimitOnPlan = "No limit on this plan"
     /// A window whose reset has passed: no percentage until a new reading arrives.
     static let awaitingUpdate = "awaiting update"
     /// A window that has not started (Antigravity sends a reset at the Unix epoch): where the reset goes.

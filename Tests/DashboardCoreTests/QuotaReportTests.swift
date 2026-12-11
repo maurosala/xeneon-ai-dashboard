@@ -68,6 +68,21 @@ struct QuotaReportTests {
         #expect(provider.fiveHour == QuotaWindowReport(status: .notYetUsed, remainingPercent: 100, usedPercent: 0, resetsAt: nil))
     }
 
+    @Test func windowNotOfferedByThePlanIsReportedAsSuch() throws {
+        let weeklyOnly = ProviderLimits(
+            provider: .codex, fiveHour: nil, weekly: window(0, resetsAt: Self.inThreeDays, minutes: 10080),
+            observedAt: Self.now.addingTimeInterval(-40), source: .codexAppServer, windowsNotOffered: [.fiveHour]
+        )
+        let report = QuotaReportBuilder.report(readings: [.codex: [weeklyOnly]], now: Self.now)
+        let provider = try #require(report.providers.first)
+        #expect(provider.fiveHour == QuotaWindowReport(status: .notOffered, remainingPercent: nil, usedPercent: nil, resetsAt: nil))
+        let json = try #require(try JSONSerialization.jsonObject(with: QuotaReportFormatter.json(report)) as? [String: Any])
+        let fiveHour = try #require(((json["providers"] as? [[String: Any]])?.first)?["fiveHour"] as? [String: Any])
+        #expect(fiveHour["status"] as? String == "notOffered")
+        let text = QuotaReportFormatter.text(report, now: Self.now, timeZone: TimeZone(identifier: "UTC")!)
+        #expect(text.contains("5h  no limit on this plan\n"))
+    }
+
     @Test func percentagesAreRoundedToOneDecimal() throws {
         let provider = try onlyProvider([reading(fiveHour: window(11.830055713653564))])
         #expect(provider.fiveHour.usedPercent == 11.8)

@@ -66,10 +66,13 @@ public struct ProviderLimits: Codable, Equatable, Sendable {
     public let source: QuotaSource?
     /// Per model group, in provider order; `nil` for providers without groups and in rows saved before groups existed.
     public let groups: [QuotaGroupReading]?
+    /// Windows the provider's own fetch says the plan does not have (a Codex plan with a weekly limit only); `nil`
+    /// when none, for passive snapshots, and in rows saved before this existed. A window listed here is absent.
+    public let windowsNotOffered: [LimitWindowKind]?
 
     public init(
         provider: Provider, fiveHour: LimitWindow?, weekly: LimitWindow?, observedAt: Date, source: QuotaSource? = nil,
-        groups: [QuotaGroupReading]? = nil
+        groups: [QuotaGroupReading]? = nil, windowsNotOffered: [LimitWindowKind]? = nil
     ) {
         self.provider = provider
         self.fiveHour = fiveHour
@@ -77,6 +80,12 @@ public struct ProviderLimits: Codable, Equatable, Sendable {
         self.observedAt = observedAt
         self.source = source
         self.groups = groups
+        self.windowsNotOffered = windowsNotOffered
+    }
+
+    /// Whether the plan has no window of `kind` (`windowsNotOffered`).
+    public func isNotOffered(_ kind: LimitWindowKind) -> Bool {
+        windowsNotOffered?.contains(kind) ?? false
     }
 
     public var quotaSource: QuotaSource { source ?? .unknown }
@@ -92,6 +101,8 @@ public enum LimitDisplay: Equatable, Sendable {
     /// A window that has not started (`LimitWindow.isNotYetUsed`): its share (100 % remaining when untouched), shown as
     /// "not yet used", never as awaiting an update or as an estimate.
     case notYetUsed(Double)
+    /// The plan has no such window (`ProviderLimits.windowsNotOffered`): no percentage, never shown as missing data.
+    case notOffered
     /// No official data: shown as "—" ("Not available") with recent effective tokens.
     case unavailable(recentEffectiveTokens: Int)
 }
@@ -154,9 +165,13 @@ extension LimitDisplay {
         (remainingPercent ?? 0) / Self.percentScale
     }
 
-    /// Whether the window was read (official, estimated or reset since observed): `QuotaWindowChoice` shows it.
+    /// Whether the window was read (official, estimated, not yet used or reset since observed): `QuotaWindowChoice`
+    /// shows it. A window without data or one the plan does not have is not.
     public var hasReading: Bool {
-        if case .unavailable = self { false } else { true }
+        switch self {
+        case .unavailable, .notOffered: false
+        case .official, .estimated, .notYetUsed, .resetSinceObserved: true
+        }
     }
 
     /// Share of the window still available (0...100); `nil` without an official value. Over quota (used > 100) gives
@@ -165,7 +180,7 @@ extension LimitDisplay {
         switch self {
         case .official(let percent, _), .estimated(let percent, _), .notYetUsed(let percent):
             min(max(Self.percentScale - percent, 0), Self.percentScale)
-        case .resetSinceObserved, .unavailable: nil
+        case .resetSinceObserved, .notOffered, .unavailable: nil
         }
     }
 }

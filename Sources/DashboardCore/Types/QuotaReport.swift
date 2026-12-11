@@ -47,6 +47,8 @@ public enum QuotaWindowStatus: String, Encodable, Sendable {
     case notYetUsed
     /// The window has reset since the reading: no percentage until the next one.
     case resetSinceObserved
+    /// The plan has no such window (a Codex plan with a weekly limit only).
+    case notOffered
     /// No value.
     case unavailable
 }

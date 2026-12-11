@@ -136,7 +136,7 @@ antigravity  (antigravityCLI, read 29 s ago)
   Claude and GPT models  5h 100% left (not used yet) · 7d 100% left (not used yet)
 ```
 
-Con `--json` ogni provider ha `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` e `groups` (i gruppi di modelli di Antigravity); ogni finestra ha uno `status` e, quando li ha, `remainingPercent`, `usedPercent` e `resetsAt` (ISO 8601, UTC). `status` vale `official` (lettura recente), `estimated` (piu' vecchia di 30 minuti, mostrata con "~"), `notYetUsed` (tutta disponibile), `resetSinceObserved` (la finestra si e' azzerata dopo la lettura) o `unavailable`.
+Con `--json` ogni provider ha `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` e `groups` (i gruppi di modelli di Antigravity); ogni finestra ha uno `status` e, quando li ha, `remainingPercent`, `usedPercent` e `resetsAt` (ISO 8601, UTC). `status` vale `official` (lettura recente), `estimated` (piu' vecchia di 30 minuti, mostrata con "~"), `notYetUsed` (tutta disponibile), `resetSinceObserved` (la finestra si e' azzerata dopo la lettura), `notOffered` (il piano non ha quella finestra: un piano Codex con il solo limite settimanale; nel testo `no limit on this plan`) o `unavailable` (nessun dato).
 
 I numeri sono quelli delle schede delle quote: il comando legge il database della dashboard (in sola lettura, senza rete, senza avviare `codex` o `agy`), quindi sono aggiornati quanto la dashboard in esecuzione, che legge circa ogni minuto; `ageSeconds` dice quanto sono vecchi. Codici di uscita: `0` con risultato, `1` se non c'e' ancora nessuna lettura (stdout vuoto, messaggio su stderr), `2` per argomenti sbagliati.
 
