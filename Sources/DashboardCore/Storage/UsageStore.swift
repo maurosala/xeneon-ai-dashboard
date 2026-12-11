@@ -1,4 +1,5 @@
 import Foundation
+import SQLite3
 
 /// SQLite archive of token usage, file offsets and quota readings (one per provider and source).
 /// All database access runs synchronously on one private serial queue.
@@ -13,6 +14,28 @@ public final class UsageStore: @unchecked Sendable {
         connection = try SQLiteConnection(path: databaseURL.path)
         try connection.execute(UsageStoreSQL.enableWAL)
         try connection.execute(UsageStoreSQL.createSchema)
+    }
+
+    /// Opens an existing database for reading only (the `quota` command): never creates a directory, a file or the
+    /// schema, and any write throws. Opened through a `mode=ro&readonly_shm=1` URI, which writes no byte of any file; a WAL database left without its `-shm` cannot be
+    /// opened that way (SQLITE_CANTOPEN), so it is opened again as immutable, which creates nothing either. A missing
+    /// file throws.
+    public init(readOnlyDatabaseURL url: URL) throws {
+        do {
+            connection = try Self.openReadOnly(url, query: UsageStoreSQL.readOnlyQuery)
+        } catch let error as UsageStoreError where error.code & UsageStoreSQL.primaryResultCodeMask == SQLITE_CANTOPEN
+            && FileManager.default.fileExists(atPath: url.path) {
+            connection = try Self.openReadOnly(url, query: UsageStoreSQL.immutableQuery)
+        }
+    }
+
+    /// SQLite opens the file lazily: the probe makes a failed open throw here, where the fallback can catch it.
+    private static func openReadOnly(_ url: URL, query: String) throws -> SQLiteConnection {
+        let connection = try SQLiteConnection(
+            readOnlyURI: url.absoluteString + query, busyTimeout: UsageStoreSQL.busyTimeoutMilliseconds
+        )
+        _ = try connection.query(UsageStoreSQL.openProbe) { $0.int(0) }
+        return connection
     }
 
     public init(inMemory: Void) throws {

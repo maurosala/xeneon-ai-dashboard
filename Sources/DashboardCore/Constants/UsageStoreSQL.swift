@@ -5,6 +5,13 @@ enum UsageStoreSQL {
 
     static let enableWAL = "PRAGMA journal_mode=WAL"
 
+    /// Read-only opens (`UsageStore(readOnlyDatabaseURL:)`): `mode=ro` with the `-shm` mapped read-only (no byte written, not even a read mark) first, then `immutable=1` for a WAL database
+    /// left without its `-shm`. An extended result code keeps its primary code in the low byte.
+    static let readOnlyQuery = "?mode=ro&readonly_shm=1"
+    static let immutableQuery = "?immutable=1"
+    static let primaryResultCodeMask: Int32 = 0xFF
+    static let openProbe = "SELECT count(*) FROM sqlite_master"
+
     static let createSchema = """
     CREATE TABLE IF NOT EXISTS usage(
         id TEXT PRIMARY KEY, provider TEXT NOT NULL, session_id TEXT NOT NULL, project TEXT NOT NULL,

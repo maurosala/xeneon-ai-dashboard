@@ -267,3 +267,63 @@ private func writeLegacyLimits(_ limits: ProviderLimits, to url: URL) throws {
     #expect(Set(stored.map(\.usedPercent)) == [40, 12])
     #expect(stored.contains(recent) && stored.contains(latest))
 }
+
+// MARK: Read-only open (the `quota` command)
+
+private func readOnlyFixtureReading() -> ProviderLimits {
+    ProviderLimits(
+        provider: .codex,
+        fiveHour: LimitWindow(usedPercent: 44, windowMinutes: 300, resetsAt: Date(timeIntervalSince1970: 1_800_000_000)),
+        weekly: nil, observedAt: Date(timeIntervalSince1970: 1_799_990_000), source: .codexAppServer
+    )
+}
+
+private func temporaryDatabaseURL() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent("readonly-\(UUID().uuidString).sqlite")
+}
+
+private func removeDatabase(_ url: URL) {
+    for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + suffix) }
+}
+
+@Test func readOnlyOpenReadsWhatTheWriterStored() throws {
+    let url = temporaryDatabaseURL()
+    defer { removeDatabase(url) }
+    let writer = try UsageStore(databaseURL: url)
+    try writer.saveReading(readOnlyFixtureReading())
+
+    let reader = try UsageStore(readOnlyDatabaseURL: url)
+    #expect(try reader.readings(for: .codex) == [readOnlyFixtureReading()])
+    withExtendedLifetime(writer) {}
+}
+
+@Test func readOnlyOpenReadsAWALDatabaseWithoutShm() throws {
+    let url = temporaryDatabaseURL()
+    defer { removeDatabase(url) }
+    do {
+        let writer = try UsageStore(databaseURL: url)
+        try writer.saveReading(readOnlyFixtureReading())
+    }
+    try? FileManager.default.removeItem(atPath: url.path + "-shm")
+
+    let reader = try UsageStore(readOnlyDatabaseURL: url)
+    #expect(try reader.readings(for: .codex) == [readOnlyFixtureReading()])
+    #expect(!FileManager.default.fileExists(atPath: url.path + "-shm"))
+}
+
+@Test func readOnlyOpenOfAMissingFileThrowsAndCreatesNothing() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("absent-\(UUID().uuidString)")
+    let url = folder.appendingPathComponent("dashboard.sqlite")
+
+    #expect(throws: UsageStoreError.self) { try UsageStore(readOnlyDatabaseURL: url) }
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+}
+
+@Test func readOnlyStoreCannotWrite() throws {
+    let url = temporaryDatabaseURL()
+    defer { removeDatabase(url) }
+    _ = try UsageStore(databaseURL: url)
+
+    let reader = try UsageStore(readOnlyDatabaseURL: url)
+    #expect(throws: UsageStoreError.self) { try reader.saveReading(readOnlyFixtureReading()) }
+}
