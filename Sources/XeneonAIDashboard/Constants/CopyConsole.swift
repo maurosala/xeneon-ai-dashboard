@@ -83,6 +83,38 @@ extension Copy {
         }
     }
 
+    static let integrationsSection = "Integrations"
+    static let lastHook = "Last hook"
+    static let lastIntegrationCheck = "Last CLI check"
+    static let selectedQuotaReading = "Selected quota reading"
+    static let noReadingYet = "None observed yet"
+    static let checkingIntegration = "Waiting for first check"
+    static let requestNotifications = "Notify me of new requests when the dashboard is hidden"
+    static let notificationsPermission = "Allow notifications for Xeneon AI Dashboard in System Settings → Notifications."
+
+    static func requestNotificationTitle(_ provider: Provider) -> String {
+        "\(providerName(provider)) needs you"
+    }
+
+    static func integrationCheck(_ status: IntegrationStatus?, provider: Provider) -> String {
+        switch status {
+        case nil: checkingIntegration
+        case .ready: "CLI found"
+        case .notInstalled, .needsSetup: needsSetup(provider)
+        case .loginRequired: quotaStatus(.loginRequired, provider: provider)
+        case .unsupportedVersion: quotaStatus(.unsupportedVersion, provider: provider)
+        case .quotaNotApplicable: quotaStatus(.quotaNotApplicable, provider: provider)
+        case .transientError: "CLI found. Last check failed."
+        case .disabled: "Disabled"
+        }
+    }
+
+    static func verifyHooks(_ provider: Provider) -> String {
+        let command = "xeneon-ai-dashboard-hook setup --only \(provider.rawValue)"
+        if provider == .codex { return "Run \(command), approve the hooks with /hooks in Codex, then start a session." }
+        return "Run \(command), then start a new session."
+    }
+
     static func waitingCount(_ count: Int) -> String { "\(count) waiting" }
     static func workingCount(_ count: Int) -> String { "\(count) working" }
     static func readyCount(_ count: Int) -> String { "\(count) ready" }

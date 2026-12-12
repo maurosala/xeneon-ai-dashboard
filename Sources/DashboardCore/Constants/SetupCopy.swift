@@ -6,6 +6,8 @@ public enum SetupCopy {
     public static let onlyOption = "--only"
     public static let dryRunOption = "--dry-run"
     public static let yesOption = "--yes"
+    /// The source installer's dry run reads with the build binary and previews the future installed path.
+    public static let previewHookPathKey = "XENEON_AI_DASHBOARD_PREVIEW_HOOK_PATH"
 
     /// Answers that confirm a prompt, compared after trimming and lowercasing; anything else (or no input) skips.
     public static let acceptedAnswers: Set<String> = ["y", "yes"]

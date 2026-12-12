@@ -17,6 +17,7 @@ public enum ActivityReplay {
         public let events: [ActivityEvent]
         /// The hook log, or its rotated file, exists but could not be read.
         public let isHookLogUnreadable: Bool
+        public let latestHookEvents: [Provider: Date]
     }
 
     public static func replay(
@@ -24,12 +25,14 @@ public enum ActivityReplay {
     ) -> Outcome {
         let current = tail(of: hookLog, maxBytes: maxBytes)
         let older = rotated.map { tail(of: $0, maxBytes: maxBytes - current.bytes) } ?? Tail()
-        let parsed = (older.lines + current.lines).compactMap(HookEventParser.parse(line:))
+        var latest: [Provider: Date] = [:]
+        let parsed = (older.lines + current.lines).compactMap { HookEventParser.parse(line: $0, updating: &latest) }
         let events = SessionEventFilter.recent(parsed, now: now)
             .enumerated()
             .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
             .map(\.element)
-        return Outcome(events: replay(events), isHookLogUnreadable: current.isUnreadable || older.isUnreadable)
+        return Outcome(events: replay(events), isHookLogUnreadable: current.isUnreadable || older.isUnreadable,
+                       latestHookEvents: latest)
     }
 
     /// `replay(...).events`.

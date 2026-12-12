@@ -12,16 +12,19 @@ import DashboardCore
 ///   found gives `ClaudeAgentsPollOutcome.binaryMissing`.
 @MainActor
 final class ClaudeAgentsPoller {
+    typealias Read = @Sendable () async -> ClaudeAgentsPollOutcome
     typealias Apply = @MainActor (ClaudeAgentsPollOutcome) async -> Void
 
     private let apply: Apply
+    private let readOutcome: Read
     private var presence = DisplayPresence(isWindowVisible: false, areDisplaysAwake: true)
     private var isRunning = false
     private var lastReadAt: Date?
     private var readTask: Task<Void, Never>?
     private var waitTask: Task<Void, Never>?
 
-    init(apply: @escaping Apply) {
+    init(readOutcome: @escaping Read = { await ClaudeAgentsPoller.readFromCLI() }, apply: @escaping Apply) {
+        self.readOutcome = readOutcome
         self.apply = apply
     }
 
@@ -47,6 +50,10 @@ final class ClaudeAgentsPoller {
         if didWake { readNow() } else { scheduleNext() }
     }
 
+    func requestRefresh() {
+        readNow()
+    }
+
     // MARK: Private
 
     private func scheduleNext() {
@@ -66,19 +73,12 @@ final class ClaudeAgentsPoller {
     private func readNow() {
         waitTask?.cancel()
         waitTask = nil
-        guard isRunning, readTask == nil else { return }
+        guard isRunning, presence.areDisplaysAwake, readTask == nil else { return }
         readTask = Task { [weak self] in await self?.read() }
     }
 
     private func read() async {
-        let outcome: ClaudeAgentsPollOutcome
-        if let binary = ClaudeBinaryLocator.locate() {
-            let read = await ClaudeAgentsReader.read(executable: binary)
-            // Process reads (one per child of each session) run off the main actor.
-            outcome = .read(await Task.detached { read.map { ClaudeBackgroundCommandProbe.annotate($0) } }.value)
-        } else {
-            outcome = .binaryMissing
-        }
+        let outcome = await readOutcome()
         // Stopped meanwhile: `stop` already let go of this task.
         guard !Task.isCancelled else { return }
         await apply(outcome)
@@ -86,5 +86,12 @@ final class ClaudeAgentsPoller {
         lastReadAt = Date()
         readTask = nil
         scheduleNext()
+    }
+
+    private nonisolated static func readFromCLI() async -> ClaudeAgentsPollOutcome {
+        guard let binary = ClaudeBinaryLocator.locate() else { return .binaryMissing }
+        let result = await ClaudeAgentsReader.read(executable: binary)
+        // The probe runs off the main actor.
+        return .read(result.map { ClaudeBackgroundCommandProbe.annotate($0) })
     }
 }

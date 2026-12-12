@@ -90,41 +90,15 @@ else
     info "launchctl skipped (--skip-launchctl)"
 fi
 
-# 5. Diff di settings.json, calcolato su una copia temporanea (con una cartella dati temporanea)
-if [ "$DRY_RUN" -eq 1 ] || [ ! -x "$INSTALLED_HOOK" ]; then
-    PREVIEW_HOOK="$DIST_APP/Contents/Resources/bin/$HOOK_NAME"
-else
-    PREVIEW_HOOK="$INSTALLED_HOOK"
-fi
-if [ ! -x "$PREVIEW_HOOK" ]; then
-    info "[dry-run] no hook binary available (build missing): cannot show the diff of $SETTINGS_FILE"
-    exit 0
-fi
-
-PREVIEW_DIR="$(mktemp -d)"
-trap 'rm -rf "$PREVIEW_DIR"' EXIT
-PREVIEW_SETTINGS="$PREVIEW_DIR/settings.json"
-[ ! -f "$SETTINGS_FILE" ] || cp "$SETTINGS_FILE" "$PREVIEW_SETTINGS"
-# `setup --dry-run` stampa solo il diff minimo (o "already configured") e non riscrive il file.
-PREVIEW_OUTPUT="$(XENEON_AI_DASHBOARD_CLAUDE_SETTINGS="$PREVIEW_SETTINGS" XENEON_AI_DASHBOARD_DATA_DIR="$PREVIEW_DIR/data" \
-    "$PREVIEW_HOOK" setup --only claude --dry-run)" || die "could not compute the changes to $SETTINGS_FILE"
-if [[ "$PREVIEW_OUTPUT" == *"already configured"* ]]; then
-    info "Claude Code integration already up to date"
-    exit 0
-fi
-info "Planned changes to $SETTINGS_FILE"
-# Il binario di anteprima puo' stare in dist/ e il file e' una copia temporanea: nel diff mostra i percorsi veri.
-printf '%s\n' "$PREVIEW_OUTPUT" | sed -e "s|$PREVIEW_HOOK|$INSTALLED_HOOK|g" -e "s|$PREVIEW_SETTINGS|$SETTINGS_FILE|g"
-
-APPLY_HINT="To apply them later: \"$INSTALLED_HOOK\" setup --only claude"
+# 5. Delega diff, conferma e scrittura alla stessa invocazione di setup.
 if [ "$DRY_RUN" -eq 1 ]; then
-    info "[dry-run] no changes applied to $SETTINGS_FILE"
-    exit 0
-fi
-if confirm "Apply these changes to ~/.claude/settings.json?"; then
-    "$INSTALLED_HOOK" setup --only claude --yes
-    info "Claude Code integration installed (one-time backup of the original: $SETTINGS_FILE.xeneon-ai-dashboard.bak)"
+    PREVIEW_HOOK="$DIST_APP/Contents/Resources/bin/$HOOK_NAME"
+    [ -x "$PREVIEW_HOOK" ] || PREVIEW_HOOK="$INSTALLED_HOOK"
+    if [ ! -x "$PREVIEW_HOOK" ]; then
+        info "[dry-run] no hook binary available (build missing): cannot show the diff of $SETTINGS_FILE"
+        exit 0
+    fi
+    XENEON_AI_DASHBOARD_PREVIEW_HOOK_PATH="$INSTALLED_HOOK" "$PREVIEW_HOOK" setup --only claude --dry-run
 else
-    echo
-    info "Changes NOT applied. $APPLY_HINT"
+    "$INSTALLED_HOOK" setup --only claude
 fi

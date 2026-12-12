@@ -22,7 +22,8 @@ final class IngestionWorker: @unchecked Sendable {
                 willRunPass?()
                 let events = Result { try service.ingest(scope) }
                 continuation.resume(returning: IngestionPassResult(
-                    events: events, errors: service.lastErrors, changes: service.lastChanges
+                    events: events, errors: service.lastErrors, changes: service.lastChanges,
+                    latestHookEvents: service.latestHookEvents
                 ))
             }
         }

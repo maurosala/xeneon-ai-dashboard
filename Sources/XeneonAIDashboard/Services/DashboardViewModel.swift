@@ -22,9 +22,15 @@ import DashboardCore
 @Observable
 final class DashboardViewModel {
     private(set) var state: DashboardState = .empty {
-        didSet { reproject() }
+        didSet {
+            reproject()
+            onSessionsChanged?(state.sessions)
+        }
     }
     private(set) var now = Date()
+    private(set) var latestHookEvents: [Provider: Date] = [:]
+    private(set) var lastIntegrationCheck: [Provider: IntegrationCheck] = [:]
+    @ObservationIgnored var onSessionsChanged: (([SessionSnapshot]) -> Void)?
     /// `true` until the first refresh completes (the first import of the whole history can take a minute).
     private(set) var isImporting = true
     /// From `ConsolePreferencesStore`.
@@ -97,7 +103,11 @@ final class DashboardViewModel {
     private func runRefreshes() async {
         while let scope = pendingScope, let engine, !Task.isCancelled {
             pendingScope = nil
-            if await engine.ingest(now: Date(), scope: scope) { onClaudeTurnEnded?() }
+            let endedClaudeTurn = await engine.ingest(now: Date(), scope: scope)
+            guard !Task.isCancelled else { return }
+            if endedClaudeTurn { onClaudeTurnEnded?() }
+            let hooks = await engine.latestHookEvents
+            if latestHookEvents != hooks { latestHookEvents = hooks }
             await update { engine, now in try await engine.rebuild(now: now) }
             isImporting = false
         }
@@ -112,6 +122,7 @@ final class DashboardViewModel {
 
     /// Folds a `claude agents` poll into the state, in order with refreshes.
     func applyClaudeAgents(_ outcome: ClaudeAgentsPollOutcome) async {
+        lastIntegrationCheck[.claude] = IntegrationCheck(status: outcome.integrationStatus, checkedAt: Date())
         await update { engine, now in try await engine.applyClaudeAgents(outcome, now: now) }
     }
 
@@ -123,6 +134,7 @@ final class DashboardViewModel {
 
     /// Folds a Codex app-server read (reading and integration status) into the state, in order with refreshes.
     func applyCodexQuota(_ outcome: CodexQuotaOutcome) async {
+        lastIntegrationCheck[.codex] = IntegrationCheck(status: outcome.integrationStatus, checkedAt: Date())
         await update { engine, now in try await engine.applyCodexQuota(outcome, now: now) }
     }
 
@@ -138,6 +150,7 @@ final class DashboardViewModel {
 
     /// Folds an `agy usage --json` read (reading and integration status) into the state, in order with refreshes.
     func applyAntigravityQuota(_ outcome: AntigravityQuotaOutcome) async {
+        lastIntegrationCheck[.antigravity] = IntegrationCheck(status: outcome.integrationStatus, checkedAt: Date())
         await update { engine, now in try await engine.applyAntigravityQuota(outcome, now: now) }
     }
 
@@ -259,4 +272,9 @@ final class DashboardViewModel {
         }
         return succeeded
     }
+}
+
+struct IntegrationCheck {
+    let status: IntegrationStatus
+    let checkedAt: Date
 }

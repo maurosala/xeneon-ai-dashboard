@@ -80,9 +80,9 @@ final class AnthropicUsagePoller {
         send { await $0.start() }
     }
 
-    /// A Claude turn ended: the loop asks again once its minimum interval allows (`UsagePollLoop.turnEnded`).
-    func turnEnded() {
-        send { await $0.turnEnded() }
+    /// An explicit refresh or a Claude turn end asks again once the loop permits it.
+    func requestRefresh() {
+        send { await $0.requestRefresh() }
     }
 
     func stop() {

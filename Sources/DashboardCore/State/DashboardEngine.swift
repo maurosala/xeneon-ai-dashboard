@@ -57,6 +57,7 @@ public actor DashboardEngine {
     private let hookLogURL: URL
     private let rotatedHookLogURL: URL
     private var hasStartedActivityReplay = false
+    public private(set) var latestHookEvents: [Provider: Date] = [:]
     /// In memory only: a successful read that changed nothing is not saved.
     private var claudeAgentsReceivedAt: Date?
     private var reportedIntegrations: [Provider: IntegrationStatus] = [:]
@@ -283,6 +284,7 @@ public actor DashboardEngine {
         passesInFlight += 1
         let pass = await ingestion.run(scope)
         passesInFlight -= 1
+        latestHookEvents.merge(pass.latestHookEvents, uniquingKeysWith: max)
         let before = sessions
         var endedClaudeTurn = false
         do {
@@ -319,6 +321,7 @@ public actor DashboardEngine {
     /// Seeds the log with the launch replay; a hook log it could not read is logged, with no text from it.
     private func seedActivity(with outcome: ActivityReplay.Outcome) {
         if outcome.isHookLogUnreadable { log(EngineLogCopy.activityReplayUnreadable) }
+        latestHookEvents.merge(outcome.latestHookEvents, uniquingKeysWith: max)
         activity.seed(with: outcome.events)
     }
 

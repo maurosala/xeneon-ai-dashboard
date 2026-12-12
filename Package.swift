@@ -22,5 +22,9 @@ let package = Package(
             dependencies: ["DashboardCore"],
             resources: [.copy("Fixtures")]
         ),
+        .testTarget(
+            name: "DashboardAppTests",
+            dependencies: ["XeneonAIDashboard", "DashboardCore"]
+        ),
     ]
 )

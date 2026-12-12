@@ -36,6 +36,7 @@ struct IngestionPassResult: Sendable {
     let events: Result<[SessionEvent], Error>
     let errors: [String]
     let changes: ArchiveChanges
+    let latestHookEvents: [Provider: Date]
 }
 
 /// Which files one ingestion pass reads.

@@ -18,6 +18,7 @@ final class AppController {
     let usagePoller: AnthropicUsagePoller
     /// Runs the animations only while the dashboard can be seen and the animations are live.
     let animationGate = AnimationGate()
+    let requestNotifications = RequestNotifications()
     /// The settings window edits it; changes reach the window and the animations at once.
     let appearance = AppearanceStore()
     /// The settings window edits it; changes reach the dashboard at once.
@@ -62,10 +63,17 @@ final class AppController {
             self?.viewModel.visibleProviders = $0.visibleProviders
             self?.viewModel.supervisionEnabled = $0.supervisionEnabled
         }
+        requestNotifications.onOpen = { [weak self] in self?.showWindow() }
+        requestNotifications.start()
+        viewModel.onSessionsChanged = { [weak self] sessions in
+            guard let self else { return }
+            requestNotifications.observe(sessions, visibleProviders: preferences.visibleProviders,
+                                         isWindowVisible: animationGate.presence.isWindowVisible)
+        }
         viewModel.start(paths: paths, anthropicAPIEnabled: usagePoller.isEnabled)
         startRequestListener(paths)
         usagePoller.onEnabledChange = { [weak self] in self?.viewModel.setAnthropicAPIEnabled($0) }
-        viewModel.onClaudeTurnEnded = { [weak self] in self?.usagePoller.turnEnded() }
+        viewModel.onClaudeTurnEnded = { [weak self] in self?.usagePoller.requestRefresh() }
         startWatching(paths)
         usagePoller.start()
         setKeepsDisplaysAwake(true)
@@ -165,7 +173,7 @@ final class AppController {
     /// "Impostazioni…": `open` shows the settings window (SwiftUI `openSettings`, the `Settings` scene); this puts it
     /// in front of other apps. A menu-bar app is not active, and macOS may refuse to activate it, so the window is
     /// also ordered front on its own: here when it already exists, from `settingsWindowAppeared` when `open` has
-    /// just created it. While the dashboard floats, the settings window floats too, or it would open behind it.
+    /// just created it. Edge and Floating need Settings at a higher window level than the dashboard.
     func showSettings(open: () -> Void) {
         NSApp.activate()
         open()
@@ -193,6 +201,10 @@ final class AppController {
 
     func refreshNow() {
         viewModel.requestRefresh()
+        agentsPoller.requestRefresh()
+        codexPoller.requestRefresh()
+        antigravityPoller.requestRefresh()
+        usagePoller.requestRefresh()
     }
 
     // MARK: Private
@@ -204,11 +216,8 @@ final class AppController {
         settingsWindow.orderFrontRegardless()
     }
 
-    /// The settings window shares the dashboard's floating level while it floats (Floating, not full screen), so it
-    /// never opens behind it; otherwise it is a normal window.
     private func applySettingsLevel() {
-        let floats = DisplayRules.floatsAboveOthers(windowMode, isFullScreen: isFullScreen)
-        settingsWindow?.level = floats ? ShellSettings.floatingWindowLevel : ShellSettings.windowLevel
+        settingsWindow?.level = ShellSettings.settingsWindowLevel(mode: windowMode, isFullScreen: isFullScreen)
     }
 
     /// The window shows the settings adapted to "Riduci trasparenza"; the stored settings never change.
@@ -228,8 +237,10 @@ final class AppController {
     private func place(_ newPlacement: WindowPlacement, edgeScreen: NSScreen?, activates: Bool = true) {
         placement = newPlacement
         windowMode = newPlacement.mode
-        windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen, activates: activates)
+        let settingsWereKey = settingsWindow?.isKeyWindow == true
+        windowController?.apply(newPlacement.mode, edgeScreen: edgeScreen, activates: activates && !settingsWereKey)
         applySettingsLevel()
+        if settingsWereKey { settingsWindow?.orderFrontRegardless() }
     }
 
     /// Edge vanished while on it → window (preference unchanged); back → Edge. A chosen window never moves;

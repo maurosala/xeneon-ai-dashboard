@@ -84,7 +84,10 @@ public actor UsagePollLoop {
 
     /// A Claude turn ended, so its usage is in the limits: polls once `usageTurnEndMinInterval` has passed since the
     /// last request, unless a poll is already due by then. Nothing while stopped, disabled or backing off.
-    public func turnEnded() {
+    public func turnEnded() { requestRefresh() }
+
+    /// Bring the next read forward while respecting both the minimum request interval and an active backoff.
+    public func requestRefresh() {
         guard isStarted, isEnabled, !schedule.isBackingOff else { return }
         let current = now()
         let due = lastRequestAt.map { max(current, $0.addingTimeInterval(AppConstants.usageTurnEndMinInterval)) } ?? current

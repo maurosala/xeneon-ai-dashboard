@@ -23,6 +23,7 @@ final class ProviderQuotaPoller<Service: ProviderQuotaService> {
     private var failures = 0
     private var readTask: Task<Void, Never>?
     private var waitTask: Task<Void, Never>?
+    private var suspension: Task<Void, Never>?
 
     init(service: Service) {
         self.service = service
@@ -37,8 +38,11 @@ final class ProviderQuotaPoller<Service: ProviderQuotaService> {
 
     /// Stops reading and suspends the service (the Codex server is closed), after any read in flight.
     func stop() {
-        cancelReads()
-        Task { [service] in await service.suspend() }
+        guard isRunning else { return }
+        isRunning = false
+        waitTask?.cancel()
+        waitTask = nil
+        suspendReads()
     }
 
     /// Quitting: stops reading and shuts the service down now, without waiting for a read in flight to end on its own.
@@ -46,8 +50,13 @@ final class ProviderQuotaPoller<Service: ProviderQuotaService> {
     /// (`codexShutdownGrace`, then `credentialReadKillGrace` after SIGTERM and after SIGKILL), an `agy` read cancelled
     /// and its process gone.
     func shutDown() async {
-        cancelReads()
+        isRunning = false
+        waitTask?.cancel()
+        waitTask = nil
+        readTask?.cancel()
+        readTask = nil
         await service.shutDown()
+        await suspension?.value
     }
 
     /// From `AnimationGate.onPresenceChange`.
@@ -55,18 +64,27 @@ final class ProviderQuotaPoller<Service: ProviderQuotaService> {
         let didWake = !presence.areDisplaysAwake && newPresence.areDisplaysAwake
         let didSleep = presence.areDisplaysAwake && !newPresence.areDisplaysAwake
         presence = newPresence
-        if didSleep { Task { [service] in await service.suspend() } }
+        if didSleep, isRunning { suspendReads() }
         if didWake { readNow() } else { scheduleNext() }
+    }
+
+    func requestRefresh() {
+        guard failures == 0 else { return }  // Keep the scheduled retry during backoff.
+        readNow()
     }
 
     // MARK: Private
 
-    private func cancelReads() {
-        isRunning = false
-        waitTask?.cancel()
-        waitTask = nil
-        readTask?.cancel()
+    private func suspendReads() {
+        let previous = suspension
+        let read = readTask
+        read?.cancel()
         readTask = nil
+        suspension = Task { [service] in
+            await previous?.value
+            await read?.value
+            await service.suspend()
+        }
     }
 
     private func scheduleNext() {
@@ -86,11 +104,15 @@ final class ProviderQuotaPoller<Service: ProviderQuotaService> {
     private func readNow() {
         waitTask?.cancel()
         waitTask = nil
-        guard isRunning, readTask == nil else { return }
-        readTask = Task { [weak self] in await self?.read() }
+        guard isRunning, presence.areDisplaysAwake, readTask == nil else { return }
+        let resumeAfter = suspension
+        readTask = Task { [weak self] in await self?.read(after: resumeAfter) }
     }
 
-    private func read() async {
+    private func read(after suspension: Task<Void, Never>?) async {
+        // A fast wake can request a read before the previous sleep closed the service.
+        await suspension?.value
+        guard !Task.isCancelled else { return }
         await service.readNow()
         let failures = await service.failures
         // Stopped meanwhile: `stop` already let go of this task.

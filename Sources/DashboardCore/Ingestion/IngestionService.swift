@@ -41,6 +41,7 @@ public final class IngestionService {
     public private(set) var lastErrors: [String] = []
     /// What the last pass stored in the archive.
     public private(set) var lastChanges = ArchiveChanges.none
+    private(set) var latestHookEvents: [Provider: Date] = [:]
 
     public init(
         paths: SourcePaths,
@@ -124,7 +125,7 @@ public final class IngestionService {
         let url = paths.hookEvents
         try forEachNewChunk(of: url, size: SourceFileScanner.size(of: url)) { chunk in
             try commit(records: [], limits: nil, chunk: chunk, for: url)
-            events += chunk.lines.compactMap(HookEventParser.parse)
+            events += chunk.lines.compactMap { HookEventParser.parse(line: $0, updating: &latestHookEvents) }
         }
         try rotateHookLogIfNeeded(into: &events)
     }
@@ -134,10 +135,14 @@ public final class IngestionService {
         let consumed = try offsets.offset(for: url.path)
         guard consumed > hookLogRotationBytes else { return }
         try willRotateHookLog?()
-        // rename(2) atomically replaces an existing `.1`.
-        guard rename(url.path, paths.rotatedHookEvents.path) == 0 else {
-            throw IntegrationError.fileOperation(operation: AppConstants.renameOperation, path: url.path, code: errno)
+        // Wait for a later pass if a producer still has the old file open. The lock only covers the rename:
+        // once acquired exclusively, every previous writer has closed the old inode and new writers open the new log.
+        let rotated: Void? = try HookLogLock.withLock(for: url, operation: LOCK_EX | LOCK_NB) {
+            guard rename(url.path, paths.rotatedHookEvents.path) == 0 else {
+                throw IntegrationError.fileOperation(operation: AppConstants.renameOperation, path: url.path, code: errno)
+            }
         }
+        guard rotated != nil else { return }
         // The offset belongs to the renamed file now: it is reset even when draining fails.
         let drained: [String]
         do {
@@ -147,7 +152,7 @@ public final class IngestionService {
             throw error
         }
         try offsets.setOffset(0, for: url.path)
-        events += drained.compactMap(HookEventParser.parse)
+        events += drained.compactMap { HookEventParser.parse(line: $0, updating: &latestHookEvents) }
     }
 
     /// Complete lines of `url` after `offset`, read in pieces.

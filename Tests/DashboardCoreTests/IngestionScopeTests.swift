@@ -129,6 +129,45 @@ private func hookLine(_ event: String, ts: Double = 1_796_715_700, extra: String
         #expect(try box.store.offset(for: box.paths.hookEvents.path) == 0)
     }
 
+    @Test func rotationWaitsForAWriterThatAlreadyOpenedTheLog() throws {
+        let box = try IngestionSandbox()
+        defer { box.cleanUp() }
+        let lines = try fixtureLines("hook-events")
+        try box.write(Array(lines.prefix(2)), to: box.paths.hookEvents)
+        let service = IngestionService(paths: box.paths, store: box.store, hookLogRotationBytes: 100)
+
+        try HookLogLock.withLock(for: box.paths.hookEvents, operation: LOCK_SH) {
+            let writer = try FileHandle(forWritingTo: box.paths.hookEvents)
+            defer { try? writer.close() }
+            try writer.seekToEnd()
+
+            #expect(try service.ingestAll().count == 2)
+            #expect(!FileManager.default.fileExists(atPath: box.paths.rotatedHookEvents.path))
+            try writer.write(contentsOf: Data((lines[4] + "\n").utf8))
+        }
+
+        #expect(try service.ingestAll().map(\.kind) == [.stopped])
+        #expect(FileManager.default.fileExists(atPath: box.paths.rotatedHookEvents.path))
+        #expect(try service.ingestAll().isEmpty)
+    }
+
+    @Test func lastHookTimesAreRecoveredAfterRestartAndIncludeNonSessionEvents() async throws {
+        let box = try IngestionSandbox()
+        defer { box.cleanUp() }
+        let now = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
+        let older = now.addingTimeInterval(-15)
+        try HookEventRecorder.record(provider: .codex, event: "Stop", stdin: Data(), paths: box.paths, now: now)
+        try HookEventRecorder.record(event: "Stop", stdin: Data(), paths: box.paths, now: older)
+        try HookEventRecorder.record(provider: .codex, event: "Stop", stdin: Data(), paths: box.paths, now: older)
+        let engine = try DashboardEngine.open(paths: box.paths)
+        await engine.ingest(now: now)
+        #expect(await engine.latestHookEvents == [.codex: now, .claude: older])
+
+        let restarted = try DashboardEngine.open(paths: box.paths)
+        await restarted.ingest(now: now)
+        #expect(await restarted.latestHookEvents == [.codex: now, .claude: older])
+    }
+
     @Test func failedHookLogReadNeverRotates() throws {
         let box = try IngestionSandbox()
         defer { box.cleanUp() }

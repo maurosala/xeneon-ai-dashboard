@@ -92,7 +92,12 @@ func runSetupCommand(teardown isTeardown: Bool) -> Int32 {
             warn(SetupCopy.binaryUnknown)
             return EX_SOFTWARE
         }
-        action = .setup(hookBinary: binary)
+        let previewPath = ProcessInfo.processInfo.environment[SetupCopy.previewHookPathKey]
+        if options.isDryRun, let previewPath, !previewPath.isEmpty {
+            action = .setup(hookBinary: URL(fileURLWithPath: previewPath).resolvingSymlinksInPath().path)
+        } else {
+            action = .setup(hookBinary: binary)
+        }
     }
     return SetupCommand(action: action, options: options, installers: installers).run()
 }

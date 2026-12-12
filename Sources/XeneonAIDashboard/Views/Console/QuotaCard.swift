@@ -30,24 +30,26 @@ struct QuotaCard: View {
     private var color: Color { Theme.Palette.provider(provider) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let display, showsReadout {
-                readout(display)
-            } else {
-                QuotaCardHeader(provider: provider, scale: scale)
-                    .padding(.bottom, Theme.Quota.rowGap * scale)
-                statusText(status.map { Copy.quotaStatus($0, provider: provider) } ?? Copy.noReading)
-                Spacer(minLength: 0)
+        Button(action: onToggleFilter) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let display, showsReadout {
+                    readout(display)
+                } else {
+                    QuotaCardHeader(provider: provider, scale: scale)
+                        .padding(.bottom, Theme.Quota.rowGap * scale)
+                    statusText(status.map { Copy.quotaStatus($0, provider: provider) } ?? Copy.noReading)
+                    Spacer(minLength: 0)
+                }
             }
+            .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
+            .padding(.horizontal, Theme.Quota.paddingH * scale)
+            .padding(.vertical, Theme.Quota.paddingV * scale)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .consoleCard(isFiltering ? .followed(color) : .neutral, scale: scale)
+            // The padding and the gaps are the card's too.
+            .contentShape(Rectangle())
         }
-        .foregroundStyle(Theme.Palette.secondaryText(highContrast: increaseContrast))
-        .padding(.horizontal, Theme.Quota.paddingH * scale)
-        .padding(.vertical, Theme.Quota.paddingV * scale)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .consoleCard(isFiltering ? .followed(color) : .neutral, scale: scale)
-        // The padding and the gaps are the card's too.
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onToggleFilter)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Copy.providerName(provider))
         .accessibilityHint(isFiltering ? Copy.showAllSessionsHint : Copy.showOnlySessionsHint(provider))

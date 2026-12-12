@@ -26,12 +26,24 @@ struct SettingsView: View {
             }
             Section(Copy.supervisionSection) {
                 SupervisionToggle(store: controller.preferences)
+                let notifications = controller.requestNotifications
+                Toggle(Copy.requestNotifications, isOn: Binding(
+                    get: { notifications.isEnabled },
+                    set: { notifications.setEnabled($0) }
+                ))
+                .disabled(!notifications.isAvailable)
+                if notifications.isEnabled, notifications.authorization == .denied {
+                    Text(Copy.notificationsPermission).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            Section(Copy.integrationsSection) {
+                IntegrationSettingsSection(controller: controller)
             }
         }
         .formStyle(.grouped)
         .navigationTitle(Copy.settingsTitle)
-        .frame(width: ShellSettings.settingsWidth)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: ShellSettings.settingsWidth, height: ShellSettings.settingsHeight)
+        .onAppear { controller.requestNotifications.refreshAuthorization() }
         .background { WindowAccessor(onWindow: onWindow) }
     }
 }

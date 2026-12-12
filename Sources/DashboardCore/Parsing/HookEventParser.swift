@@ -14,16 +14,22 @@ public enum HookEventParser {
     }
 
     public static func parse(line: String) -> SessionEvent? {
+        var latest: [Provider: Date] = [:]
+        return parse(line: line, updating: &latest)
+    }
+
+    /// The relay was reached even when a valid envelope cannot change the session state.
+    static func parse(line: String, updating latest: inout [Provider: Date]) -> SessionEvent? {
         guard let data = line.data(using: .utf8),
               let raw = try? JSONDecoder().decode(RawLine.self, from: data),
-              let ts = raw.ts,
-              let name = raw.event,
-              let provider = provider(of: raw),
-              let mapped = mapped(provider: provider, name: name, raw: raw)
+              let ts = raw.ts, let name = raw.event, let provider = provider(of: raw)
         else { return nil }
+        let timestamp = Date(timeIntervalSince1970: ts)
+        latest[provider] = max(latest[provider] ?? timestamp, timestamp)
+        guard let mapped = mapped(provider: provider, name: name, raw: raw) else { return nil }
         return SessionEvent(
             provider: provider, sessionId: mapped.sessionId, project: mapped.project,
-            timestamp: Date(timeIntervalSince1970: ts), kind: mapped.kind, isFromSubagent: mapped.isFromSubagent,
+            timestamp: timestamp, kind: mapped.kind, isFromSubagent: mapped.isFromSubagent,
             action: mapped.action)
     }
 

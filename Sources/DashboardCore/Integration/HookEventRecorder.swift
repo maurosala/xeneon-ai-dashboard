@@ -15,7 +15,9 @@ public enum HookEventRecorder {
     public static func record(provider: Provider, event: String, stdin: Data, paths: SourcePaths, now: Date = Date()) throws {
         let line = try line(provider: provider, event: event, stdin: stdin, now: now)
         try FileManager.default.createDirectory(at: paths.dataDir, withIntermediateDirectories: true)
-        try append(line, to: paths.hookEvents)
+        try HookLogLock.withLock(for: paths.hookEvents, operation: LOCK_SH) {
+            try append(line, to: paths.hookEvents)
+        }
     }
 
     /// Only `ClaudeIntegrationKeys.keptPayloadFields` of a Claude or Codex stdin object are kept (Ruling R7): never

@@ -128,7 +128,7 @@ struct DashboardView: View {
 
     /// Outside the wide layout, a row tap and STATISTICS also open the detail; a second STATISTICS closes it. With
     /// the detail on screen, a second tap on the pinned row goes back to following.
-    private func consoleZones(mode: LayoutMode) -> ConsoleZones {
+    func consoleZones(mode: LayoutMode) -> ConsoleZones {
         let opening = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
         let opened = opening.togglingStatistics(isActive: isStatisticsShown(mode: mode)) {
             if mode != .wide { isDetailPresented.wrappedValue = false }

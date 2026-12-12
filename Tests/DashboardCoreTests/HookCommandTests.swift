@@ -352,7 +352,8 @@ final class HookCommandTests {
         let files = try #require(FileManager.default.enumerator(at: directory.url, includingPropertiesForKeys: nil))
             .compactMap { $0 as? URL }
             .filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
-        #expect(files.map(\.lastPathComponent) == ["hook-events.jsonl"])
+        #expect(Set(files.map(\.lastPathComponent)) == ["hook-events.jsonl", "hook-events.jsonl.lock"])
+        #expect(try Data(contentsOf: directory.url.appendingPathComponent("hook-events.jsonl.lock")).isEmpty)
         for file in files {
             #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains(marker), "\(file.lastPathComponent)")
         }
@@ -523,6 +524,38 @@ final class HookCommandTests {
         try broken.write(to: settings)
         #expect(try run(["install"]).status != 0)
         #expect(try Data(contentsOf: settings) == broken)
+    }
+
+    @Test func quotaBinaryReportsStoredSourcesAndExitCodes() throws {
+        let newDatabase = try run(["quota", "--json"])
+        #expect(newDatabase.status == 1)
+        #expect(newDatabase.stdout.isEmpty)
+        #expect(!newDatabase.stderr.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: dataDir.path))
+
+        let invalid = try run(["quota", "--provider", "unknown"])
+        #expect(invalid.status == 2)
+        #expect(invalid.stdout.isEmpty)
+        #expect(!invalid.stderr.isEmpty)
+
+        try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        let store = try UsageStore(databaseURL: dataDir.appendingPathComponent(AppConstants.databaseFileName))
+        let now = Date()
+        for (source, usedPercent) in [(QuotaSource.anthropicAPI, 80.0), (.statusLine, 20.0)] {
+            let window = LimitWindow(usedPercent: usedPercent, windowMinutes: 300, resetsAt: now.addingTimeInterval(3600))
+            try store.saveReading(.init(provider: .claude, fiveHour: window, weekly: nil, observedAt: now, source: source))
+        }
+
+        let result = try run(["quota", "--provider", "claude", "--json"])
+        #expect(result.status == 0)
+        #expect(result.stderr.isEmpty)
+        let json = try #require(JSONSerialization.jsonObject(with: result.stdout) as? [String: Any])
+        let providers = try #require(json["providers"] as? [[String: Any]])
+        #expect(providers.count == 1)
+        #expect(providers.first?["source"] as? String == "anthropicAPI")
+        let window = try #require(providers.first?["fiveHour"] as? [String: Any])
+        #expect(window["remainingPercent"] as? Double == 20)
+        #expect(providers.first?["sourcesDisagree"] as? Bool == true)
     }
 
     @Test func unknownSubcommandFails() throws {

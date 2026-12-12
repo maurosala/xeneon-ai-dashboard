@@ -11,6 +11,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.start()
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        controller.requestNotifications.refreshAuthorization()
+    }
+
     /// Terminates once the quota services are shut down (`AppController.prepareToQuit`: the Codex app-server closed,
     /// bounded by its close sequence, and any `agy` read killed): `applicationWillTerminate` comes too late to await
     /// them, the process would exit first.

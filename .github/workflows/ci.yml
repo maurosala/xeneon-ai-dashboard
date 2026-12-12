@@ -33,3 +33,6 @@ jobs:
 
       - name: Build dell'app
         run: scripts/build-app.sh
+
+      - name: Smoke test del pacchetto e dell'installer
+        run: python3 scripts/ci-smoke.py

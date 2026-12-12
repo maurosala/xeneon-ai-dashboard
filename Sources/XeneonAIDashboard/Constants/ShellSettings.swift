@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DashboardCore
 
 /// Window, menu bar, power and refresh settings of the app shell.
 enum ShellSettings {
@@ -28,6 +29,15 @@ enum ShellSettings {
     /// Floating: above other apps' windows; back to `windowLevel` while full screen.
     static let floatingWindowLevel: NSWindow.Level = .floating
 
+    /// A dashboard that uses an elevated level can reorder itself without covering Settings.
+    static func settingsWindowLevel(mode: WindowMode, isFullScreen: Bool) -> NSWindow.Level {
+        if mode == .edge { return NSWindow.Level(rawValue: edgeWindowLevel.rawValue + 1) }
+        if DisplayRules.floatsAboveOthers(mode, isFullScreen: isFullScreen) {
+            return NSWindow.Level(rawValue: floatingWindowLevel.rawValue + 1)
+        }
+        return windowLevel
+    }
+
     // Translucent background (spec "Pannello Impostazioni"): the desktop behind the window, blurred and dark.
     static let blurMaterial: NSVisualEffectView.Material = .hudWindow
     static let blurBlending: NSVisualEffectView.BlendingMode = .behindWindow
@@ -37,6 +47,7 @@ enum ShellSettings {
 
     // Preferences (UserDefaults keys; the appearance keys are `AppearanceKeys` in Core)
     static let windowModeKey = "windowMode"
+    static let requestNotificationsKey = "requestNotifications"
     static let anthropicLimitsKey = "readAnthropicLimits"
 
     // Menu bar
@@ -44,7 +55,8 @@ enum ShellSettings {
     static let fullScreenShortcut = KeyboardShortcut("f", modifiers: [.control, .command])
 
     // Settings window
-    static let settingsWidth: CGFloat = 420
+    static let settingsWidth: CGFloat = 460
+    static let settingsHeight: CGFloat = 600
     /// Opacity slider step (5%).
     static let opacityStep: Double = 0.05
 

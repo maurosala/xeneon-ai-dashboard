@@ -138,7 +138,7 @@ antigravity  (antigravityCLI, read 29 s ago)
 
 With `--json` each provider has `provider`, `source`, `observedAt`, `ageSeconds`, `sourcesDisagree`, `fiveHour`, `weekly` and `groups` (Antigravity's model groups); each window has a `status` and, when it has them, `remainingPercent`, `usedPercent` and `resetsAt` (ISO 8601, UTC). `status` is `official` (fresh reading), `estimated` (older than 30 minutes, shown with "~"), `notYetUsed` (all of it left), `resetSinceObserved` (the window has reset since the reading), `notOffered` (the plan has no such window: a Codex plan with a weekly limit only; text `no limit on this plan`) or `unavailable` (no data).
 
-The numbers are the quota cards' own: the command reads the dashboard's database (read-only, no network, no `codex` or `agy` launched), so they are as fresh as the running dashboard, which updates about every minute; `ageSeconds` tells how old they are. Exit codes: `0` with output, `1` when there is no reading yet (stdout empty, message on stderr), `2` for bad arguments.
+The command reads stored quota readings from the dashboard database in read-only mode. `ageSeconds` reports the age of the reading. The CLI considers every archived source and every requested provider. If you turn off “Read Limits from Anthropic”, the Claude card excludes that source, while the command can still select a previously stored Anthropic reading. Exit codes: `0` with output, `1` when there is no usable reading (stdout empty, message on stderr), `2` for bad arguments.
 
 Homebrew puts the command on the PATH. After `scripts/install.sh` it is inside the app: `~/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook`.
 
@@ -153,7 +153,7 @@ The script, in order:
 1. builds (skip with `--no-build`);
 2. copies the app to `~/Applications/XeneonAIDashboard.app`;
 3. installs and loads the LaunchAgent `~/Library/LaunchAgents/com.maurosala.xeneon-ai-dashboard.plist` (the app starts at login; if it crashes it restarts, if you choose "Quit" from the menu it does not);
-4. shows the diff of the changes to `~/.claude/settings.json` and asks before applying them. Without an interactive answer it applies nothing and prints the command to do it later.
+4. shows the diff of the changes to `~/.claude/settings.json` and asks before applying them. If the file changes while the script waits for confirmation, it refuses the change and asks you to rerun it. The script skips integration if you decline or provide no answer.
 
 The script only connects Claude Code (with `xeneon-ai-dashboard-hook setup --only claude`). For Codex and Antigravity run `~/Applications/XeneonAIDashboard.app/Contents/Resources/bin/xeneon-ai-dashboard-hook setup --only codex` afterwards (and approve the hooks with `/hooks` in Codex) and `setup --only antigravity`.
 
@@ -229,6 +229,7 @@ In `~/.claude/settings.json` (backed up once to `settings.json.xeneon-ai-dashboa
 
 - `dashboard.sqlite` token history, plus 24 hours of quota samples (provider, window, percentage and time only) for BURN
 - `hook-events.jsonl` events received from the hooks (rotated at 5 MB into `.1`)
+- `hook-events.jsonl.lock` empty file used to coordinate writes with log rotation
 - `claude-limits.json` latest limits read from the status line
 - `sessions.json` state of recent sessions (so a permission request stays visible after an app restart)
 - `original-statusline.json` original status line (only while the integration is active): **needed to uninstall**
@@ -284,7 +285,7 @@ A hidden provider ("Show …" off) appears in none of these parts: not in the pr
 - Show Window
 - Full Screen (⌃⌘F), only in Standard and Floating
 - Keep Displays Awake (turns the display-sleep block on and off)
-- Refresh Now
+- Refresh Now. Rescans local sources and brings forward Claude, Codex and Antigravity reads when their settings and retry schedules allow it. See the results in Settings… → Integrations.
 - Read Limits from Anthropic (turns on and off the limits read and the Claude Code token renewal, see Privacy), with the read status below it, starting with `Anthropic limits:`:
   - `updated at 09:05` (or `updated yesterday at 23:59`, `updated on 30/11 at 14:07` when it is not from today);
   - `waiting…` before the first read, `off` with the checkbox cleared;
@@ -318,6 +319,12 @@ The ⌃⌘F and ⌘, shortcuts also work with the menu closed, while the dashboa
 
 Accessibility: macOS "Reduce transparency" makes the panels opaque (without changing the saved preference), "Increase contrast" strengthens borders and text.
 
+## Integrations and notifications
+
+Open Settings… → Integrations and expand a provider to see the CLI check and its time, the last hook observed, and the time of the selected quota reading. If there is no recent hook to show, the section includes the setup command. Refresh Now performs the same refresh as the menu item.
+
+In Settings… → Supervision, turn on “Notify me of new requests when the dashboard is hidden” and allow macOS notifications. A new request from a provider shown in Settings can post a notification when the dashboard is covered or closed. The notification contains the provider and project names. Clicking it brings the dashboard forward. This option is off by default.
+
 ## Privacy
 
 Everything stays on the Mac, with three exceptions.
@@ -336,7 +343,7 @@ Nothing else leaves the Mac. `hook-events.jsonl` keeps only the fields the dashb
 
 **Event log.** "Recent activity" and the ticker keep for each event only provider, session, project, state kind, tool name, error category, time and source (`HOOKS` or `CLAUDE AGENTS`): never the text of requests, prompts, messages or answers. The log lives only in memory and is never written to disk.
 
-To delete the events just remove `hook-events.jsonl*` in the data folder. **Do not delete the whole data folder while the integration is installed**: it contains `original-statusline.json`, which is needed to restore the status line. To remove everything use `scripts/uninstall.sh`, which at the end asks whether to delete the history too.
+To delete the saved events, remove `hook-events.jsonl` and `hook-events.jsonl.1` from the data folder and keep the lock file. **Do not delete the whole data folder while the integration is installed**: it contains `original-statusline.json`, which is needed to restore the status line. To remove everything use `scripts/uninstall.sh`, which at the end asks whether to delete the history too.
 
 ## Quota sources
 
@@ -352,7 +359,7 @@ Readings are kept separate per source, never mixed. A fresh reading from the pro
 
 ## Manual checks
 
-The app target has no automated tests: the rules live in Core and are covered by `swift test` (scenarios A–E, O, P of the spec). These checks are done by hand, with the app running.
+`swift test` covers Core, the CLI, hook ingestion, dashboard actions, rendering, and polling with test processes. After building, `python3 scripts/ci-smoke.py` verifies the ZIP, previews and installer with temporary destinations. Use the checks below for live windows, displays, notifications and provider accounts.
 
 | Test | What to do | Expected |
 |---|---|---|
@@ -365,6 +372,9 @@ The app target has no automated tests: the rules live in Core and are covered by
 | L | With the Xeneon Edge connected | Recognised; Edge mode active; fills the screen at 2560 × 720; AUTO/MANUAL work; text legible; disconnecting it switches the window to Standard and reconnecting it goes back to the Edge |
 | M | "Read Limits from Anthropic" on | The menu says `Anthropic limits: updated at …` and the Claude card shows the reading; an error shows in the menu. Do not force a token renewal to test it |
 | N | "Read Limits from Anthropic" off | The menu says `Anthropic limits: off`; no requests to `api.anthropic.com` or `platform.claude.com` (for example with a network monitor); Claude sessions keep updating |
+| Q | Enable notifications, hide the dashboard and trigger a request | One notification with the provider and project. Clicking it brings the window forward. A new request with the dashboard visible stays on the dashboard |
+| R | Start a session for each configured provider and use Refresh Now | Integrations shows the new hook time and the CLI check outcome. The selected quota timestamp advances when the service returns a new reading |
+| S | With the Standard window in front, use ⌘, and ⌃⌘F. Check the toolbar and rows with Tab and VoiceOver | The shortcuts open Settings and toggle full screen. Focused controls have names and can be activated |
 
 In each of the three modes (Edge, Standard, Floating):
 - with a working session, a new request brings the detail to it (`AUTO · SUPERVISING`);
