@@ -168,7 +168,7 @@ I font stanno in `resources/fonts/` e `scripts/build-app.sh` li copia in `Conten
 
 ## Rilasciare una versione
 
-1. Aggiorna `VERSION` (SemVer `MAJOR.MINOR.PATCH`, senza `v`) e fai il merge su `main`.
+1. Aggiorna `VERSION` (SemVer `MAJOR.MINOR.PATCH`, senza `v`) e `clientVersion` in [CodexAppServerKeys.swift](Sources/DashboardCore/Constants/CodexAppServerKeys.swift), poi fai il merge su `main`.
 2. Crea e invia il tag con lo stesso valore:
 
    ```sh
