@@ -49,6 +49,7 @@ enum PreviewRenderer {
             .environment(\.stopsMotion, variant.stopsMotion)
             .environment(\.increaseContrast, variant.increaseContrast)
             .environment(\.isSnapshot, true)
+            .environment(\.systemLoadMonitor, SystemLoadMonitor(fixed: PreviewData.systemLoad))
             .defaultAppStorage(appStorage(variant))
             .frame(width: variant.size.width, height: variant.size.height)
         let renderer = ImageRenderer(content: view)

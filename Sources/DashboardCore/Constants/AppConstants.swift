@@ -247,4 +247,14 @@ public enum AppConstants {
     public static let tokenUnits: [(size: Double, suffix: String)] = [(1e3, "k"), (1e6, "M"), (1e9, "B")]
     /// Scaled values below this keep one decimal ("12,3k"); above it are whole ("123k").
     public static let tokenDecimalLimit: Double = 100
+
+    // The Mac's CPU and memory in the top bar (`SystemLoad`)
+    /// Between two reads, while the window is visible and the displays awake.
+    public static let systemLoadInterval: TimeInterval = 2
+    /// CPU busy share from which the readout turns amber, then red.
+    public static let cpuWarningPercent = 80
+    public static let cpuCriticalPercent = 95
+    /// `kern.memorystatus_vm_pressure_level`: warning and critical (1 is normal).
+    public static let kernelPressureWarning: Int32 = 2
+    public static let kernelPressureCritical: Int32 = 4
 }

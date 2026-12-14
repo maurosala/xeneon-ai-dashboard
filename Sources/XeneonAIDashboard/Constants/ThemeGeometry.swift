@@ -4,8 +4,14 @@ import SwiftUI
 /// Glow radii are SwiftUI shadow/blur radii, about half the mockup's CSS blur values.
 extension Theme {
     enum Size {
-        static let padding: CGFloat = 36
-        static let columnGap: CGFloat = 30
+        /// Zones ↔ window edge on every side (top bar and ticker text too), and between all cards: one margin, one
+        /// gap (spec: spacing-and-system-load).
+        static let padding: CGFloat = 20
+        static let columnGap: CGFloat = cardGap
+        /// Between two cards anywhere: the columns, the quota cards, the session rows.
+        static let cardGap: CGFloat = 12
+        /// Inside a card (quota, detail).
+        static let cardPadding: CGFloat = 16
         static let labelGap: CGFloat = 16
         static let textLineGap: CGFloat = 6
         static let legendGap: CGFloat = 8
@@ -14,7 +20,7 @@ extension Theme {
         // sync indicator. The mockup's footer: 11 px text and 4 px padding, × 1.3.
         static let tickerBarHeight: CGFloat = 31.2
         /// Between the zones and the ticker bar.
-        static let footerGap: CGFloat = 10.4
+        static let footerGap: CGFloat = padding
         /// The ticker line's own height inside the bar.
         static let tickerHeight: CGFloat = 22
         /// Copies of the ticker line laid end to end in the `--render-preview` snapshots, enough for the widest

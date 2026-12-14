@@ -32,6 +32,11 @@ enum PreviewData {
 
     /// The design sketch's Mac.
     static let macName = "Mau M4 Pro"
+    /// The top bar's CPU and memory: the CPU busy, the memory at rest.
+    static let systemLoad = SystemLoad(
+        cpuPercent: 23, cpuLevel: LoadLevel(cpuPercent: 23),
+        memory: SystemLoad.Memory(percent: 41, level: .normal)
+    )
     /// Mockup bar heights (Claude, Codex), oldest day first.
     private static let barHeights: [(claude: Int, codex: Int)] = [
         (20, 30), (40, 10), (55, 5), (25, 0), (35, 8), (10, 0), (5, 0),

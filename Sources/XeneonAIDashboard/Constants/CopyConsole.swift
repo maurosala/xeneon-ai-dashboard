@@ -6,6 +6,10 @@ import DashboardCore
 extension Copy {
     // Console top bar
     static let statistics = "Statistics"
+    /// The Mac's load before STATISTICS (`SystemLoadReadout`).
+    static func cpuLoad(_ percent: Int) -> String { "CPU \(percent)%" }
+    static func memoryLoad(_ percent: Int) -> String { "MEM \(percent)%" }
+    static let loadSeparator = "·"
     /// Top bar, when the computer name cannot be read.
     static let unknownMac = "Mac"
     /// Accessibility label of the ⚙ button.

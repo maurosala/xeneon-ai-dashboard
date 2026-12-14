@@ -32,6 +32,7 @@ struct TopBar: View {
             if !isCompact { name }
             pills
             Spacer(minLength: 0)
+            if !isCompact { SystemLoadReadout() }
             TopBarControls(actions: actions, isCompact: isCompact, isStatisticsActive: isStatisticsActive)
         }
         .lineLimit(1)

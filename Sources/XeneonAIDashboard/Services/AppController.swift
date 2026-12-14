@@ -18,6 +18,8 @@ final class AppController {
     let usagePoller: AnthropicUsagePoller
     /// Runs the animations only while the dashboard can be seen and the animations are live.
     let animationGate = AnimationGate()
+    /// The Mac's CPU and memory for the top bar, read while the dashboard can be seen.
+    let systemLoad = SystemLoadMonitor()
     let requestNotifications = RequestNotifications()
     /// The settings window edits it; changes reach the window and the animations at once.
     let appearance = AppearanceStore()
@@ -96,10 +98,12 @@ final class AppController {
             self?.agentsPoller.update($0)
             self?.codexPoller.update($0)
             self?.antigravityPoller.update($0)
+            self?.systemLoad.update($0)
         }
         agentsPoller.start(presence: animationGate.presence)
         codexPoller.start(presence: animationGate.presence)
         antigravityPoller.start(presence: animationGate.presence)
+        systemLoad.start(presence: animationGate.presence)
         launchedAt = Date()
         let edge = DisplayLocator.edgeScreen()
         isEdgeConnected = edge != nil
@@ -130,6 +134,7 @@ final class AppController {
         agentsPoller.stop()
         codexPoller.stop()
         antigravityPoller.stop()
+        systemLoad.stop()
         requestListener?.stop()
         usagePoller.stop()
         animationGate.stop()

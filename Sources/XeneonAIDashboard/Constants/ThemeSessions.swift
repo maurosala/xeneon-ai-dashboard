@@ -15,12 +15,13 @@ extension Theme {
 
     /// One session card: two lines (dot and title, then tags, state and tool), age and the followed marker on the right.
     enum SessionLine {
-        static let paddingH: CGFloat = 16
+        static let paddingH: CGFloat = Theme.Size.cardPadding
+        /// Compact: only the distance between rows follows `Theme.Size.cardGap`.
         static let paddingV: CGFloat = 5
         static let itemGap: CGFloat = 12
         /// Between the two lines of a row.
         static let lineGap: CGFloat = 2
-        static let rowSpacing: CGFloat = 6
+        static let rowSpacing: CGFloat = Theme.Size.cardGap
         /// Longest a title may grow before truncating, as a share of the row.
         static let titleMaxShare: CGFloat = 0.34
         /// Title (Space Grotesk): the mockup's 15 × 1.3.
@@ -56,8 +57,8 @@ extension Theme {
     /// The detail zone: header, then one console card with the selected session, the statistics or the empty state
     /// (the mockup's detail card, CSS px × 1.3).
     enum Detail {
-        static let paddingH: CGFloat = 26
-        static let paddingV: CGFloat = 26
+        static let paddingH: CGFloat = Theme.Size.cardPadding
+        static let paddingV: CGFloat = Theme.Size.cardPadding
         static let sectionGap: CGFloat = 15.6
         static let factGap: CGFloat = 10.4
         static let factLabelGap: CGFloat = 5.2

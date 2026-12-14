@@ -7,13 +7,15 @@ extension Theme {
     enum TopBar {
         static let height: CGFloat = 50
         /// Between the bar and the zones below it.
-        static let gap: CGFloat = 18
+        static let gap: CGFloat = Theme.Size.padding
         /// Name ↔ pills ↔ controls.
         static let itemGap: CGFloat = 26
         /// Dot ↔ Mac name.
         static let nameGap: CGFloat = 10.4
         static let pillGap: CGFloat = 10.4
         static let buttonGap: CGFloat = 10.4
+        /// "CPU 23%" ↔ "·" ↔ "MEM 41%".
+        static let loadItemGap: CGFloat = 10.4
         /// The Mac's name: Space Grotesk at the mockup's 18 × 1.3.
         static let nameFont: CGFloat = 23.4
         static let nameTracking: CGFloat = -0.01
@@ -55,10 +57,10 @@ extension Theme {
     /// box, then a divider over the other window and the model groups. In the wide and medium layouts the cards
     /// share the quota column (`QuotaColumnLayout`); the extra height spreads between the rows.
     enum Quota {
-        static let paddingH: CGFloat = 18.2
-        static let paddingV: CGFloat = 13
+        static let paddingH: CGFloat = Theme.Size.cardPadding
+        static let paddingV: CGFloat = Theme.Size.cardPadding
         /// Between the cards.
-        static let cardSpacing: CGFloat = 6.5
+        static let cardSpacing: CGFloat = Theme.Size.cardGap
         /// Least room between the rows of a card; the height a card gets above its minimum spreads between them.
         static let rowGap: CGFloat = 7.8
         static let headerGap: CGFloat = 10.4
