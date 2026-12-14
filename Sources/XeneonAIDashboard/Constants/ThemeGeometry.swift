@@ -12,7 +12,7 @@ extension Theme {
         static let cardGap: CGFloat = 12
         /// Inside a card (quota, detail).
         static let cardPadding: CGFloat = 16
-        static let labelGap: CGFloat = 16
+        static let labelGap: CGFloat = cardGap
         static let textLineGap: CGFloat = 6
         static let legendGap: CGFloat = 8
 

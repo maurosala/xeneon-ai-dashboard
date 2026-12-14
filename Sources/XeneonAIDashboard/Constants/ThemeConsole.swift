@@ -62,7 +62,7 @@ extension Theme {
         /// Between the cards.
         static let cardSpacing: CGFloat = Theme.Size.cardGap
         /// Least room between the rows of a card; the height a card gets above its minimum spreads between them.
-        static let rowGap: CGFloat = 7.8
+        static let rowGap: CGFloat = 5.2
         static let headerGap: CGFloat = 10.4
         /// The name's line ↔ the tags dropped under it.
         static let headerLineGap: CGFloat = 2

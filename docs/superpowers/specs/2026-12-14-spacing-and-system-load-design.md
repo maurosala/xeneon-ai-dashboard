@@ -24,6 +24,12 @@ that load the Mac: its CPU and memory belong next to them.
 | Between the session rows | 6 | **12** |
 | Quota card padding | 18.2 × 13 | **16 × 16** |
 | Detail card padding | 26 × 26 | **16 × 16** |
+| Section label ↔ its cards | 16 | **12** (the card gap) |
+| Least gap between a quota card's rows | 7.8 | **5.2** |
+
+The last two keep the three quota cards within the Edge's 720 pt with Antigravity's model groups: with the first six
+changes alone its card was cut at the bottom. The rows of a card spread over any spare height, so the 5.2 shows only
+when the column is full.
 
 Session rows keep their compact vertical padding (5): only their distance changes. On the Edge about ⅔ of a row less
 is visible; the list already scrolls.
