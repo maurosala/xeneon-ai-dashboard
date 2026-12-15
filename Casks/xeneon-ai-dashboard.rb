@@ -1,7 +1,7 @@
 # Aggiornato in automatico dal workflow Release (scripts/update-cask.sh): non cambiare version e sha256 a mano.
 cask "xeneon-ai-dashboard" do
-  version "1.1.1"
-  sha256 "7b34d1e58f0914ef8c78f65e6d9fa50c79611ef5812f70d883c6c93eaa16e7c9"
+  version "1.1.2"
+  sha256 "e2450240cc2b443df8dfebb5ba143636d4d756a6285b44861f11dff21fce5ede"
 
   url "https://github.com/maurosala/xeneon-ai-dashboard/releases/download/#{version}/XeneonAIDashboard-#{version}.zip"
   name "Xeneon AI Dashboard"
