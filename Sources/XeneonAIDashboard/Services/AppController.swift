@@ -38,6 +38,7 @@ final class AppController {
         agentsPoller = ClaudeAgentsPoller { [weak model] outcome in await model?.applyClaudeAgents(outcome) }
         codexPoller = ProviderQuotaPoller(service: CodexQuotaService(
             untitledThreads: { [weak model] in await model?.untitledSessionIds(of: .codex) ?? [] },
+            heldThreads: { [weak model] in await model?.sessionIds(of: .codex) ?? [] },
             applyThreadNames: { [weak model] names in await model?.applyCodexThreadNames(names) },
             apply: { [weak model] outcome in await model?.applyCodexQuota(outcome) }
         ))

@@ -28,6 +28,9 @@ struct TitleLookupLedger: Sendable {
     var trackedCount: Int { pending.count }
     var settledCount: Int { settled.count }
 
+    /// Whether the asking ended for `id`.
+    func isSettled(_ id: String) -> Bool { settled.contains(id) }
+
     /// The `candidates` to look up now, sorted. Records the first sight of new ids; settles those past their window.
     mutating func due(_ candidates: Set<String>, now: Date) -> [String] {
         var ids: [String] = []

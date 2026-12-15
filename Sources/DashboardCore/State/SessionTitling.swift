@@ -14,6 +14,11 @@ public enum SessionTitling {
         }
     }
 
+    /// The ids of all `provider`'s sessions, named or not.
+    public static func sessionIds(of provider: Provider, in sessions: [SessionSnapshot]) -> Set<String> {
+        Set(sessions.filter { $0.provider == provider }.map(\.sessionId))
+    }
+
     /// The ids of `provider`'s sessions that have no name yet.
     public static func untitledSessionIds(of provider: Provider, in sessions: [SessionSnapshot]) -> Set<String> {
         Set(sessions.filter { $0.provider == provider && !hasName($0) }.map(\.sessionId))

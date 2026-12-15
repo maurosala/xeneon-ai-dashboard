@@ -22,8 +22,12 @@ private final class ServiceHarness: Sendable {
     private let connections = Recorder<CodexAppServerConnection>()
     private let threadNames = Recorder<[CodexThreadName]>()
 
-    /// `untitled`: the Codex session ids the dashboard has no name for (what the app hands the service).
-    init(_ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"), untitled: Set<String> = []) throws {
+    /// `untitled`: the Codex session ids the dashboard has no name for; `held`: all the Codex session ids it shows
+    /// (what the app hands the service).
+    init(
+        _ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"), untitled: Set<String> = [],
+        held: Set<String> = []
+    ) throws {
         let fake = try FakeAppServer(mode)
         self.fake = fake
         let outcomes = outcomes
@@ -38,6 +42,7 @@ private final class ServiceHarness: Sendable {
             },
             now: { Self.now },
             untitledThreads: { untitled },
+            heldThreads: { held },
             applyThreadNames: { names in threadNames.append(names) },
             apply: { outcome in outcomes.append(outcome) }
         )
@@ -107,9 +112,9 @@ struct CodexQuotaServiceTests {
 
     private func withHarness(
         _ mode: String, binary: URL? = URL(fileURLWithPath: "/fake/codex"), untitled: Set<String> = [],
-        _ body: (ServiceHarness) async throws -> Void
+        held: Set<String> = [], _ body: (ServiceHarness) async throws -> Void
     ) async throws {
-        let harness = try ServiceHarness(mode, binary: binary, untitled: untitled)
+        let harness = try ServiceHarness(mode, binary: binary, untitled: untitled, held: held)
         do {
             try await body(harness)
         } catch {
@@ -373,6 +378,28 @@ struct CodexQuotaServiceTests {
             #expect(harness.threadReads(of: "crash") == AppConstants.codexThreadNameMaxFailures)
             #expect(harness.opened.count == AppConstants.codexThreadNameMaxFailures + 1)
             #expect(harness.applied == Array(repeating: .limits(fixtureLimits), count: 4))
+        }
+    }
+
+    /// A rename made in Codex goes through its own server, so no `thread/name/updated` reaches this connection: a
+    /// named thread is asked again at every read, and a different name is applied (the same one is not).
+    @Test func namedThreadsAreAskedAgainSoARenameShows() async throws {
+        try await withHarness("threads", untitled: ["renamed"], held: ["renamed"]) { harness in
+            for _ in 0..<3 { await harness.service.readNow() }
+            let names = harness.appliedThreadNames.filter { $0.threadId == "renamed" }
+            #expect(names == [CodexThreadName(threadId: "renamed", name: "Proquot"),
+                              CodexThreadName(threadId: "renamed", name: "Proqot")])
+            #expect(harness.threadReads(of: "renamed") == 3)
+            #expect(harness.opened.count == 1)
+        }
+    }
+
+    /// A named thread whose `thread/read` breaks the exchange is no longer asked again; the quota reads go on.
+    @Test func aBrokenRefreshStopsAskingThatThread() async throws {
+        try await withHarness("threadsExit", held: ["crash"]) { harness in
+            for _ in 0..<3 { await harness.service.readNow() }
+            #expect(harness.threadReads(of: "crash") == 1)
+            #expect(harness.applied == Array(repeating: .limits(fixtureLimits), count: 3))
         }
     }
 

@@ -41,6 +41,8 @@ private func session(_ provider: Provider, _ id: String, _ state: SessionState =
     #expect(SessionTitling.untitledSessionIds(of: .codex, in: sessions) == ["c1", "c3"])
     #expect(SessionTitling.untitledSessionIds(of: .antigravity, in: sessions) == ["a1"])
     #expect(SessionTitling.untitledSessionIds(of: .claude, in: sessions).isEmpty)
+    #expect(SessionTitling.sessionIds(of: .codex, in: sessions) == ["c1", "c2", "c3"])
+    #expect(SessionTitling.sessionIds(of: .claude, in: sessions).isEmpty)
 }
 
 /// L2: only Antigravity ids the dashboard has seen are looked up, and again only while their title is still empty and
@@ -266,6 +268,9 @@ private func codexLine(_ event: String, _ id: String, at offset: TimeInterval) -
         [CodexThreadName(threadId: "00000000-0000-4000-8000-000000000045", name: "Elenca i file in Downloads")], now: now
     )
     #expect(state.sessions.first { $0.provider == .codex }?.title == "Elenca i file in Downloads")
+    // A rename made in Codex replaces the name shown.
+    state = try await engine.applyCodexThreadNames([CodexThreadName(threadId: "00000000-0000-4000-8000-000000000045", name: "Proqot")], now: now)
+    #expect(state.sessions.first { $0.provider == .codex }?.title == "Proqot")
     // A rename to null takes the name away again.
     state = try await engine.applyCodexThreadNames([CodexThreadName(threadId: "00000000-0000-4000-8000-000000000045", name: nil)], now: now)
     #expect(state.sessions.first { $0.provider == .codex }?.title == "fai-x20")

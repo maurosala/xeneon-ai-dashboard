@@ -33,8 +33,12 @@ import Foundation
 ///   asking, as an RPC error does (fallback, nothing applied). A null name falls back and is asked again at later
 ///   reads, up to `codexThreadNameMaxEmptyAnswers` times and `titleLookupWindow` after the service first saw the id
 ///   (I1). A broken exchange drops the connection and stops the round; after `codexThreadNameMaxFailures` of them the
-///   id is no longer asked (M1). `thread/name/updated` applies at once. No server is ever started for names, and only
-///   `name` is read (never `preview`). The ids tracked are bounded (`AppConstants.codexThreadNameAskLimit`).
+///   id is no longer asked (M1). `thread/name/updated` applies at once, but only for renames made through this
+///   connection: a rename made in Codex goes through Codex's own server. So the sessions shown (`heldThreads`) past
+///   their first lookup are asked again at every read (`ThreadNameRefresh`), and a name that differs from the last one
+///   is applied (null takes it away); an RPC error, an unknown shape or a broken exchange stops asking that thread. No
+///   server is ever started for names, and only `name` is read (never `preview`). The ids tracked are bounded
+///   (`AppConstants.codexThreadNameAskLimit`).
 /// - The server is never asked to refresh the sign-in token, and nothing it sends is logged.
 public actor CodexQuotaService: ProviderQuotaService {
     public typealias Apply = @Sendable (CodexQuotaOutcome) async -> Void
@@ -47,10 +51,13 @@ public actor CodexQuotaService: ProviderQuotaService {
     private let connect: @Sendable (URL) -> CodexAppServerConnection
     private let now: @Sendable () -> Date
     private let untitledThreads: @Sendable () async -> Set<String>
+    private let heldThreads: @Sendable () async -> Set<String>
     private let applyThreadNames: @Sendable ([CodexThreadName]) async -> Void
     private let apply: Apply
     /// Which untitled threads to ask now, and which are no longer asked.
     private var threadNameAsks = TitleLookupLedger(policy: .codexThreadNames)
+    /// Which threads past their first lookup to ask again, and the names they last gave.
+    private var nameRefresh = ThreadNameRefresh(limit: AppConstants.codexThreadNameAskLimit)
 
     /// Consecutive failed reads.
     public private(set) var failures = 0
@@ -72,6 +79,7 @@ public actor CodexQuotaService: ProviderQuotaService {
         connect: @escaping @Sendable (URL) -> CodexAppServerConnection = { CodexAppServerConnection(executable: $0) },
         now: @escaping @Sendable () -> Date = { Date() },
         untitledThreads: @escaping @Sendable () async -> Set<String> = { [] },
+        heldThreads: @escaping @Sendable () async -> Set<String> = { [] },
         applyThreadNames: @escaping @Sendable ([CodexThreadName]) async -> Void = { _ in },
         apply: @escaping Apply
     ) {
@@ -79,6 +87,7 @@ public actor CodexQuotaService: ProviderQuotaService {
         self.connect = connect
         self.now = now
         self.untitledThreads = untitledThreads
+        self.heldThreads = heldThreads
         self.applyThreadNames = applyThreadNames
         self.apply = apply
     }
@@ -267,49 +276,97 @@ public actor CodexQuotaService: ProviderQuotaService {
 
     // MARK: Thread names
 
-    /// Asks the live connection for the name of each untitled session the ledger says is due. A broken exchange
-    /// counts against that thread and stops the round (the connection is dropped, as for a read): the threads not
-    /// answered are asked on the next connection.
+    /// What one `thread/read` said about a thread's name.
+    private enum ThreadNameAnswer {
+        /// The thread's `name` (`nil`: null, absent or not a string).
+        case name(String?)
+        /// An RPC error or a result of an unknown shape: an answer that will not change.
+        case final
+        /// The exchange broke (timeout, exit, oversized line): the connection is dropped.
+        case broken
+    }
+
+    /// Asks the live connection for the names of the threads due: first the untitled ones the ledger says are due,
+    /// then the threads shown that are past their first lookup (`ThreadNameRefresh`: a rename made in Codex reaches
+    /// no connection but Codex's own). A broken exchange stops the round: the threads not answered are asked on the
+    /// next connection. The changed names are applied together.
     private func askThreadNames() async {
         guard !isShutDown, let server = connection, await server.isRunning else { return }
-        let due = threadNameAsks.due(await untitledThreads(), now: now())
+        let untitled = await untitledThreads()
+        let refreshing = await heldThreads().filter { !untitled.contains($0) || threadNameAsks.isSettled($0) }
+        let refreshDue = nameRefresh.due(refreshing)
+        let firstDue = threadNameAsks.due(untitled, now: now())
+        var names = await askFirstNames(firstDue, on: server)
+        names += await refreshNames(refreshDue, on: server)
+        guard !names.isEmpty, !isShutDown else { return }
+        await applyThreadNames(names)
+    }
+
+    /// The first lookup of untitled threads (`TitleLookupLedger`): a name ends the asking, as a final answer does; a
+    /// null name is asked again later; a broken exchange counts against the thread.
+    private func askFirstNames(_ due: [String], on server: CodexAppServerConnection) async -> [CodexThreadName] {
         var names: [CodexThreadName] = []
         for threadId in due {
             guard !isShutDown, server === connection else { break }
-            let result: Data
-            do throws(CodexAppServerError) {
-                result = try await call(Keys.threadReadMethod, params: Self.threadReadParams(threadId), on: server)
-            } catch {
-                guard case .rpc = error else {
-                    threadNameAsks.failed(threadId, at: now())
-                    break
-                }
+            switch await readThreadName(threadId, on: server) {
+            case .broken:
+                threadNameAsks.failed(threadId, at: now())
+                return names
+            case .final:
                 threadNameAsks.settle(threadId)
-                continue
-            }
-            let decoded: String?
-            do throws(CodexAppServerError) {
-                decoded = try CodexAppServerDecoder.threadName(from: result)
-            } catch {
-                // A result of an unknown shape will not change: it settles the thread, as an RPC error does.
+            case .name(let name?) where !name.trimmingCharacters(in: .whitespaces).isEmpty:
                 threadNameAsks.settle(threadId)
-                continue
-            }
-            guard let name = decoded, !name.trimmingCharacters(in: .whitespaces).isEmpty else {
+                _ = nameRefresh.record(threadId, name: name)
+                names.append(CodexThreadName(threadId: threadId, name: name))
+            case .name:
                 threadNameAsks.answeredEmpty(threadId, at: now())
-                continue
             }
-            threadNameAsks.settle(threadId)
-            names.append(CodexThreadName(threadId: threadId, name: name))
         }
-        guard !names.isEmpty, !isShutDown else { return }
-        await applyThreadNames(names)
+        return names
+    }
+
+    /// Asks the threads past their first lookup again: a name that differs from the last one is returned (`nil` when
+    /// the name was taken away); a final answer or a broken exchange stops asking that thread.
+    private func refreshNames(_ due: [String], on server: CodexAppServerConnection) async -> [CodexThreadName] {
+        var names: [CodexThreadName] = []
+        for threadId in due {
+            guard !isShutDown, server === connection else { break }
+            switch await readThreadName(threadId, on: server) {
+            case .broken:
+                nameRefresh.stop(threadId)
+                return names
+            case .final:
+                nameRefresh.stop(threadId)
+            case .name(let name):
+                if nameRefresh.record(threadId, name: name) {
+                    names.append(CodexThreadName(threadId: threadId, name: name))
+                }
+            }
+        }
+        return names
+    }
+
+    private func readThreadName(_ threadId: String, on server: CodexAppServerConnection) async -> ThreadNameAnswer {
+        let result: Data
+        do throws(CodexAppServerError) {
+            result = try await call(Keys.threadReadMethod, params: Self.threadReadParams(threadId), on: server)
+        } catch {
+            guard case .rpc = error else { return .broken }
+            return .final
+        }
+        do throws(CodexAppServerError) {
+            return .name(try CodexAppServerDecoder.threadName(from: result))
+        } catch {
+            // A result of an unknown shape will not change: final, as an RPC error.
+            return .final
+        }
     }
 
     private func threadRenamed(_ params: Data, from server: CodexAppServerConnection) async {
         guard server === connection, !isShutDown,
               let renamed = try? CodexAppServerDecoder.threadNameUpdate(from: params) else { return }
         threadNameAsks.settle(renamed.threadId)
+        _ = nameRefresh.record(renamed.threadId, name: renamed.name)
         await applyThreadNames([renamed])
     }
 

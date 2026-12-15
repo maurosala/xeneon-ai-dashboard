@@ -38,7 +38,8 @@
 #                  1440 min one (decodable, nothing the dashboard shows)
 #   threads        like ok, then after the first rate-limits reply `thread/name/updated` for "other" (a name) and
 #                  "cleared" (null); `thread/read` answers threadId "named" with a name (and a `preview` that must
-#                  never be read), "unnamed" with a null name, any other id with a JSON-RPC error
+#                  never be read), "unnamed" with a null name, "renamed" with "Proquot" the first time and "Proqot"
+#                  after (renamed in Codex), any other id with a JSON-RPC error
 #   threadsExit    like ok, and exit with status 3 on any `thread/read` (a broken exchange, not an RPC error)
 #
 # At stdin's end the script logs "END" and exits.
@@ -169,11 +170,17 @@ on_initialized() {
 
 held_id=""
 held_method=""
+renamed_reads=0
 
 on_thread_read() {
     case "$2" in
         named) send "{\"id\":$1,\"result\":{\"thread\":{\"id\":\"named\",\"name\":\"Elenca i file in Downloads\",\"preview\":\"SECRET prompt\"}}}" ;;
         unnamed) send "{\"id\":$1,\"result\":{\"thread\":{\"id\":\"unnamed\",\"name\":null,\"preview\":\"SECRET prompt\"}}}" ;;
+        renamed)
+            renamed_reads=$((renamed_reads + 1))
+            if [ "$renamed_reads" -eq 1 ]; then name=Proquot; else name=Proqot; fi
+            send "{\"id\":$1,\"result\":{\"thread\":{\"id\":\"renamed\",\"name\":\"$name\"}}}"
+            ;;
         *) send "{\"id\":$1,\"error\":{\"code\":-32600,\"message\":\"thread not found\"}}" ;;
     esac
 }

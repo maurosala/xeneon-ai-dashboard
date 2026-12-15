@@ -148,6 +148,10 @@ final class DashboardViewModel {
         SessionTitling.untitledSessionIds(of: provider, in: state.sessions)
     }
 
+    func sessionIds(of provider: Provider) -> Set<String> {
+        SessionTitling.sessionIds(of: provider, in: state.sessions)
+    }
+
     /// Folds an `agy usage --json` read (reading and integration status) into the state, in order with refreshes.
     func applyAntigravityQuota(_ outcome: AntigravityQuotaOutcome) async {
         lastIntegrationCheck[.antigravity] = IntegrationCheck(status: outcome.integrationStatus, checkedAt: Date())
