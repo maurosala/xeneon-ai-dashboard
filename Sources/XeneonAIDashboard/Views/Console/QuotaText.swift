@@ -31,13 +31,6 @@ enum QuotaText {
         }
     }
 
-    /// What a group row adds after its value: "not yet used" for a window that has not started, else nothing
-    /// (a group row shows no reset).
-    static func groupNote(_ display: LimitDisplay) -> String? {
-        if case .notYetUsed = display { return Copy.notYetUsed }
-        return nil
-    }
-
     /// When the reading was taken, at the card's top right: "14:47", "yesterday 23:40", "30/11 14:07"; `nil` without one.
     static func stamp(_ display: ProviderLimitDisplay, now: Date) -> String? {
         display.observedAt.map { QuotaFreshnessFormatter.stamp(observedAt: $0, now: now) }

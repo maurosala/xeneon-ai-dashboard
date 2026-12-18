@@ -186,6 +186,13 @@ extension LimitDisplay {
 }
 
 extension ProviderLimitDisplay {
+    /// What a window's bar fills (0...1): the window's own remaining share. A window the plan does not limit
+    /// (`notOffered`) has none, so what is left there is bounded by the other window: its bar follows that one.
+    public func barFraction(_ kind: LimitWindowKind) -> Double {
+        let shown = window(kind) == .notOffered ? window(kind.other) : window(kind)
+        return shown.remainingFraction
+    }
+
     /// A reading was taken: a display of a provider never read (`unavailable` windows only) has none.
     public var hasReading: Bool { observedAt != nil }
 

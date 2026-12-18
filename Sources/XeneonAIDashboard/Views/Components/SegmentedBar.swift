@@ -1,12 +1,10 @@
 import SwiftUI
 
 /// A quota window as `Theme.Quota.segmentCount` rounded segments, lit in `color` for the remaining share (rounded to
-/// whole segments), the rest a faint track. `width` fixes the bar's width (group rows, so their bars line up); `nil`
-/// lets it take the width its row leaves.
+/// whole segments), the rest a faint track. It takes the width its row leaves.
 struct SegmentedBar: View {
     let fraction: Double
     let color: Color
-    var width: CGFloat?
     let scale: CGFloat
 
     var body: some View {
@@ -16,8 +14,8 @@ struct SegmentedBar: View {
                 shape.fill(index < litSegments ? color : Theme.Palette.borderBase.opacity(Theme.Quota.segmentTrackOpacity))
             }
         }
-        .frame(width: width, height: Theme.Quota.segmentHeight * scale)
-        .frame(maxWidth: width == nil ? .infinity : nil)
+        .frame(height: Theme.Quota.segmentHeight * scale)
+        .frame(maxWidth: .infinity)
     }
 
     private var litSegments: Int {

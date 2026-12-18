@@ -98,8 +98,9 @@ extension Theme {
         static let burnPaddingV: CGFloat = 5.2
         static let burnGap: CGFloat = 5.2
         static let burnRadius: CGFloat = 10.4
-        static let burnFillOpacity = 0.6
-        static let burnBorderOpacity = 0.3
+        /// Of the provider's colour: a tint that keeps the line and the texts readable over it.
+        static let burnFillOpacity = 0.08
+        static let burnBorderOpacity = 0.22
         static let sparklineHeight: CGFloat = 39
         /// Narrowest the box gets beside the readout: "BURN" and "12%/h" on one line.
         static let burnMinWidth: CGFloat = 130
@@ -128,11 +129,9 @@ extension Theme {
         /// card with its group rows still fits beside two other cards with readings.
         static let maxGroupRows = 3
         static let groupRowGap: CGFloat = 2.6
-        static let groupBarWidth: CGFloat = 90
-        /// Narrowest value column of a group row ("100%"), so the bars of the rows line up.
-        static let groupValueMinWidth: CGFloat = 52
-        /// A group name truncates down to this width, never less, even beside "awaiting update".
-        static let groupNameMinWidth: CGFloat = 120
+        /// What a row gives its value and note, whatever they say, so every card's bars are equally long: room for
+        /// "~100%" and "Claude and GPT models"; a longer group name truncates.
+        static let rowReadoutWidth: CGFloat = 248
     }
 }
 

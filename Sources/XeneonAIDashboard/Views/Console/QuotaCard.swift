@@ -70,7 +70,11 @@ struct QuotaCard: View {
         )
         Spacer(minLength: Theme.Quota.rowGap * scale)
         VStack(alignment: .leading, spacing: Theme.Quota.groupRowGap * scale) {
-            QuotaSecondaryRow(kind: shown.other, window: display.window(shown.other), color: color, now: now, scale: scale)
+            let other = display.window(shown.other)
+            QuotaSecondaryRow(
+                kind: shown.other, window: other, fraction: display.barFraction(shown.other),
+                note: QuotaText.reset(other, now: now), color: color, scale: scale
+            )
             if !display.groupsAfterPrimary.isEmpty {
                 QuotaGroupRows(groups: display.groupsAfterPrimary, selected: selected, color: color, scale: scale)
             }

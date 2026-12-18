@@ -40,10 +40,27 @@ struct QuotaFreshnessFormatterTests {
 struct LimitWindowRulesTests {
     private let reset = Date(timeIntervalSince1970: 2_000)
 
+    @Test func barOfAWindowNotOfferedFollowsTheOtherWindow() {
+        let weeklyOnly = ProviderLimitDisplay(fiveHour: .notOffered, weekly: .official(42, resetsAt: reset))
+        #expect(weeklyOnly.barFraction(.fiveHour) == 0.58)
+        #expect(weeklyOnly.barFraction(.weekly) == 0.58)
+
+        let both = ProviderLimitDisplay(fiveHour: .official(20, resetsAt: reset), weekly: .official(42, resetsAt: reset))
+        #expect(both.barFraction(.fiveHour) == 0.8)
+
+        let missing = ProviderLimitDisplay(
+            fiveHour: .unavailable(recentEffectiveTokens: 0), weekly: .official(42, resetsAt: reset)
+        )
+        #expect(missing.barFraction(.fiveHour) == 0)
+        #expect(ProviderLimitDisplay(fiveHour: .notOffered, weekly: .notOffered).barFraction(.fiveHour) == 0)
+    }
+
     @Test func remainingFractionFillsWhatIsLeft() {
         #expect(LimitDisplay.official(62, resetsAt: reset).remainingFraction == 0.38)
         #expect(LimitDisplay.estimated(140, resetsAt: reset).remainingFraction == 0)
         #expect(LimitDisplay.official(0, resetsAt: reset).remainingFraction == 1)
+        // A group never used shows a full bar.
+        #expect(LimitDisplay.notYetUsed(0).remainingFraction == 1)
         #expect(LimitDisplay.resetSinceObserved(resetsAt: reset).remainingFraction == 0)
         #expect(LimitDisplay.unavailable(recentEffectiveTokens: 5).remainingFraction == 0)
     }

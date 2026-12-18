@@ -169,7 +169,7 @@ Sostituiscono quelli HUD, che vengono cancellati man mano che restano senza usi.
   1. Nome con puntino, ora dell'ultima lettura con ⟳.
   2. Anello 5H, poi REMAINING, la percentuale grande e la riga del reset, poi il riquadro del consumo (§ "Consumo di quota").
   3. Riga 7D con barra a segmenti, percentuale e reset.
-  4. Solo per Antigravity, le righe dei gruppi di modelli che ci sono oggi (per esempio "CLAUDE AND GPT MODELS · 5H NOT YET USED · 100%").
+  4. Solo per Antigravity, le righe dei gruppi di modelli che ci sono oggi (per esempio "5H ▮▮▮▮▮▮▮▮▮▮ 100% CLAUDE AND GPT MODELS", come la riga sopra: la barra c'è sempre, piena se la finestra non è ancora iniziata).
 
   Gli stati senza dati (lettura in corso, errore, provider nascosto) mantengono i testi attuali, impaginati dentro la card. Il tocco sulla card che filtra le sessioni per provider (`ProviderFilterChoice`) resta, con il contorno di selezione nello stile nuovo, e così la scelta del limite mostrato nell'anello.
 - **Righe delle sessioni.**
@@ -212,6 +212,7 @@ Sostituiscono quelli HUD, che vengono cancellati man mano che restano senza usi.
 **Cosa mostra.** Il riquadro "BURN" in ogni card provider contiene:
 - in alto, il ritmo attuale in percentuale della finestra all'ora (es. `12%/h`);
 - sotto, una sparkline del ritmo nelle ultime 3 ore.
+- il fondo e il bordo sono una tinta tenue del colore del provider (dal 18/12/2026; prima nero).
 
 La finestra è quella mostrata nell'anello: oggi l'utente sceglie quale limite mostrare (`onSelectLimit`), e quella scelta resta. Per Antigravity vale il gruppo di modelli mostrato nell'anello.
 

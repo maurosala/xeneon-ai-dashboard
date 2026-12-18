@@ -32,7 +32,7 @@ is missing still shows as "Not available".
 - `LimitDisplay` gets `.notOffered`. `DashboardStateBuilder.display` returns it for a missing window listed in
   `windowsNotOffered`; every other rule is unchanged. No percentage; `hasReading` is false, so the 5H/7D choice falls
   back to the window that has a reading, as today.
-- Card: value "—", note "No limit on this plan" (instead of "Not available").
+- Card: value "—", note "No limit on this plan" (instead of "Not available"), bar filled as the other window's, in the provider colour (since 2026-12-18; empty before).
 - `quota` command: status `notOffered` (JSON), text `no limit on this plan`. README (EN/IT) status list updated.
 - The rollout reading (passive) is untouched; the fresh fetch already wins over it.
 

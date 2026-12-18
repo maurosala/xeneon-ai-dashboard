@@ -6,8 +6,8 @@ import DashboardCore
 /// (passive aging: no top-bar note, Ruling R7), Antigravity with the reading captured from `agy` 1.5.26 (weekly limit
 /// only, used up: the card set to 5H shows the weekly ring), and every session kind (`sessions`); the degraded state
 /// adds a failing Claude integration with stale sessions ("⚠ CLAUDE STALE DATA") and no `agy` found; the groups
-/// state gives Antigravity the two model groups of the live test, the second never used ("not yet used"). Every state
-/// but the degraded one carries the sample burn rates (`burn`).
+/// state gives Antigravity the two model groups of the live test, the second never used (a full bar), and Codex a plan
+/// without the 5h limit. Every state but the degraded one carries the sample burn rates (`burn`).
 enum PreviewData {
     static let minute: TimeInterval = 60
     static let hour: TimeInterval = 3600
@@ -68,7 +68,7 @@ enum PreviewData {
     )
 
     /// Two model groups, as read live on 2026-12-10 (`usage-2.39-two-groups-real.json`): Gemini with both windows,
-    /// "Claude and GPT models" never used (reset at the Unix epoch: 100 %, "not yet used").
+    /// "Claude and GPT models" never used (reset at the Unix epoch: 100 %, a full bar).
     private static let antigravityTwoGroups: ProviderLimitDisplay = {
         let geminiFiveHour = LimitDisplay.official(4, resetsAt: ahead(4 * hour + 47 * minute))
         let geminiWeekly = LimitDisplay.official(1, resetsAt: ahead(6 * day + 23 * hour))
@@ -81,7 +81,16 @@ enum PreviewData {
         )
     }()
 
-    static let antigravityGroupsLimits = officialLimits.merging([.antigravity: antigravityTwoGroups]) { $1 }
+    /// A Codex plan with the weekly limit only: "— No limit on this plan" beside a bar that
+    /// follows the weekly share.
+    private static let codexWeeklyOnly = ProviderLimitDisplay(
+        fiveHour: .notOffered, weekly: .official(42, resetsAt: ahead(4 * day + 8 * hour)),
+        source: .codexAppServer, observedAt: ago(minute)
+    )
+
+    static let antigravityGroupsLimits = officialLimits.merging(
+        [.antigravity: antigravityTwoGroups, .codex: codexWeeklyOnly]
+    ) { $1 }
 
     private static let unknownLimits = ProviderLimitDisplay(
         fiveHour: .unavailable(recentEffectiveTokens: 0), weekly: .unavailable(recentEffectiveTokens: 0)

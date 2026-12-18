@@ -2,7 +2,8 @@ import SwiftUI
 import DashboardCore
 
 /// How fast the ring's window is being used: "BURN" and the current rate ("12%/h", "—" when unknown) in the
-/// provider colour, over a sparkline of the last three hours (`QuotaBurn`). Without a burn, "—" over a flat baseline.
+/// provider colour, over a sparkline of the last three hours (`QuotaBurn`), in a box faintly tinted with that colour.
+/// Without a burn, "—" over a flat baseline.
 struct QuotaBurnBox: View {
     let burn: QuotaBurn?
     let color: Color
@@ -29,10 +30,10 @@ struct QuotaBurnBox: View {
         .padding(.horizontal, Theme.Quota.burnPaddingH * scale)
         .padding(.vertical, Theme.Quota.burnPaddingV * scale)
         .frame(minWidth: Theme.Quota.burnMinWidth * scale, maxWidth: .infinity)
-        .background { shape.fill(Theme.Palette.fieldBox.opacity(Theme.Quota.burnFillOpacity)) }
+        .background { shape.fill(color.opacity(Theme.Quota.burnFillOpacity)) }
         .overlay {
             shape.strokeBorder(
-                Theme.Palette.borderBase.opacity(Theme.Quota.burnBorderOpacity),
+                color.opacity(Theme.Quota.burnBorderOpacity),
                 lineWidth: Theme.Quota.dividerWidth * scale
             )
         }
