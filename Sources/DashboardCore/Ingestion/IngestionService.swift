@@ -8,7 +8,7 @@ import Foundation
 /// - Offsets: kept per file path in the store, loaded once into memory and written through (`OffsetCache`).
 ///   Files are read in pieces of about `readChunkBytes`; each piece's records (and limits) are stored first and its
 ///   offset only after. A crash in between re-reads the same lines next time, which the store's upsert makes
-///   idempotent. A file whose size equals its offset is not opened.
+///   idempotent. An unchanged file with the same identity and size is not opened.
 /// - Errors: a file that cannot be read does not stop the pass; its error is listed in `lastErrors` and the
 ///   events of its pieces already stored are still returned. A pass throws only when no source could be
 ///   read at all and at least one failed. Missing source folders/files (no Codex, hook not run yet) are not errors.
@@ -82,7 +82,9 @@ public final class IngestionService {
 
         lastErrors = pass.errors
         lastChanges = changes
-        if pass.readCount == 0 && !pass.errors.isEmpty {
+        // Even a sole source can fail after committing events, e.g. during hook rotation.
+        // Return those events now: their offsets preclude delivery on the next pass.
+        if pass.readCount == 0 && pass.events.isEmpty && !pass.errors.isEmpty {
             throw IngestionError.nothingReadable(errors: pass.errors)
         }
         return pass.eventsByTimestamp
@@ -105,17 +107,20 @@ public final class IngestionService {
         case .changed(let changedPaths):
             var transcripts: [SourceFileScanner.File] = []
             var rollouts: [SourceFileScanner.File] = []
+            var errors: [String] = []
             // Real paths: the same keys the full scan's enumerator produces (it resolves symlinks in the roots).
             for path in Set(changedPaths.map(SourceChangeFilter.realPath)).sorted() {
                 let url = URL(fileURLWithPath: path)
-                guard let size = SourceFileScanner.size(of: url) else { continue }   // deleted since the event
-                switch changeFilter.source(of: path) {
-                case .claudeTranscript: transcripts.append(SourceFileScanner.File(url: url, size: size))
-                case .codexRollout: rollouts.append(SourceFileScanner.File(url: url, size: size))
-                case .dataFile, nil: break
-                }
+                do {
+                    switch changeFilter.source(of: path) {
+                    case .claudeTranscript: transcripts.append(try SourceFileScanner.File(url: url))
+                    case .codexRollout: rollouts.append(try SourceFileScanner.File(url: url))
+                    case .dataFile, nil: break
+                    }
+                } catch let error as POSIXError where error.code == .ENOENT { continue }
+                catch { errors.append("\(path): \(ErrorText.short(error))") }
             }
-            return (transcripts, rollouts, [])
+            return (transcripts, rollouts, errors)
         }
     }
 
@@ -123,7 +128,7 @@ public final class IngestionService {
 
     private func ingestHookEvents(into events: inout [SessionEvent]) throws {
         let url = paths.hookEvents
-        try forEachNewChunk(of: url, size: SourceFileScanner.size(of: url)) { chunk in
+        try forEachNewChunk(of: SourceFileScanner.File(url: url)) { chunk in
             try commit(records: [], limits: nil, chunk: chunk, for: url)
             events += chunk.lines.compactMap { HookEventParser.parse(line: $0, updating: &latestHookEvents) }
         }
@@ -132,17 +137,23 @@ public final class IngestionService {
 
     private func rotateHookLogIfNeeded(into events: inout [SessionEvent]) throws {
         let url = paths.hookEvents
-        let consumed = try offsets.offset(for: url.path)
+        let cursor = try offsets.cursor(for: url.path)
+        let consumed = cursor.offset
         guard consumed > hookLogRotationBytes else { return }
         try willRotateHookLog?()
         // Wait for a later pass if a producer still has the old file open. The lock only covers the rename:
         // once acquired exclusively, every previous writer has closed the old inode and new writers open the new log.
-        let rotated: Void? = try HookLogLock.withLock(for: url, operation: LOCK_EX | LOCK_NB) {
+        let rotated: Bool? = try HookLogLock.withLock(for: url, operation: LOCK_EX | LOCK_NB) {
+            // The saved offset only applies to the file we just consumed. Leave a
+            // replacement in place for the next ingestion pass, starting at byte zero.
+            let current = try SourceFileScanner.File(url: url)
+            guard current.identity == cursor.identity, cursor.position(in: current) == consumed else { return false }
             guard rename(url.path, paths.rotatedHookEvents.path) == 0 else {
                 throw IntegrationError.fileOperation(operation: AppConstants.renameOperation, path: url.path, code: errno)
             }
+            return true
         }
-        guard rotated != nil else { return }
+        guard rotated == true else { return }
         // The offset belongs to the renamed file now: it is reset even when draining fails.
         let drained: [String]
         do {
@@ -151,8 +162,9 @@ public final class IngestionService {
             try offsets.setOffset(0, for: url.path)
             throw error
         }
-        try offsets.setOffset(0, for: url.path)
+        // Once renamed, the active log cannot deliver these events again, even if SQLite fails.
         events += drained.compactMap { HookEventParser.parse(line: $0, updating: &latestHookEvents) }
+        try offsets.setOffset(0, for: url.path)
     }
 
     /// Complete lines of `url` after `offset`, read in pieces.
@@ -183,7 +195,7 @@ public final class IngestionService {
 
     private func ingestClaudeTranscript(_ file: SourceFileScanner.File, into events: inout [SessionEvent]) throws {
         let keepsActivity = !file.url.pathComponents.contains(ClaudeTranscriptKeys.subagentsDirectory)
-        try forEachNewChunk(of: file.url, size: file.size) { chunk in
+        try forEachNewChunk(of: file) { chunk in
             var records: [UsageRecord] = []
             var activity: [SessionEvent] = []
             for line in chunk.lines {
@@ -202,7 +214,8 @@ public final class IngestionService {
 
     private func ingestCodexRollout(_ file: SourceFileScanner.File, into events: inout [SessionEvent]) throws {
         let path = file.url.path
-        try forEachNewChunk(of: file.url, size: file.size) { chunk in
+        try forEachNewChunk(of: file) { chunk in
+            if chunk.previousOffset == 0 { codexParsers[path] = nil }
             var parser = try codexParsers[path] ?? primedCodexParser(for: file.url, previousOffset: chunk.previousOffset)
             var records: [UsageRecord] = []
             var activity: [SessionEvent] = []
@@ -239,24 +252,39 @@ public final class IngestionService {
         let lines: [String]
         let newOffset: UInt64
         let previousOffset: UInt64
+        let file: SourceFileScanner.File
     }
 
     /// Calls `body` with each piece of complete lines added since the stored offset, until none is left.
-    /// Nothing is opened when `size` equals the stored offset. `body` must commit the piece's offset.
-    private func forEachNewChunk(of url: URL, size: UInt64?, _ body: (Chunk) throws -> Void) throws {
-        var offset = try offsets.offset(for: url.path)
-        if let size, size == offset { return }
+    /// Avoid opening unchanged files. Recheck the opened descriptor so a rename between
+    /// enumeration and open cannot associate the new bytes with the old file's identity.
+    private func forEachNewChunk(of file: SourceFileScanner.File, _ body: (Chunk) throws -> Void) throws {
+        let url = file.url
+        let cursor = try offsets.cursor(for: url.path)
+        if cursor.position(in: file) == file.size {
+            if cursor.identity != file.identity || cursor.offset != file.size || cursor.modifiedNS != file.modifiedNS {
+                try offsets.setOffset(file.size, for: url.path, identity: file.identity, modifiedNS: file.modifiedNS)
+            }
+            return
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let opened = try SourceFileScanner.File(url: url, descriptor: handle.fileDescriptor)
+        var offset = cursor.position(in: opened)
+        if offset == 0 && cursor.offset != 0 {
+            try offsets.setOffset(0, for: url.path, identity: opened.identity)
+        }
         while true {
             // Drains Foundation's autoreleased buffers per piece; otherwise a first run keeps gigabytes alive.
             let newOffset: UInt64? = try autoreleasepool {
-                let read = try JSONLTailReader.readNewLines(at: url, from: offset, maxBytes: readChunkBytes)
+                let read = try JSONLTailReader.readNewLines(from: handle, offset: offset, maxBytes: readChunkBytes)
                 guard !read.lines.isEmpty || read.newOffset != offset else { return nil }
-                try body(Chunk(lines: read.lines, newOffset: read.newOffset, previousOffset: offset))
+                try body(Chunk(lines: read.lines, newOffset: read.newOffset, previousOffset: offset, file: opened))
                 return read.newOffset
             }
             guard let newOffset else { return }
             offset = newOffset
-            if let size, offset >= size { return }
+            if offset >= opened.size { return }
         }
     }
 
@@ -268,6 +296,6 @@ public final class IngestionService {
             try store.saveReading(limits)
             changes.hasNewLimits = true
         }
-        try offsets.setOffset(chunk.newOffset, for: url.path)
+        try offsets.setOffset(chunk.newOffset, for: url.path, identity: chunk.file.identity, modifiedNS: chunk.file.modifiedNS)
     }
 }

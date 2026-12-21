@@ -10,7 +10,7 @@ extension PreviewData {
     static let sessions = makeSessions(freshness: .fresh)
     /// `claude agents` timing out: the Claude sessions keep their last state, flagged stale.
     static let staleSessions = makeSessions(freshness: .stale(lastReceivedAt: ago(3 * minute)))
-    /// The sample plus a Codex run that failed four minutes ago: the ERRORS group (`AppConstants.readyPriorityWindow`).
+    /// The sample plus a Codex run that failed four minutes ago: the ERRORS group.
     static let alertSessions = sessions + [
         codex("ledger-sync", .failed(since: ago(4 * minute)), "Bash", name: "Sync the ledger exports"),
     ]
@@ -53,7 +53,8 @@ extension PreviewData {
             SessionSnapshot(
                 provider: .claude, sessionId: project, project: project, state: state, lastAction: action,
                 liveness: liveness ?? pid.map { .processAlive(pid: $0, startedAt: ago(started)) } ?? .unknown,
-                freshness: claudeFreshness, name: name, cwd: "~/dev/\(project)", waitObservedOnly: observedOnly, pid: pid
+                freshness: claudeFreshness, name: name, cwd: "~/dev/\(project)", waitObservedOnly: observedOnly, pid: pid,
+                runsBackgroundCommand: project == "tacticalwasp.com" ? true : nil
             )
         }
         return [
@@ -70,7 +71,7 @@ extension PreviewData {
             codex("fai-x20", .working(since: ago(3 * minute)), "Bash", name: "List the files in Downloads"),
             antigravity("7a2d9e04-3b1c-4f8a-a6d5-2c9e0f1b3a47", .working(since: ago(5 * minute)), "run_command",
                         title: "Search the Downloads files"),
-            codex("radews.com", .idle(since: ago(hour + 5 * minute)), "apply_patch"),
+            codex("radews.com", .idle(since: ago(5 * minute)), "apply_patch"),
             antigravity("9f3c2a71-0b4e-4d2a-8c1f-5e6d7a8b9c0d", .idle(since: ago(50 * minute)), "read_file", title: nil),
             claude("xeneon-ai-dashboard", .idle(since: ago(40 * minute)), "Edit",
                    liveness: .noProcess(since: ago(40 * minute))),

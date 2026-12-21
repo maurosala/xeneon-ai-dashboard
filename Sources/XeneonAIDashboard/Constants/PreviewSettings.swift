@@ -43,6 +43,9 @@ enum PreviewSettings {
     /// session with TECHNICAL open on the Edge and at the Edge's width 1000 high.
     static let variants: [PreviewVariant] = [
         PreviewVariant(size: wide),
+        PreviewVariant(size: wide, suffix: "-room"),
+        PreviewVariant(size: half, suffix: "-room"),
+        PreviewVariant(size: narrow, suffix: "-room"),
         PreviewVariant(size: half),
         PreviewVariant(size: medium),
         PreviewVariant(size: narrow),

@@ -5,7 +5,10 @@ import Foundation
 extension SystemOverview {
     /// Counts as the session list groups them at `now`, the integration problems, the latest state changes.
     public static func make(_ state: DashboardState, now: Date) -> SystemOverview {
-        let groups = SessionGroups.make(state.sessions, now: now)
+        make(state, groups: SessionGroups.make(state.sessions, now: now))
+    }
+
+    public static func make(_ state: DashboardState, groups: SessionGroups) -> SystemOverview {
         return SystemOverview(
             requests: groups.requests.count,
             errors: groups.errors.count,

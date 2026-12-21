@@ -133,6 +133,8 @@ public struct SessionSnapshot: Equatable, Identifiable, Codable, Sendable {
     /// A Bash tool command of the session still runs in the background (`claude agents` sessions only); nil when not,
     /// and in views saved before this existed.
     public internal(set) var runsBackgroundCommand: Bool?
+    /// Start of a ready/failed state that expired to idle without new activity.
+    public internal(set) var expiredResultSince: Date? = nil
 
     public var id: String { "\(provider.rawValue):\(sessionId)" }
 

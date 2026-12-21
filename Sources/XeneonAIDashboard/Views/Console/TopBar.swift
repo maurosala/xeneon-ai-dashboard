@@ -8,13 +8,16 @@ import DashboardCore
 struct TopBar: View {
     /// Projected (`VisibleProjection`): the counts follow the visible providers.
     let state: DashboardState
-    let now: Date
+    let errors: Int
     let macName: String
     let actions: ConsoleActions
+    @Binding var inactiveMinutes: Int
     /// The detail shows the statistics: STATISTICS is pressed.
     var isStatisticsActive = false
     /// A request arrived that the user has not seen (`ConsoleZones.unseen`): NEEDS YOU is outlined in amber.
     var hasUnseenRequests = false
+    var room = false
+    var toggleRoom: () -> Void = {}
 
     @Environment(\.consoleScale) private var scale
     @Environment(\.increaseContrast) private var increaseContrast
@@ -33,7 +36,8 @@ struct TopBar: View {
             pills
             Spacer(minLength: 0)
             if !isCompact { SystemLoadReadout() }
-            TopBarControls(actions: actions, isCompact: isCompact, isStatisticsActive: isStatisticsActive)
+            TopBarControls(actions: actions, isCompact: isCompact, inactiveMinutes: $inactiveMinutes,
+                           isStatisticsActive: isStatisticsActive, room: room, toggleRoom: toggleRoom)
         }
         .lineLimit(1)
         .fixedSize(horizontal: false, vertical: true)
@@ -51,8 +55,7 @@ struct TopBar: View {
     }
 
     private var pills: some View {
-        let errors = SessionGroups.make(state.sessions, now: now).errors.count
-        return HStack(spacing: Theme.TopBar.pillGap * scale) {
+        HStack(spacing: Theme.TopBar.pillGap * scale) {
             StatusPill(text: Copy.workingCount(state.workingCount), color: Theme.Palette.working, scale: scale)
             StatusPill(
                 text: Copy.needsYouCount(state.waitingCount),

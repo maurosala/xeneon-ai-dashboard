@@ -7,18 +7,31 @@ import DashboardCore
 struct TopBarControls: View {
     let actions: ConsoleActions
     let isCompact: Bool
+    @Binding var inactiveMinutes: Int
     var isStatisticsActive = false
+    var room = false
+    var toggleRoom: () -> Void = {}
 
     @Environment(\.consoleScale) private var scale
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         HStack(spacing: Theme.TopBar.buttonGap * scale) {
+            timeMenu
+            Button(action: toggleRoom) {
+                ControlLabel(title: "ROOM", symbol: "cube", showsTitle: !isCompact)
+            }
+            .buttonStyle(.console(isActive: room))
+            .accessibilityLabel("Room")
+            .accessibilityAddTraits(room ? .isSelected : [])
+            .help(room ? "Return to sessions" : "Show session room")
             Button { actions.showStatistics() } label: {
                 ControlLabel(title: Copy.statistics, symbol: Theme.Symbol.statistics, showsTitle: !isCompact)
             }
             .buttonStyle(.console(isActive: isStatisticsActive))
             .accessibilityAddTraits(isStatisticsActive ? .isSelected : [])
+            .disabled(room)
+            .opacity(room ? 0.45 : 1)
             Button { actions.showSettings { openSettings() } } label: {
                 ControlSymbol(name: Theme.Symbol.settings)
             }
@@ -26,6 +39,29 @@ struct TopBarControls: View {
             .accessibilityLabel(Copy.settingsButton)
             windowMenu
         }
+    }
+
+    private var timeMenu: some View {
+        Menu {
+            Picker("Session visibility", selection: $inactiveMinutes) {
+                ForEach([15, 30, 60, 120], id: \.self) { minutes in
+                    Text("\(minutes) min").tag(minutes)
+                }
+            }.pickerStyle(.inline)
+        } label: {
+            // Reserve the widest title at the current console scale.
+            ControlLabel(title: "120 min", symbol: "clock", showsTitle: !isCompact)
+                .hidden()
+                .overlay {
+                    ControlLabel(title: "\(inactiveMinutes) min", symbol: "clock", showsTitle: !isCompact)
+                }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.console)
+        .fixedSize()
+        .accessibilityLabel("Session visibility, \(inactiveMinutes) minutes")
+        .help("Hide inactive sessions and ready answers in Room and move errors to Inactive in Stream after \(inactiveMinutes) minutes")
     }
 
     private var windowMenu: some View {

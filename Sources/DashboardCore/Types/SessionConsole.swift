@@ -25,7 +25,7 @@ public enum TimeInState: Equatable, Sendable {
 public struct SessionGroups: Equatable, Sendable {
     /// Blocked on the user (`Waiting for answer` / `Waiting for approval`), oldest first.
     public let requests: [SessionSnapshot]
-    /// Failures from the last `AppConstants.readyPriorityWindow` (P1), oldest first.
+    /// Failures visible under the selected time filter, oldest first.
     public let errors: [SessionSnapshot]
     public let ready: [SessionSnapshot]
     public let working: [SessionSnapshot]

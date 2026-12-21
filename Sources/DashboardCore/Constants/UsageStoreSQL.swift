@@ -19,7 +19,9 @@ enum UsageStoreSQL {
         output INT NOT NULL, reasoning INT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS usage_ts ON usage(ts);
-    CREATE TABLE IF NOT EXISTS file_offsets(path TEXT PRIMARY KEY, offset INT NOT NULL);
+    CREATE TABLE IF NOT EXISTS file_offsets(
+        path TEXT PRIMARY KEY, offset INT NOT NULL, identity TEXT NOT NULL DEFAULT '', modified_ns INTEGER NOT NULL DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS limits(provider TEXT PRIMARY KEY, json TEXT NOT NULL, observed_at REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS limit_readings(
         provider TEXT NOT NULL, source TEXT NOT NULL, json TEXT NOT NULL, observed_at REAL NOT NULL,
@@ -62,11 +64,15 @@ enum UsageStoreSQL {
     FROM usage WHERE provider = ? AND ts >= ?
     """
 
+    static let offsetColumns = "PRAGMA table_info(file_offsets)"
+    static let addOffsetIdentity = "ALTER TABLE file_offsets ADD COLUMN identity TEXT NOT NULL DEFAULT ''"
+    static let addOffsetModified = "ALTER TABLE file_offsets ADD COLUMN modified_ns INTEGER NOT NULL DEFAULT 0"
+    static let selectCursors = "SELECT path, offset, identity, modified_ns FROM file_offsets"
     static let selectOffset = "SELECT offset FROM file_offsets WHERE path = ?"
     static let selectAllOffsets = "SELECT path, offset FROM file_offsets"
     static let upsertOffset = """
-    INSERT INTO file_offsets(path, offset) VALUES(?, ?)
-    ON CONFLICT(path) DO UPDATE SET offset = excluded.offset
+    INSERT INTO file_offsets(path, offset, identity, modified_ns) VALUES(?, ?, ?, ?)
+    ON CONFLICT(path) DO UPDATE SET offset = excluded.offset, identity = excluded.identity, modified_ns = excluded.modified_ns
     """
 
     /// One row per (provider, source). An older observation never overwrites a newer one of the same source.

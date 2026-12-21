@@ -4,11 +4,22 @@ import Foundation
 enum SourceFileScanner {
     struct File {
         let url: URL
-        /// nil when the size could not be read: the file is then read without the unchanged-size shortcut.
-        let size: UInt64?
+        let size: UInt64
+        let identity: String
+        let modifiedNS: Int64
+
+        init(url: URL, descriptor: Int32? = nil) throws {
+            var info = stat()
+            let result = descriptor.map { fstat($0, &info) } ?? stat(url.path, &info)
+            guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            self.url = url
+            size = UInt64(info.st_size)
+            modifiedNS = Int64(info.st_mtimespec.tv_sec) &* 1_000_000_000 &+ Int64(info.st_mtimespec.tv_nsec)
+            identity = "\(info.st_dev):\(info.st_ino):\(info.st_birthtimespec.tv_sec):\(info.st_birthtimespec.tv_nsec)"
+        }
     }
 
-    private static let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+    private static let keys: [URLResourceKey] = [.isRegularFileKey]
 
     /// Regular files under `root` (recursively, hidden files skipped) accepted by `include`.
     /// A missing `root` yields no files and no errors; enumeration errors are returned, not thrown.
@@ -30,13 +41,15 @@ enum SourceFileScanner {
         for case let url as URL in enumerator {
             let values = try? url.resourceValues(forKeys: Set(keys))
             guard values?.isRegularFile == true, include(url) else { continue }
-            files.append(File(url: url, size: values?.fileSize.map(UInt64.init)))
+            do { files.append(try File(url: url)) }
+            catch let error as POSIXError where error.code == .ENOENT { continue }
+            catch { errors.append("\(url.path): \(error.localizedDescription)") }
         }
         return (files, errors)
     }
 
     /// Size of a single file, or nil when it cannot be read.
     static func size(of url: URL) -> UInt64? {
-        (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(UInt64.init)
+        try? File(url: url).size
     }
 }

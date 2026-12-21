@@ -149,7 +149,7 @@ extension Copy {
     static let collapsedValue = "Collapsed"
     static let expandedValue = "Expanded"
     static func disclosureValue(isExpanded: Bool) -> String { isExpanded ? expandedValue : collapsedValue }
-    /// The group of the sessions that failed in the last `AppConstants.readyPriorityWindow`, under the requests.
+    /// The group of the sessions that failed in the selected error window, under the requests.
     static let errorsGroup = "Errors"
     /// Tag of a request that arrived after the user last chose what to see ("NEW").
     static let newRequestTag = "New"

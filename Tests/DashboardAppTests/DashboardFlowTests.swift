@@ -6,6 +6,32 @@ import DashboardCore
 
 @MainActor
 struct DashboardFlowTests {
+    @Test func timeSelectionKeepsToolbarWidth() {
+        for compact in [false, true] {
+            let widths = [15, 30, 60, 120].map { minutes in
+                let controls = TopBarControls(actions: .inert, isCompact: compact,
+                                              inactiveMinutes: .constant(minutes), room: true)
+                return NSHostingView(rootView: controls).fittingSize.width
+            }
+            #expect(widths.allSatisfy { $0 > 0 && $0 == widths[0] })
+        }
+    }
+
+    @Test func statisticsAreDisabledOnlyInRoom() {
+        let controller = AppController()
+        var view = dashboard(controller)
+        var requests = 0
+        view.actions.showStatistics = { requests += 1 }
+        view.room = .constant(true)
+        for mode in [LayoutMode.wide, .medium, .narrow] {
+            view.consoleZones(mode: mode).actions.showStatistics()
+        }
+        #expect(requests == 0)
+        view.room = .constant(false)
+        view.consoleZones(mode: .wide).actions.showStatistics()
+        #expect(requests == 1)
+    }
+
     @Test func watchedHookUpdatesTheConsoleAndMostUrgentControl() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

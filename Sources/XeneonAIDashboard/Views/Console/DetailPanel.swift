@@ -44,7 +44,7 @@ struct DetailPanel: View {
         case .session(let session):
             SessionDetail(session: session, state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
         case .overview:
-            OverviewDetail(state: zones.state, now: zones.now, actions: zones.actions, scale: scale)
+            OverviewDetail(state: zones.state, groups: zones.allGroups, now: zones.now, actions: zones.actions, scale: scale)
         case .statistics:
             StatisticsDetail(state: zones.state, scale: scale)
         case .noProviders:

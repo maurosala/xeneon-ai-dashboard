@@ -2,7 +2,7 @@ import SwiftUI
 import DashboardCore
 
 /// "SESSIONS ON THIS MAC // 1 WAITING · 1 ERROR · 1 READY · 2 WORKING": requests, the "ERRORS" group (failures of the
-/// last `AppConstants.readyPriorityWindow`), ready answers and working sessions, then the collapsible "Inactive and
+/// selected error window), ready answers and working sessions, then the collapsible "Inactive and
 /// ended (N)" group (open state saved, collapsed by default). Rows keep their identity (`SessionSnapshot.id`) while
 /// the list reorders; a tap pins the row in the detail. The row AUTO shows is marked ◉ and brighter like the pinned
 /// row, unseen requests tagged NEW. The zone scrolls on its
@@ -126,7 +126,7 @@ private enum ActiveListItem: Identifiable {
     }
 }
 
-/// "ERRORS": over the sessions that failed in the last `AppConstants.readyPriorityWindow`, in the error colour.
+/// "ERRORS": over the sessions that failed in the selected error window, in the error colour.
 private struct ErrorsGroupHeader: View {
     let scale: CGFloat
 

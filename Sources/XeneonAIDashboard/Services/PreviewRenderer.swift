@@ -43,7 +43,7 @@ enum PreviewRenderer {
             state: state, preferences: preferences, now: PreviewData.referenceDate, macName: PreviewData.macName,
             actions: PreviewData.actions, detail: detail.content, detailMode: detail.mode, attention: variant.attention,
             presentsDetail: variant.presentsDetail,
-            presentsFilter: variant.presentsFilter
+            presentsFilter: variant.presentsFilter, room: .constant(variant.suffix == "-room")
         )
             .environment(\.hudMotion, HUDMotion(restingPhase: variant.phase))
             .environment(\.stopsMotion, variant.stopsMotion)

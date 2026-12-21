@@ -51,7 +51,11 @@ enum ClaudeSessionMerger {
                 session.waitObservedOnly = false
             }
         }
+        if session.state.isIdle, let hook, hook.state.isIdle, session.state == hook.state {
+            session.expiredResultSince = hook.expiredResultSince
+        }
         if case .ready(let since) = session.state, now.timeIntervalSince(since) >= AppConstants.finishedWaitExpiry {
+            session.expiredResultSince = since
             session.state = .idle(since: since.addingTimeInterval(AppConstants.finishedWaitExpiry))
         }
         return session

@@ -14,6 +14,12 @@ public final class UsageStore: @unchecked Sendable {
         connection = try SQLiteConnection(path: databaseURL.path)
         try connection.execute(UsageStoreSQL.enableWAL)
         try connection.execute(UsageStoreSQL.createSchema)
+        // Upgrade existing archives without discarding offsets or replaying old events.
+        try connection.transaction {
+            let columns = try connection.query(UsageStoreSQL.offsetColumns) { $0.text(1) }
+            if !columns.contains("identity") { try connection.execute(UsageStoreSQL.addOffsetIdentity) }
+            if !columns.contains("modified_ns") { try connection.execute(UsageStoreSQL.addOffsetModified) }
+        }
     }
 
     /// Opens an existing database for reading only (the `quota` command): never creates a directory, a file or the
@@ -133,8 +139,22 @@ public final class UsageStore: @unchecked Sendable {
     }
 
     public func setOffset(_ offset: UInt64, for path: String) throws {
+        try setCursor(FileCursor(offset: offset, identity: ""), for: path)
+    }
+
+    func cursors() throws -> [String: FileCursor] {
+        let rows = try queue.sync {
+            try connection.query(UsageStoreSQL.selectCursors) {
+                ($0.text(0), FileCursor(offset: UInt64(bitPattern: $0.int(1)), identity: $0.text(2), modifiedNS: $0.int(3)))
+            }
+        }
+        return Dictionary(uniqueKeysWithValues: rows)
+    }
+
+    func setCursor(_ cursor: FileCursor, for path: String) throws {
         try queue.sync {
-            try connection.run(UsageStoreSQL.upsertOffset, [.text(path), .int(Int64(bitPattern: offset))])
+            try connection.run(UsageStoreSQL.upsertOffset,
+                               [.text(path), .int(Int64(bitPattern: cursor.offset)), .text(cursor.identity), .int(cursor.modifiedNS)])
         }
     }
 

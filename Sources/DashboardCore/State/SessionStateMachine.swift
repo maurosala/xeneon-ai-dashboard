@@ -171,10 +171,17 @@ public struct SessionStateMachine: Sendable, Codable, Equatable {
 
     private static func snapshot(of entry: Entry, at now: Date) -> SessionSnapshot? {
         guard let state = effectiveState(of: entry, at: now) else { return nil }
-        return SessionSnapshot(
+        var snapshot = SessionSnapshot(
             provider: entry.provider, sessionId: entry.sessionId, project: entry.project,
             state: state, lastAction: entry.lastAction
         )
+        if state.isIdle {
+            switch entry.state {
+            case .ready(let since), .failed(let since): snapshot.expiredResultSince = since
+            default: break
+            }
+        }
+        return snapshot
     }
 
     private static func isRetained(_ entry: Entry, at now: Date) -> Bool {

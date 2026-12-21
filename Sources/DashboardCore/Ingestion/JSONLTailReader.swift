@@ -19,6 +19,12 @@ public enum JSONLTailReader {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
 
+        return try readNewLines(from: handle, offset: offset, maxBytes: maxBytes)
+    }
+
+    static func readNewLines(
+        from handle: FileHandle, offset: UInt64, maxBytes: Int?
+    ) throws -> (lines: [String], newOffset: UInt64) {
         let fileSize = try handle.seekToEnd()
         let start = offset > fileSize ? 0 : offset
         try handle.seek(toOffset: start)

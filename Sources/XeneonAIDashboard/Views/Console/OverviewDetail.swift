@@ -11,12 +11,13 @@ import DashboardCore
 /// none of it.
 struct OverviewDetail: View {
     let state: DashboardState
+    let groups: SessionGroups
     let now: Date
     let actions: ConsoleActions
     let scale: CGFloat
 
     var body: some View {
-        let overview = SystemOverview.make(state, now: now)
+        let overview = SystemOverview.make(state, groups: groups)
         VStack(alignment: .leading, spacing: Theme.Detail.sectionGap * scale) {
             if overview.needsAttention {
                 SectionLabel(Copy.attentionRequired, tone: .hot, scale: scale)

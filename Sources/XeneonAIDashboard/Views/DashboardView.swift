@@ -29,6 +29,8 @@ struct DashboardView: View {
     var presentsDetail = false
     /// The session list starts filtered to this provider (snapshots).
     var presentsFilter: Provider?
+    var room: Binding<Bool> = .constant(false)
+    @AppStorage("room.inactiveMinutes") private var inactiveMinutes = 30
 
     /// `nil` until the user opens or closes the detail.
     @State private var detailPresentation: Bool?
@@ -46,9 +48,14 @@ struct DashboardView: View {
             let zonesSize = CGSize(width: width, height: max(proxy.size.height - chrome, 0))
             let zones = consoleZones(mode: metrics.mode)
             VStack(spacing: 0) {
-                TopBar(state: state, now: now, macName: macName, actions: zones.actions,
+                TopBar(state: state, errors: zones.allGroups.errors.count, macName: macName, actions: zones.actions,
+                       inactiveMinutes: $inactiveMinutes,
                        isStatisticsActive: isStatisticsShown(mode: metrics.mode),
-                       hasUnseenRequests: !zones.unseen.isEmpty)
+                       hasUnseenRequests: !zones.unseen.isEmpty, room: room.wrappedValue, toggleRoom: {
+                           isDetailPresented.wrappedValue = false
+                           if detailMode != .follow { actions.followAutomatically() }
+                           room.wrappedValue.toggle()
+                       })
                     .padding(.horizontal, padding)
                     .frame(height: metrics.scaled(Theme.TopBar.height))
                     .consoleBar(divider: .bottom, opacity: Theme.Component.topBarOpacity, scale: metrics.scale)
@@ -102,12 +109,12 @@ struct DashboardView: View {
 
     /// The detail is on screen: always in the wide layout, outside it only while open.
     private func isDetailShown(mode: LayoutMode) -> Bool {
-        mode == .wide || isDetailPresented.wrappedValue
+        (mode == .wide && !room.wrappedValue) || isDetailPresented.wrappedValue
     }
 
     /// The statistics are on screen: pinned, and outside the wide layout also with the detail open.
     private func isStatisticsShown(mode: LayoutMode) -> Bool {
-        detailMode == .statistics && isDetailShown(mode: mode)
+        !room.wrappedValue && detailMode == .statistics && isDetailShown(mode: mode)
     }
 
     /// The requests the user has not seen, flagged only in MANUAL or with the detail off screen
@@ -129,13 +136,19 @@ struct DashboardView: View {
     /// Outside the wide layout, a row tap and STATISTICS also open the detail; a second STATISTICS closes it. With
     /// the detail on screen, a second tap on the pinned row goes back to following.
     func consoleZones(mode: LayoutMode) -> ConsoleZones {
-        let opening = mode == .wide ? actions : actions.opening { isDetailPresented.wrappedValue = true }
-        let opened = opening.togglingStatistics(isActive: isStatisticsShown(mode: mode)) {
+        let opening = mode == .wide && !room.wrappedValue ? actions : actions.opening { isDetailPresented.wrappedValue = true }
+        var opened = opening.togglingStatistics(isActive: isStatisticsShown(mode: mode)) {
             if mode != .wide { isDetailPresented.wrappedValue = false }
         }
         .togglingPin(current: detailMode, isDetailShown: isDetailShown(mode: mode))
+        if room.wrappedValue { opened.showStatistics = {} }
+        let window = TimeInterval(inactiveMinutes) * 60
+        let allGroups = SessionGroups.make(state.sessions, now: now, errorWindow: window)
+        let groups = sessionFilter == nil ? allGroups : SessionGroups.make(
+            SessionProviderFilter.sessions(state.sessions, filter: sessionFilter), now: now, errorWindow: window
+        )
         return ConsoleZones(
-            state: state, groups: SessionGroups.make(SessionProviderFilter.sessions(state.sessions, filter: sessionFilter), now: now),
+            state: state, groups: groups, allGroups: allGroups,
             quotas: QuotaZoneInput(
                 state: state, preferences: preferences, now: now, onSelectLimit: actions.selectLimit, filter: filterChoice
             ),
@@ -146,6 +159,16 @@ struct DashboardView: View {
 
     @ViewBuilder
     private func layout(_ zones: ConsoleZones, mode: LayoutMode, size: CGSize, scale: CGFloat) -> some View {
+        if room.wrappedValue {
+            RoomLayout(zones: zones, size: size, mode: mode, scale: scale, detailPresented: isDetailPresented,
+                       inactiveMinutes: inactiveMinutes)
+        } else {
+            standardLayout(zones, mode: mode, size: size, scale: scale)
+        }
+    }
+
+    @ViewBuilder
+    private func standardLayout(_ zones: ConsoleZones, mode: LayoutMode, size: CGSize, scale: CGFloat) -> some View {
         switch mode {
         case .wide: WideLayout(zones: zones, size: size, scale: scale)
         case .medium: MediumLayout(zones: zones, size: size, scale: scale, isDetailPresented: isDetailPresented)

@@ -88,10 +88,17 @@ extension SessionSnapshot {
 }
 
 extension SessionGroups {
-    public static func make(_ sessions: [SessionSnapshot], now: Date) -> SessionGroups {
+    /// Display only. AUTO keeps its separate supervision priority window.
+    public static func showsError(_ session: SessionSnapshot, now: Date, window: TimeInterval) -> Bool {
+        guard !session.hasEndedProcess, case .failed(let since) = session.state else { return false }
+        return session.runsBackgroundCommand == true || now.timeIntervalSince(since) < window
+    }
+
+    public static func make(_ sessions: [SessionSnapshot], now: Date,
+                            errorWindow: TimeInterval = AppConstants.readyPriorityWindow) -> SessionGroups {
         let ordered = sessions.sorted(by: SessionSnapshot.isOrderedBefore)
         let live = ordered.filter { !$0.hasEndedProcess }
-        let errors = live.filter { SupervisionPriority.level(of: $0, now: now) == .error }.sorted {
+        let errors = live.filter { showsError($0, now: now, window: errorWindow) }.sorted {
             SupervisionPriority.isPreferred($0, over: $1, level: .error)
         }
         let errorIDs = Set(errors.map(\.id))

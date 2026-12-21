@@ -21,7 +21,7 @@ struct WindowModeChoice {
 /// What the console's controls do, handed down from `AppController`; the snapshots use `.inert`.
 struct ConsoleActions {
     /// STATISTICS: pins the detail on the statistics (`togglingStatistics` turns a second press into "back").
-    let showStatistics: @MainActor () -> Void
+    var showStatistics: @MainActor () -> Void
     /// ⚙ and "Open Settings": `open` is SwiftUI's `openSettings`, called by `AppController.showSettings(open:)`.
     let showSettings: @MainActor (_ open: () -> Void) -> Void
     /// The ⇄ of the ACCOUNT QUOTA line: the other window becomes every card's ring (saved in `ConsolePreferences`).
@@ -48,14 +48,8 @@ struct ConsoleActions {
     /// the most urgent request and runs `leave` (the medium / narrow layouts close their detail panel this way).
     func togglingStatistics(isActive: Bool, leave: @escaping @MainActor () -> Void) -> ConsoleActions {
         guard isActive else { return self }
-        var copy = ConsoleActions(
-            showStatistics: { followAutomatically(); leave() }, showSettings: showSettings,
-            selectLimit: selectLimit, windowMode: windowMode
-        )
-        copy.pinSession = pinSession
-        copy.pinToggle = pinToggle
-        copy.followAutomatically = followAutomatically
-        copy.showMostUrgent = showMostUrgent
+        var copy = self
+        copy.showStatistics = { followAutomatically(); leave() }
         return copy
     }
 
@@ -92,6 +86,8 @@ struct ConsoleZones {
     /// Projected (`VisibleProjection`).
     let state: DashboardState
     let groups: SessionGroups
+    /// Before filtering by quota card, for the top bar and overview.
+    let allGroups: SessionGroups
     let quotas: QuotaZoneInput
     let detail: DetailContent
     let detailMode: DetailMode

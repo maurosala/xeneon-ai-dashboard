@@ -1,29 +1,34 @@
 import Foundation
 
-/// File offsets read once from the store and kept in memory; every change is written through to the store first.
-/// Assumes it is the only writer of offsets in that store (one `IngestionService` per archive).
+struct FileCursor {
+    let offset: UInt64
+    /// Empty for legacy offsets and after rotation.
+    let identity: String
+    var modifiedNS: Int64 = 0
+
+    func position(in file: SourceFileScanner.File) -> UInt64 {
+        guard identity.isEmpty || identity == file.identity, offset <= file.size else { return 0 }
+        // An append advances size. At EOF a new mtime can indicate an in-place rewrite.
+        if offset == file.size && modifiedNS != 0 && modifiedNS != file.modifiedNS { return 0 }
+        return offset
+    }
+}
+
+/// One writer per archive. Persist the offset and file identity together before updating memory.
 struct OffsetCache {
     private let store: UsageStore
-    private var offsets: [String: UInt64]?
+    private var cursors: [String: FileCursor]?
 
-    init(store: UsageStore) {
-        self.store = store
+    init(store: UsageStore) { self.store = store }
+
+    mutating func cursor(for path: String) throws -> FileCursor {
+        if cursors == nil { cursors = try store.cursors() }
+        return cursors?[path] ?? FileCursor(offset: 0, identity: "")
     }
 
-    mutating func offset(for path: String) throws -> UInt64 {
-        try loaded()[path] ?? 0
-    }
-
-    mutating func setOffset(_ offset: UInt64, for path: String) throws {
-        _ = try loaded()
-        try store.setOffset(offset, for: path)
-        offsets?[path] = offset
-    }
-
-    private mutating func loaded() throws -> [String: UInt64] {
-        if let offsets { return offsets }
-        let all = try store.allOffsets()
-        offsets = all
-        return all
+    mutating func setOffset(_ offset: UInt64, for path: String, identity: String = "", modifiedNS: Int64 = 0) throws {
+        let cursor = FileCursor(offset: offset, identity: identity, modifiedNS: modifiedNS)
+        try store.setCursor(cursor, for: path)
+        cursors?[path] = cursor
     }
 }

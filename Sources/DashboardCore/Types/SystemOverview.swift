@@ -21,7 +21,7 @@ public struct IntegrationProblem: Equatable, Sendable {
 /// a request or a recent error waits (`needsAttention`). Built from the projected state, so a hidden provider is in
 /// none of it.
 public struct SystemOverview: Equatable, Sendable {
-    /// Live sessions blocked on the user (P0) and failed in the last `AppConstants.readyPriorityWindow` (P1), as the
+    /// Live sessions blocked on the user and errors in the selected window, as the
     /// session list groups them.
     public let requests: Int
     public let errors: Int
