@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What a console card is about: a plain card, one carrying a state colour, or the card the dashboard follows.
+/// What a console card is about: a plain card, one carrying a provider colour, or the card the dashboard follows.
 enum CardTone {
     case neutral
-    case state(Color)
+    case provider(Color)
     case followed(Color)
 }
 
@@ -64,7 +64,7 @@ struct ConsoleCard: ViewModifier {
         case .neutral:
             increaseContrast
                 ? Theme.Palette.borderBase.opacity(Theme.Component.highContrastBorderOpacity) : Theme.Palette.border
-        case .state(let color):
+        case .provider(let color):
             color.opacity(increaseContrast ? Theme.Component.highContrastBorderOpacity : Theme.Component.stateBorderOpacity)
         case .followed(let color):
             color

@@ -6,6 +6,27 @@ import DashboardCore
 
 @MainActor
 struct RoomLayerTests {
+    @Test func roomBackgroundIndicatorsFollowStreamDuringWork() throws {
+        let now = Date.now
+        func hasDog(_ provider: Provider, _ state: SessionState, command: Bool) throws -> Bool {
+            let session = SessionSnapshot(provider: provider, sessionId: "test", project: "demo",
+                                          state: state, lastAction: nil, runsBackgroundCommand: command)
+            let renderer = ImageRenderer(content: RoomCharacter(session: session, unit: 1).fixedSize())
+            renderer.scale = 1
+            let image = try #require(renderer.cgImage)
+            let pixels = NSBitmapImageRep(cgImage: image)
+            // The dog's body is 60 points right of the avatar centre. Ignore text and antialiasing.
+            let x = image.width / 2 + 60
+            return (0..<image.height).contains { (pixels.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.9 }
+        }
+        for provider in [Provider.codex, .claude] {
+            #expect(try !hasDog(provider, .working(since: now), command: false))
+            #expect(try !hasDog(provider, .working(since: now), command: true))
+        }
+        #expect(try !hasDog(.claude, .ready(since: now), command: false))
+        #expect(try hasDog(.claude, .ready(since: now), command: true))
+    }
+
     @Test func changingInactivityFilterRebuildsTheFloorWithoutDoorTraffic() throws {
         let now = Date.now
         let people = (0..<61).map { index in
@@ -72,6 +93,46 @@ struct RoomLayerTests {
             let overlap = view.convert(CGPoint(x: a.frame.midX, y: a.frame.midY), to: view.superview)
             #expect(view.hitTest(overlap) === b)
         }
+    }
+
+    @Test func populationResizeAnimatesExistingSpritesAndLabels() throws {
+        let size = CGSize(width: 940, height: 440)
+        let view = RoomLayerView(frame: CGRect(origin: .zero, size: size))
+        let window = NSWindow(contentRect: view.bounds, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = view
+        defer { window.contentView = nil }
+        let roster = RoomRoster()
+        func show(_ count: Int, animated: Bool = true) {
+            let field = RoomField(size: size, count: count, scale: 1)
+            let people = (0..<count).map {
+                SessionSnapshot(provider: .codex, sessionId: String($0), project: "demo",
+                                state: .idle(since: .now), lastAction: nil)
+            }
+            roster.movement.sync(people, field: field)
+            view.apply(RoomLayerHost(people: people, field: field, roster: roster, running: false,
+                                     select: { _ in }, animated: animated))
+        }
+        show(2)
+        let button = try #require(view.subviews.first)
+        let layer = try #require(button.layer)
+        let art = try #require(layer.sublayers?.last)
+        let plate = try #require(layer.sublayers?.first)
+        #expect(art.animation(forKey: "resize.bounds.size") == nil)
+        for count in [3, 2] {
+            let width = art.bounds.width
+            show(count)
+            let animation = try #require(art.animation(forKey: "resize.bounds.size") as? CABasicAnimation)
+            let delta = try #require((animation.fromValue as? NSValue)?.sizeValue)
+            #expect(abs(art.bounds.width + delta.width - width) < 0.01)
+            #expect(count == 3 ? delta.width > 0 : delta.width < 0)
+            #expect(animation.duration >= 1 && animation.isAdditive)
+            #expect(plate.animation(forKey: "resize.bounds.size")?.duration == animation.duration)
+            #expect(layer.animation(forKey: "resize.zPosition")?.duration == animation.duration)
+            #expect(!view.isRunning)
+        }
+        show(3, animated: false)
+        #expect(art.animation(forKey: "resize.bounds.size") == nil)
+        #expect(plate.animation(forKey: "resize.bounds.size") == nil)
     }
 
     @Test func stageUsesNativeButtonsAndStopsWhenPaused() throws {

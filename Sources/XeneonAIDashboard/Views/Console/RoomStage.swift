@@ -92,7 +92,7 @@ struct RoomRoster {
             if case .failed = session.state {
                 return SessionGroups.showsError(session, now: now, window: TimeInterval(minutes) * 60)
             }
-            if session.state.isWorking || session.state.isWaiting || session.runsBackgroundCommand == true {
+            if session.state.isWorking || session.state.isWaiting || session.showsBackgroundCommand {
                 return true
             }
             let since = session.expiredResultSince ?? session.state.since
@@ -240,15 +240,14 @@ struct RoomCharacter: View, Equatable {
     var spriteScale: CGFloat = 1
 
     private func caption(_ session: SessionSnapshot) -> String {
-        if session.isStale { return "STALE" }
         let label = session.state.isWaiting ? Copy.providerName(session.provider) : Copy.sessionState(session.state.statusKind)
-        return session.runsBackgroundCommand == true ? "BG · " + label : label
+        return (session.showsBackgroundCommand ? "BG · " : "") + (session.isStale ? "STALE" : label)
     }
 
     var body: some View {
         let u = unit
         let status = session.state.statusKind
-        let dog = session.runsBackgroundCommand == true
+        let dog = session.showsBackgroundCommand
         return VStack(spacing: 0) {
             Group {
                 if session.state.isWaiting {

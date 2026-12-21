@@ -6,6 +6,31 @@ import DashboardCore
 
 @MainActor
 struct DashboardFlowTests {
+    @Test func sessionBorderUsesProviderAcrossStatesAndSelections() throws {
+        let now = Date.now
+        for provider in Provider.allCases {
+            for state in [SessionState.working(since: now), .ready(since: now)] {
+                let session = SessionSnapshot(provider: provider, sessionId: "test", project: "demo",
+                                              state: state, lastAction: nil)
+                for (pinned, followed) in [(false, false), (true, false), (false, true)] {
+                    let row = SessionLine(session: session, now: now, isPinned: pinned, isFollowed: followed,
+                                          titleMaxWidth: 200, scale: 1)
+                        .frame(width: 600).environment(\.isSnapshot, true)
+                    let renderer = ImageRenderer(content: row)
+                    renderer.scale = 2
+                    let image = try #require(renderer.cgImage)
+                    let bitmap = NSBitmapImageRep(cgImage: image)
+                    let edge = try #require(bitmap.colorAt(x: image.width / 2, y: 0)?.usingColorSpace(.sRGB))
+                    switch provider {
+                    case .claude: #expect(edge.redComponent > edge.greenComponent && edge.greenComponent > edge.blueComponent)
+                    case .codex: #expect(edge.blueComponent > edge.redComponent && edge.redComponent > edge.greenComponent)
+                    case .antigravity: #expect(edge.blueComponent > edge.greenComponent && edge.greenComponent > edge.redComponent)
+                    }
+                }
+            }
+        }
+    }
+
     @Test func timeSelectionKeepsToolbarWidth() {
         for compact in [false, true] {
             let widths = [15, 30, 60, 120].map { minutes in

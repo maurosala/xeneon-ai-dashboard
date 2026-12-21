@@ -3,7 +3,7 @@ import DashboardCore
 
 /// One session as a console card of two lines: a status dot and the title, then the provider tag, NEW, state and last
 /// tool; the age and the followed marker ◉ on the right of the first line. The dot pulses while the session waits or
-/// works (Live only), a waiting card also has a soft border glow. The card takes the state colour for its border; the
+/// works (Live only), a waiting card also has a soft border glow. The card takes the provider colour for its border; the
 /// pinned row and the row AUTO shows are "followed": brighter, with a full-colour border and a glow. Idle rows are
 /// dimmed. A change of state is animated (0.2 s); a request that just arrived glows once.
 struct SessionLine: View {
@@ -21,7 +21,8 @@ struct SessionLine: View {
     @Environment(\.increaseContrast) private var increaseContrast
 
     private var kind: SessionStatusKind { session.state.statusKind }
-    private var color: Color { Theme.Palette.sessionState(kind) }
+    private var stateColor: Color { Theme.Palette.sessionState(kind) }
+    private var providerColor: Color { Theme.Palette.provider(session.provider) }
     private var gap: CGFloat { Theme.SessionLine.itemGap * scale }
 
     var body: some View {
@@ -33,7 +34,7 @@ struct SessionLine: View {
         .padding(.horizontal, Theme.SessionLine.paddingH * scale)
         .padding(.vertical, Theme.SessionLine.paddingV * scale)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .consoleCard(isPinned || isFollowed ? .followed(color) : .state(color), scale: scale)
+        .consoleCard(isPinned || isFollowed ? .followed(providerColor) : .provider(providerColor), scale: scale)
         .waitingPulse(kind.isRequest, scale: scale)
         .arrivalGlow(session, now: now, scale: scale)
         .opacity(kind == .idle ? Theme.Opacity.idleRow : 1)
@@ -48,10 +49,10 @@ struct SessionLine: View {
 
     private var firstLine: some View {
         HStack(spacing: gap) {
-            StatusDot(color: color, pulses: kind.isRequest || kind == .working, scale: scale)
+            StatusDot(color: stateColor, pulses: kind.isRequest || kind == .working, scale: scale)
             title
             Spacer(minLength: 0)
-            if isFollowed { FollowedMarker(color: color, scale: scale) }
+            if isFollowed { FollowedMarker(color: stateColor, scale: scale) }
             time
         }
     }
@@ -99,7 +100,7 @@ struct SessionLine: View {
         Text(Copy.timeInState(session.timeInState(now: now)))
             .consoleMono(Theme.SessionLine.metaFont, tracking: Theme.SessionLine.metaTracking, scale: scale)
             .monospacedDigit()
-            .foregroundStyle(color)
+            .foregroundStyle(stateColor)
             .fixedSize()
     }
 }

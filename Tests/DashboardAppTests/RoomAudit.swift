@@ -8,16 +8,16 @@ import DashboardCore
         let field = RoomField(size: CGSize(width: 1884, height: 548), count: 1, scale: 1)
         var roster = RoomRoster()
         func session(_ dog: Bool) -> SessionSnapshot {
-            SessionSnapshot(provider: .claude, sessionId: "a", project: "demo", state: .working(since: .now), lastAction: nil, runsBackgroundCommand: dog)
+            SessionSnapshot(provider: .claude, sessionId: "a", project: "demo", state: .ready(since: .now), lastAction: nil, runsBackgroundCommand: dog)
         }
         let first = session(false), current = session(true)
         roster.update(from: [], to: [first], visible: [.claude], field: field, time: 0, animated: true, arrivals: [first.id])
         roster.update(from: [first], to: [current], visible: [.claude], field: field, time: 1, animated: true)
         let entry = try #require(roster.passages.first)
         try #require(entry.entering && entry.finish(in: field) > 1)
-        #expect(entry.session.runsBackgroundCommand == true)
+        #expect(entry.session.showsBackgroundCommand)
         roster.update(from: [current], to: [first], visible: [.claude], field: field, time: 1.01, animated: true)
-        #expect(roster.passages.first?.session.runsBackgroundCommand == false)
+        #expect(roster.passages.first?.session.showsBackgroundCommand == false)
         #expect(roster.passages.first?.start == entry.start)
     }
 
