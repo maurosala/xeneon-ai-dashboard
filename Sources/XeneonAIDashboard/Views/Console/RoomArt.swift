@@ -164,21 +164,23 @@ private struct CharacterArt {
         panel(74, 8, 12, 3, 1.5, tint)
     }
 
+    // The base pose walks right. The entire sprite flips when walking left.
     func companion() {
-        oval(111, 81, 43, 6, .black.opacity(0.48))
-        line(99, 65, 110, 82, 124, 69, pearl, 1.5)
-        line(142, 71, 153, 69, 151 + step * 2, 60, pearl, 5)
-        for x: CGFloat in [125, 140] {
-            panel(x + (x == 125 ? step : -step) * 2, 74, 6, 10, 3, pearl, steel)
+        oval(110, 81, 43, 6, .black.opacity(0.48))
+        line(122, 71, 111, 69, 113 - step * 2, 60, pearl, 5)
+        for x: CGFloat in [118, 133] {
+            panel(x + (x == 118 ? step : -step) * 2, 74, 6, 10, 3, pearl, steel)
         }
-        oval(120, 65, 27, 15, pearl, steel, rim: 1.2)
-        panel(116, 65, 16, 6, 3, tint)
-        oval(112, 50, 22, 18, pearl, .white, rim: 1.2)
-        oval(127, 51, 9, 15, tint, ink)
-        oval(109, 59, 13, 8, pearl)
-        oval(109, 59, 5, 4, ink)
-        oval(118, 55, 4, 5, ink)
-        oval(120, 56, 1.5, 1.5, .white)
+        oval(117, 65, 27, 15, pearl, steel, rim: 1.2)
+        line(99 - 3 * step, 65 - abs(step) * 2, 115, 77, 135, 67, ink, 2.8)
+        line(99 - 3 * step, 65 - abs(step) * 2, 115, 77, 135, 67, pearl, 1.5)
+        panel(132, 65, 16, 6, 3, tint)
+        oval(130, 50, 22, 18, pearl, .white, rim: 1.2)
+        oval(128, 51, 9, 15, tint, ink)
+        oval(142, 59, 13, 8, pearl)
+        oval(150, 59, 5, 4, ink)
+        oval(142, 55, 4, 5, ink)
+        oval(144, 56, 1.5, 1.5, .white)
     }
 }
 

@@ -6,6 +6,21 @@ import DashboardCore
 
 @MainActor
 struct RoomLayerTests {
+    @Test func companionFacesForwardThroughoutStride() throws {
+        for step in [-1.0, 0, 1] {
+            let sprite = RoomSprite(provider: .claude, dog: true, step: step)
+            let renderer = ImageRenderer(content: sprite.frame(width: 160, height: 90))
+            renderer.scale = 1
+            let pixels = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            // The head is above the body on the forward side of the right-facing pose.
+            func opaque(_ x: Int) -> Bool {
+                (pixels.colorAt(x: x, y: 54)?.alphaComponent ?? 0) > 0.9
+            }
+            #expect(opaque(144))
+            #expect(!opaque(119))
+        }
+    }
+
     @Test func roomBackgroundIndicatorsFollowStreamDuringWork() throws {
         let now = Date.now
         func hasDog(_ provider: Provider, _ state: SessionState, command: Bool) throws -> Bool {
