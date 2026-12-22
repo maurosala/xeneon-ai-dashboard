@@ -53,11 +53,37 @@ struct RoomTests {
                       failure("older", age: window + 1), failure("background", age: window + 1, background: true),
                       session(.failed(since: now), ended: true)]
         let room = RoomRoster.occupants(people, filter: nil, now: now, minutes: minutes)
-        let stream = SessionGroups.make(people, now: now, errorWindow: window)
+        let stream = SessionGroups.make(people, now: now, visibilityWindow: window)
         #expect(Set(stream.errors.map(\.id)) == Set(room.map(\.id)))
         #expect(stream.errors.map(\.sessionId) == ["background", "inside", "recent"])
         #expect(stream.inactive.count == 3)
         #expect(SupervisionPriority.level(of: recent, now: now) == .inactive)
+    }
+
+    @Test func roomAndStreamAgreeOnRecentIdleAndOlderAnswers() {
+        let now = Date.now
+        func ago(_ minutes: Int) -> Date { now.addingTimeInterval(-Double(minutes * 60)) }
+        func person(_ id: String, _ state: SessionState, background: Bool = false) -> SessionSnapshot {
+            SessionSnapshot(provider: .claude, sessionId: id, project: "demo", state: state, lastAction: nil,
+                            runsBackgroundCommand: background)
+        }
+        let people = [
+            person("idle1", .idle(since: ago(8))), person("idle2", .idle(since: ago(9))),
+            person("chat", .working(since: ago(16))), person("ready", .ready(since: ago(114))),
+            person("boundary", .ready(since: ago(15))), person("waiting", .waiting(.question, since: ago(90))),
+            person("unknown", .unknown(since: ago(2))), person("bg", .ready(since: ago(130)), background: true),
+            session(.idle(since: now), ended: true)
+        ]
+        for minutes in [15, 30, 60, 120] {
+            let groups = SessionGroups.make(people, now: now, visibilityWindow: Double(minutes * 60))
+            let room = RoomRoster.occupants(people, filter: nil, now: now, minutes: minutes)
+            #expect(Set(groups.active.map(\.id)) == Set(room.map(\.id)))
+            #expect(groups.active.count + groups.inactive.count == people.count)
+            #expect(groups.ready.count == (minutes == 15 ? 1 : minutes == 120 ? 3 : 2))
+            #expect(groups.headerCounts.contains(SessionCount(.idle, 2)))
+            #expect(groups.working.count == 1 && groups.requests.count == 1)
+            #expect(groups.inactive.contains(where: { $0.hasEndedProcess }))
+        }
     }
 
     @Test func failureStopsInPlaceUntilWorkResumes() throws {

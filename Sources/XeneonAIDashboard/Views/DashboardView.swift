@@ -48,7 +48,7 @@ struct DashboardView: View {
             let zonesSize = CGSize(width: width, height: max(proxy.size.height - chrome, 0))
             let zones = consoleZones(mode: metrics.mode)
             VStack(spacing: 0) {
-                TopBar(state: state, errors: zones.allGroups.errors.count, macName: macName, actions: zones.actions,
+                TopBar(groups: zones.allGroups, macName: macName, actions: zones.actions,
                        inactiveMinutes: $inactiveMinutes,
                        isStatisticsActive: isStatisticsShown(mode: metrics.mode),
                        hasUnseenRequests: !zones.unseen.isEmpty, room: room.wrappedValue, toggleRoom: {
@@ -64,7 +64,7 @@ struct DashboardView: View {
                     .padding(.top, metrics.scaled(Theme.TopBar.gap))
                     .padding(.bottom, metrics.scaled(Theme.Size.footerGap))
                 TickerBar(
-                    state: state, now: now, showsTicker: metrics.mode != .narrow, isImporting: isImporting,
+                    state: state, readyCount: zones.allGroups.ready.count, now: now, showsTicker: metrics.mode != .narrow, isImporting: isImporting,
                     statusMaxWidth: proxy.size.width * Theme.Proportion.statusNoteMaxWidth, scale: metrics.scale
                 )
                 .padding(.horizontal, padding)
@@ -143,9 +143,9 @@ struct DashboardView: View {
         .togglingPin(current: detailMode, isDetailShown: isDetailShown(mode: mode))
         if room.wrappedValue { opened.showStatistics = {} }
         let window = TimeInterval(inactiveMinutes) * 60
-        let allGroups = SessionGroups.make(state.sessions, now: now, errorWindow: window)
+        let allGroups = SessionGroups.make(state.sessions, now: now, visibilityWindow: window)
         let groups = sessionFilter == nil ? allGroups : SessionGroups.make(
-            SessionProviderFilter.sessions(state.sessions, filter: sessionFilter), now: now, errorWindow: window
+            SessionProviderFilter.sessions(state.sessions, filter: sessionFilter), now: now, visibilityWindow: window
         )
         return ConsoleZones(
             state: state, groups: groups, allGroups: allGroups,

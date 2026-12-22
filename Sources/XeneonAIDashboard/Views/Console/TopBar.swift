@@ -7,8 +7,7 @@ import DashboardCore
 /// name goes and the controls keep only their symbols. Degraded data is told by the ticker's sync indicator.
 struct TopBar: View {
     /// Projected (`VisibleProjection`): the counts follow the visible providers.
-    let state: DashboardState
-    let errors: Int
+    let groups: SessionGroups
     let macName: String
     let actions: ConsoleActions
     @Binding var inactiveMinutes: Int
@@ -55,17 +54,18 @@ struct TopBar: View {
     }
 
     private var pills: some View {
-        HStack(spacing: Theme.TopBar.pillGap * scale) {
-            StatusPill(text: Copy.workingCount(state.workingCount), color: Theme.Palette.working, scale: scale)
+        let errors = groups.errors.count
+        return HStack(spacing: Theme.TopBar.pillGap * scale) {
+            StatusPill(text: Copy.workingCount(groups.working.count), color: Theme.Palette.working, scale: scale)
             StatusPill(
-                text: Copy.needsYouCount(state.waitingCount),
-                color: litColor(Theme.Palette.waiting, isLit: state.waitingCount > 0),
-                isProminent: state.waitingCount > 0, scale: scale
+                text: Copy.needsYouCount(groups.requests.count),
+                color: litColor(Theme.Palette.waiting, isLit: groups.requests.count > 0),
+                isProminent: groups.requests.count > 0, scale: scale
             )
             .overlay { if hasUnseenRequests { AlertOutline(scale: scale) } }
             .accessibilityValue(hasUnseenRequests ? Copy.newRequestsWaiting : "")
             StatusPill(
-                text: Copy.readyCount(state.readyCount), color: litColor(Theme.Palette.ready, isLit: state.readyCount > 0),
+                text: Copy.readyCount(groups.ready.count), color: litColor(Theme.Palette.ready, isLit: groups.ready.count > 0),
                 scale: scale
             )
             if errors > 0 {

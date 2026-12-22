@@ -61,7 +61,7 @@ struct TopBarControls: View {
         .buttonStyle(.console)
         .fixedSize()
         .accessibilityLabel("Session visibility, \(inactiveMinutes) minutes")
-        .help("Hide inactive sessions and ready answers in Room and move errors to Inactive in Stream after \(inactiveMinutes) minutes")
+        .help("Move idle, ready, failed and unknown sessions to history in Stream and hide them in Room after \(inactiveMinutes) minutes")
     }
 
     private var windowMenu: some View {

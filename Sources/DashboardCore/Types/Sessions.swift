@@ -190,6 +190,7 @@ extension SessionState {
 public struct SessionCount: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case waiting
+        case idle
         case ready
         case working
         case failed

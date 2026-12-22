@@ -88,31 +88,42 @@ extension SessionSnapshot {
 }
 
 extension SessionGroups {
-    /// Display only. AUTO keeps its separate supervision priority window.
-    public static func showsError(_ session: SessionSnapshot, now: Date, window: TimeInterval) -> Bool {
-        guard !session.hasEndedProcess, case .failed(let since) = session.state else { return false }
-        return session.runsBackgroundCommand == true || now.timeIntervalSince(since) < window
+    /// One cutoff for Room and the expanded part of Stream. AUTO keeps its own priority rules.
+    public static func isVisible(_ session: SessionSnapshot, now: Date, window: TimeInterval) -> Bool {
+        guard !session.hasEndedProcess else { return false }
+        if session.state.isWorking || session.state.isWaiting || session.showsBackgroundCommand { return true }
+        return now.timeIntervalSince(session.expiredResultSince ?? session.state.since) < window
     }
 
     public static func make(_ sessions: [SessionSnapshot], now: Date,
-                            errorWindow: TimeInterval = AppConstants.readyPriorityWindow) -> SessionGroups {
-        let ordered = sessions.sorted(by: SessionSnapshot.isOrderedBefore)
-        let live = ordered.filter { !$0.hasEndedProcess }
-        let errors = live.filter { showsError($0, now: now, window: errorWindow) }.sorted {
-            SupervisionPriority.isPreferred($0, over: $1, level: .error)
+                            visibilityWindow: TimeInterval? = nil) -> SessionGroups {
+        var requests: [SessionSnapshot] = [], errors: [SessionSnapshot] = [], ready: [SessionSnapshot] = []
+        var working: [SessionSnapshot] = [], recent: [SessionSnapshot] = [], inactive: [SessionSnapshot] = []
+        for session in sessions.sorted(by: SessionSnapshot.isOrderedBefore) {
+            let visible: Bool
+            if let visibilityWindow {
+                visible = isVisible(session, now: now, window: visibilityWindow)
+            } else {
+                // Unfiltered callers retain the original supervision grouping.
+                visible = SupervisionPriority.level(of: session, now: now).isSelectable
+                    || (isReady(session) && !session.hasEndedProcess)
+                    || (session.state.statusKind == .failed && session.showsBackgroundCommand)
+            }
+            guard visible else { inactive.append(session); continue }
+            switch session.state {
+            case .waiting: requests.append(session)
+            case .failed: errors.append(session)
+            case .ready: ready.append(session)
+            case .working: working.append(session)
+            case .idle, .unknown: recent.append(session)
+            }
         }
-        let errorIDs = Set(errors.map(\.id))
-        return SessionGroups(
-            requests: live.filter(isRequest),
-            errors: errors,
-            ready: live.filter(isReady),
-            working: live.filter(isWorking),
-            inactive: ordered.filter { isInactive($0) && !errorIDs.contains($0.id) }
-        )
+        errors.sort { SupervisionPriority.isPreferred($0, over: $1, level: .error) }
+        return SessionGroups(requests: requests, errors: errors, ready: ready, working: working,
+                             recent: recent, inactive: inactive)
     }
 
-    /// How many live sessions are requests, working and ready. None depends on the clock (only the errors group does),
-    /// so state builders use this instead of `make`.
+    /// Raw live counts before applying the dashboard's time filter.
     public static func liveCounts(of sessions: [SessionSnapshot]) -> (requests: Int, working: Int, ready: Int) {
         let live = sessions.filter { !$0.hasEndedProcess }
         return (live.filter(isRequest).count, live.filter(isWorking).count, live.filter(isReady).count)
@@ -122,18 +133,22 @@ extension SessionGroups {
     private static func isReady(_ session: SessionSnapshot) -> Bool { session.state.statusKind == .ready }
     private static func isWorking(_ session: SessionSnapshot) -> Bool { session.state.statusKind == .working }
 
-    /// Requests, recent errors, ready answers and working sessions: the rows always shown.
-    public var active: [SessionSnapshot] { requests + errors + ready + working }
+    /// Rows above the collapsible history group.
+    public var active: [SessionSnapshot] { requests + errors + ready + working + recent }
 
     public var isEmpty: Bool { active.isEmpty && inactive.isEmpty }
 
     /// Zone header (Ruling R3): requests and working always (the request count turns amber only above 0), ready
     /// answers when there are some.
     public var headerCounts: [SessionCount] {
-        [SessionCount(.waiting, requests.count)]
+        var counts = [SessionCount(.waiting, requests.count)]
             + (errors.isEmpty ? [] : [SessionCount(.failed, errors.count)])
             + (ready.isEmpty ? [] : [SessionCount(.ready, ready.count)])
             + [SessionCount(.working, working.count)]
+        let idle = recent.filter { $0.state.isIdle }.count
+        if idle > 0 { counts.append(SessionCount(.idle, idle)) }
+        if recent.count > idle { counts.append(SessionCount(.unknown, recent.count - idle)) }
+        return counts
     }
 
     /// Beside "Inactive and ended (N)": errors and unknown states in the group, when there are some, so a collapsed
@@ -142,14 +157,6 @@ extension SessionGroups {
         let failed = inactive.filter { $0.state.statusKind == .failed }.count
         let unknown = inactive.filter { $0.state.statusKind == .unknown }.count
         return (failed > 0 ? [SessionCount(.failed, failed)] : []) + (unknown > 0 ? [SessionCount(.unknown, unknown)] : [])
-    }
-
-    private static func isInactive(_ session: SessionSnapshot) -> Bool {
-        if session.hasEndedProcess { return true }
-        switch session.state.statusKind {
-        case .idle, .failed, .unknown: return true
-        case .working, .awaitingAnswer, .awaitingApproval, .ready: return false
-        }
     }
 }
 

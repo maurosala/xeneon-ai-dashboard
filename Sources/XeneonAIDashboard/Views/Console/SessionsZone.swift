@@ -92,7 +92,7 @@ struct SessionsZone: View {
             case .waiting: count.value > 0 ? .hot : .plain
             case .ready: .ready
             case .failed: .error
-            case .working, .unknown: .plain
+            case .working, .idle, .unknown: .plain
             }
             return LabelCount(text: Copy.sessionCount(count), tone: tone)
         }
@@ -122,7 +122,7 @@ private enum ActiveListItem: Identifiable {
 
     static func items(_ groups: SessionGroups) -> [ActiveListItem] {
         let errors = groups.errors.isEmpty ? [] : [errorsHeader] + groups.errors.map(session)
-        return groups.requests.map(session) + errors + (groups.ready + groups.working).map(session)
+        return groups.requests.map(session) + errors + (groups.ready + groups.working + groups.recent).map(session)
     }
 }
 

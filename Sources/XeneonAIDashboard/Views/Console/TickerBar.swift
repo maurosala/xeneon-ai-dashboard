@@ -6,6 +6,7 @@ import DashboardCore
 struct TickerBar: View {
     /// Projected (`VisibleProjection`).
     let state: DashboardState
+    let readyCount: Int
     let now: Date
     let showsTicker: Bool
     let isImporting: Bool
@@ -18,9 +19,9 @@ struct TickerBar: View {
             if showsTicker {
                 TelemetryTicker(
                     items: ActivityLine.tickerItems(
-                        events: state.activity, state: state, now: now, calendar: .autoupdatingCurrent
+                        events: state.activity, state: state, readyCount: readyCount, now: now, calendar: .autoupdatingCurrent
                     ),
-                    text: ActivityLine.ticker(events: state.activity, state: state, now: now, calendar: .autoupdatingCurrent),
+                    text: ActivityLine.ticker(events: state.activity, state: state, readyCount: readyCount, now: now, calendar: .autoupdatingCurrent),
                     scale: scale
                 )
             } else {

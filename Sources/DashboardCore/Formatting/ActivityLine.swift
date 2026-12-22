@@ -6,8 +6,8 @@ public enum ActivityLine {
     /// The primary events, newest first, at most `AppConstants.tickerEventCount`, each "14:05 // CLAUDE NEEDS YOU",
     /// joined by the separator. Without any, the live counts: "2 WORKING // 1 NEEDS YOU // 3 READY". `events` is
     /// newest first (`DashboardState.activity`); `state` gives the counts. The text of `tickerItems`, for VoiceOver.
-    public static func ticker(events: [ActivityEvent], state: DashboardState, now: Date, calendar: Calendar) -> String {
-        tickerItems(events: events, state: state, now: now, calendar: calendar)
+    public static func ticker(events: [ActivityEvent], state: DashboardState, readyCount: Int? = nil, now: Date, calendar: Calendar) -> String {
+        tickerItems(events: events, state: state, readyCount: readyCount, now: now, calendar: calendar)
             .map(text)
             .joined(separator: TelemetryCopy.separator)
     }
@@ -15,7 +15,7 @@ public enum ActivityLine {
     /// The ticker's items, each with the tone of the state its event entered. Without a primary event, one item per
     /// live count (working, needs you, ready), without time and provider.
     public static func tickerItems(
-        events: [ActivityEvent], state: DashboardState, now: Date, calendar: Calendar
+        events: [ActivityEvent], state: DashboardState, readyCount: Int? = nil, now: Date, calendar: Calendar
     ) -> [TickerItem] {
         let items = events.lazy.filter(\.isPrimary).prefix(AppConstants.tickerEventCount).map {
             TickerItem(
@@ -23,7 +23,7 @@ public enum ActivityLine {
                 word: tickerWord($0.kind), tone: tickerTone($0.kind)
             )
         }
-        return items.isEmpty ? counts(state) : Array(items)
+        return items.isEmpty ? counts(state, readyCount: readyCount ?? state.readyCount) : Array(items)
     }
 
     /// One Activity Stream row: the time, the provider and the phrase ("Needs approval", "Using Read").
@@ -35,11 +35,11 @@ public enum ActivityLine {
 
     // MARK: Words
 
-    private static func counts(_ state: DashboardState) -> [TickerItem] {
+    private static func counts(_ state: DashboardState, readyCount: Int) -> [TickerItem] {
         [
             count(state.workingCount, TelemetryCopy.working, tone: .working),
             count(state.waitingCount, TelemetryCopy.needsYou, tone: .needsYou),
-            count(state.readyCount, TelemetryCopy.ready, tone: .ready),
+            count(readyCount, TelemetryCopy.ready, tone: .ready),
         ]
     }
 

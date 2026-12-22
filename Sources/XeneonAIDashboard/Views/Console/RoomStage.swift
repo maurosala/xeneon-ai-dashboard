@@ -87,16 +87,9 @@ struct RoomRoster {
     }
 
     static func occupants(_ sessions: [SessionSnapshot], filter: Provider?, now: Date, minutes: Int) -> [SessionSnapshot] {
-        sessions.filter { session in
-            guard !session.hasEndedProcess, filter == nil || session.provider == filter else { return false }
-            if case .failed = session.state {
-                return SessionGroups.showsError(session, now: now, window: TimeInterval(minutes) * 60)
-            }
-            if session.state.isWorking || session.state.isWaiting || session.showsBackgroundCommand {
-                return true
-            }
-            let since = session.expiredResultSince ?? session.state.since
-            return now.timeIntervalSince(since) < TimeInterval(minutes) * 60
+        let window = TimeInterval(minutes) * 60
+        return sessions.filter { session in
+            (filter == nil || session.provider == filter) && SessionGroups.isVisible(session, now: now, window: window)
         }.sorted { $0.id < $1.id }
     }
 

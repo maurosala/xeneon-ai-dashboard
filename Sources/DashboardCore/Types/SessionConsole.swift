@@ -29,17 +29,20 @@ public struct SessionGroups: Equatable, Sendable {
     public let errors: [SessionSnapshot]
     public let ready: [SessionSnapshot]
     public let working: [SessionSnapshot]
-    /// Idle, failed and unknown sessions, and every session whose process ended ("process ended").
+    /// Idle and unknown sessions still in the selected window, or running background commands.
+    public let recent: [SessionSnapshot]
+    /// Sessions outside the selected window and every ended process.
     public let inactive: [SessionSnapshot]
 
     public init(
         requests: [SessionSnapshot], errors: [SessionSnapshot], ready: [SessionSnapshot], working: [SessionSnapshot],
-        inactive: [SessionSnapshot]
+        recent: [SessionSnapshot] = [], inactive: [SessionSnapshot]
     ) {
         self.requests = requests
         self.errors = errors
         self.ready = ready
         self.working = working
+        self.recent = recent
         self.inactive = inactive
     }
 }

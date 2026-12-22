@@ -192,6 +192,7 @@ extension Copy {
         return switch count.kind {
         case .waiting: waitingCount(value)
         case .ready: readyCount(value)
+        case .idle: "\(value) idle"
         case .working: workingCount(value)
         case .failed: value == 1 ? "1 error" : "\(value) errors"
         case .unknown: "\(value) not updated"
